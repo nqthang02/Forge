@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>M26 – Đặc tả Backend</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm; }
+  :root { --ink:#1d2433; --muted:#5b6475; --line:#d9dee7; --accent:#1f6fb2; --soft:#f4f7fb; --star:#b85450; --core:#7a4f96; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); font-size: 12.5px; line-height: 1.55; margin: 0 auto; max-width: 860px; padding: 24px 16px; background:#fff; }
+  h1 { font-size: 24px; margin: 0 0 4px; color: var(--accent); }
+  h2 { font-size: 17px; margin: 28px 0 10px; padding-bottom: 4px; border-bottom: 2px solid var(--accent); color: var(--accent); page-break-after: avoid; }
+  h3 { font-size: 14px; margin: 18px 0 6px; page-break-after: avoid; }
+  p { margin: 6px 0; }
+  .sub { color: var(--muted); margin-bottom: 14px; }
+  .tag { display:inline-block; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }
+  .p0 { background:#f8cecc; color:#8a2c28; } .p1 { background:#fff2cc; color:#7a5b00; } .p2 { background:#e1d5e7; color:#5b3b70; }
+  .star { color: var(--star); font-weight: 700; }
+  pre { font-family: Consolas, "Cascadia Mono", "Courier New", monospace; font-size: 11.3px; line-height: 1.38; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; overflow-x: auto; page-break-inside: avoid; margin: 8px 0; white-space: pre; }
+  pre.core { background:#f6f1fa; border-color:#d6c4e4; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; page-break-inside: avoid; font-size: 12px; }
+  th, td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  code { font-family: Consolas, monospace; font-size: 11.5px; background: var(--soft); padding: 0 4px; border-radius: 3px; }
+  ul, ol { margin: 6px 0; padding-left: 20px; }
+  .page { page-break-inside: avoid; }
+  .note { border-left: 4px solid var(--accent); background: var(--soft); padding: 8px 12px; margin: 10px 0; page-break-inside: avoid; }
+  .warn { border-left-color: var(--star); background:#fdf3f2; }
+  .corebox { border-left-color: var(--core); background:#f6f1fa; }
+</style>
+</head>
+<body>
+
+<h1>Web app M26 – Đặc tả Backend</h1>
+<div class="sub">Đề tài M26: SAM/SAM2 Assisted Segmentation · Dữ liệu BDD100K · Gửi nhóm Backend</div>
+
+<div class="note corebox">
+<b>Điều quan trọng nhất của tài liệu này:</b> Backend <b>không tự viết logic AI</b>. Mọi xử lý ảnh, mask, QC, mIoU đều gọi qua
+<b>các hàm của Core</b> (Mục 2). Backend làm 4 việc: <b>giữ database</b>, <b>điều phối pipeline</b>, <b>kết nối CVAT</b>, <b>cung cấp API cho Frontend</b>.
+Muốn đổi bất kỳ thứ gì trong Mục 2 và Mục 3 thì phải báo người làm Core trước.
+</div>
+
+<h2>1. Vai trò và ranh giới</h2>
+<pre>
+┌──────────────┐  REST API   ┌─────────────────────────────┐  import    ┌──────────────┐
+│   FRONTEND   │ ──────────▶ │          BACKEND            │ ─────────▶ │  CORE (AI)   │
+│   (React)    │             │ FastAPI · SQLite · Worker   │  hàm Python│ YOLO · SAM2  │
+└──────────────┘             │                             │ ◀───────── │ QC · mIoU    │
+                             │  ┌────────┐  ┌───────────┐  │  dataclass └──────────────┘
+                             │  │ SQLite │  │ R2 / disk │  │
+                             │  └────────┘  └───────────┘  │
+                             └──────────────┬──────────────┘
+                                            │ CVAT REST API (cvat-sdk)
+                                            ▼
+                             ┌─────────────────────────────┐
+                             │   CVAT (cvat.edufun.ai)     │
+                             └─────────────────────────────┘
+</pre>
+
+<table>
+  <tr><th>Việc</th><th>Ai làm</th><th>Ghi chú</th></tr>
+  <tr><td>YOLO, SAM2, QC 1, QC 2, mIoU, đọc log CVAT, vẽ overlay, chuyển sang COCO, fine-tune</td><td><b>Core</b></td><td>Backend chỉ gọi hàm</td></tr>
+  <tr><td>Database, migration</td><td><b>Backend</b></td><td>Core không ghi database</td></tr>
+  <tr><td>Gọi CVAT API: tạo task, upload ảnh, import nhãn, export nhãn, lấy log sự kiện</td><td><b>Backend</b></td><td>Core không gọi CVAT</td></tr>
+  <tr><td>Chạy pipeline nền, cập nhật trạng thái từng bước</td><td><b>Backend</b></td><td></td></tr>
+  <tr><td>Lấy mẫu QC 3 (Vàng 20%, Xanh 5%), cổng triển khai model</td><td><b>Backend</b></td><td>Quy tắc nghiệp vụ, đọc từ <code>settings</code></td></tr>
+  <tr><td>Lưu và tải ảnh (R2 hoặc thư mục local)</td><td><b>Backend</b></td><td>Đưa <b>đường dẫn file local</b> cho Core</td></tr>
+  <tr><td>API cho Frontend</td><td><b>Backend</b></td><td>Đúng danh sách ở Mục 7</td></tr>
+</table>
+
+<div class="note warn">
+<b>Không được làm:</b>
+<ul>
+  <li>Sửa code trong thư mục <code>core/</code>. Cần thêm hay đổi gì thì báo người làm Core.</li>
+  <li>Import module con của core (ví dụ <code>core.sam2.predictor</code>). <b>Chỉ import từ <code>core</code></b> (các hàm công khai ở Mục 2).</li>
+  <li>Đọc hoặc ghi trực tiếp database PostgreSQL của CVAT. Mọi thứ đi qua CVAT API.</li>
+  <li>Sao chép toàn bộ nhãn từ CVAT vào SQLite. Chỉ lưu kết quả QC và số đo.</li>
+  <li>Commit file <code>.env</code>, model <code>.pt</code>, ảnh, dataset.</li>
+</ul>
+</div>
+
+<h2>2. Hợp đồng với Core ★ (đọc kỹ nhất)</h2>
+<p>Core cung cấp các hàm sau trong <code>core/__init__.py</code>. Kiểu dữ liệu định nghĩa trong <code>contracts/core_types.py</code> (dùng chung cho cả Core và Backend).</p>
+
+<h3>2.1. Kiểu dữ liệu</h3>
+<pre class="core">
+# contracts/core_types.py
+from dataclasses import dataclass, field
+from typing import Literal
+
+Risk = Literal["red", "yellow", "green"]
+
+@dataclass
+class RLE:                       # chuẩn COCO RLE
+    size: list[int]              # [height, width]
+    counts: str                  # chuỗi RLE nén (pycocotools)
+
+@dataclass
+class Box:
+    label: str                   # tên lớp, đúng danh sách ở Mục 3
+    bbox: list[float]            # [x, y, w, h] pixel, gốc trên-trái (COCO)
+    score: float                 # 0..1, độ tự tin của YOLO-World
+    flag: Literal["ok", "suspect"] = "ok"   # QC 1 gắn cờ "suspect" → ảnh sẽ vào ĐỎ
+
+@dataclass
+class MaskResult:
+    label: str
+    bbox: list[float]            # [x, y, w, h]
+    mask: RLE
+    sam_score: float             # 0..1
+    box_mask_iou: float          # 0..1, độ khớp giữa box và mask
+    prompt: Literal["box", "point"] = "box"
+
+@dataclass
+class ImageQC:
+    image_id: str                # = images.id trong database
+    risk: Risk
+    score: float                 # 0..1, điểm tổng của ảnh
+    objects: list[MaskResult]
+    reasons: list[str] = field(default_factory=list)   # vd ["low_sam_score", "suspect_box"]
+
+@dataclass
+class ValidationResult:
+    valid: list[str]                       # danh sách đường dẫn ảnh hợp lệ
+    invalid: list[dict]                    # [{"path": "...", "reason": "blurry"|"corrupt"|"wrong_size"|"wrong_format"}]
+
+@dataclass
+class AnnotStats:                          # số đo cho 1 ảnh trong 1 nhánh
+    cvat_job_id: int
+    frame: int                             # thứ tự ảnh trong job CVAT
+    annotator: str
+    seconds: float
+    clicks: int
+    objects: int
+
+@dataclass
+class EvalResult:
+    miou: float
+    per_class: dict[str, float]            # {"car": 0.86, "person": 0.71, ...}
+</pre>
+
+<h3>2.2. Các hàm Core cung cấp</h3>
+<pre class="core">
+# core/__init__.py   (Backend CHỈ import từ đây)
+
+def validate_images(paths: list[str]) -> ValidationResult: ...
+
+def detect(image_path: str, model_version: str, classes: list[str]) -> list[Box]: ...
+def qc_boxes(boxes: list[Box], image_size: tuple[int, int]) -> list[Box]: ...
+        # bỏ box rác (trùng, quá nhỏ), gắn flag="suspect" cho box nghi ngờ
+
+def segment(image_path: str, boxes: list[Box],
+            points: list[dict] | None = None) -> list[MaskResult]: ...
+
+def qc_masks(image_id: str, masks: list[MaskResult], boxes: list[Box],
+             thresholds: dict) -> ImageQC: ...
+        # thresholds = {"red_below": 0.50, "green_from": 0.85}  (đọc từ bảng settings)
+
+def to_coco(results: list[ImageQC], image_files: dict[str, str],
+            classes: list[str]) -> dict: ...
+        # trả dict COCO 1.0 (mask dạng RLE) để Backend import vào CVAT
+
+def render_overlay(image_path: str, layers: dict[str, list[MaskResult]],
+                   out_path: str) -> str: ...
+        # layers = {"box": [...], "ai": [...], "fixed": [...], "gt": [...]}; trả đường dẫn PNG
+
+def compute_miou(pred_coco: dict, gt_coco: dict) -> EvalResult: ...
+def parse_cvat_logs(events: list[dict]) -> list[AnnotStats]: ...
+        # events = JSON log sự kiện Backend lấy từ CVAT API
+
+def finetune(train_coco_path: str, base_version: str, out_dir: str) -> str: ...
+        # trả version mới, vd "v2"; chạy lâu → luôn gọi trong worker nền
+def evaluate_gold(model_version: str) -> EvalResult: ...
+        # đánh giá trên TẬP TEST VÀNG cố định (Core giữ đường dẫn)
+</pre>
+
+<h3>2.3. Core giả (mock) để Backend làm song song</h3>
+<ul>
+  <li>Core cung cấp <code>core/mock.py</code> có <b>đúng các hàm trên</b>, trả dữ liệu giả hợp lệ (đúng kiểu, đúng định dạng).</li>
+  <li>Backend chọn bản chạy bằng biến môi trường <code>CORE_MODE=mock|real</code>, chỉ chọn ở <b>một chỗ duy nhất</b> (<code>backend/app/services/core_client.py</code>).</li>
+  <li>Có <b>contract test</b> (<code>tests/test_contract.py</code>): gọi cả bản mock và bản thật với cùng ảnh mẫu, kiểm tra kết quả cùng kiểu và cùng các trường. Chạy test này trước mỗi lần gộp code.</li>
+</ul>
+
+<h3>2.4. Quy tắc thay đổi hợp đồng</h3>
+<ol>
+  <li><b>Người làm Core quản lý <code>contracts/</code></b>. Backend không tự sửa thư mục này.</li>
+  <li>Core gửi hợp đồng chính thức (<code>contracts/</code> + <code>core/mock.py</code>) <b>cuối ngày 1</b>. Trong lúc chờ, Backend dùng bản trong tài liệu này.</li>
+  <li>Khi Core <b>thêm</b> trường mới có giá trị mặc định: code cũ vẫn chạy, Core chỉ cần báo trong nhóm chat.</li>
+  <li>Khi Core <b>đổi tên, xóa trường, đổi kiểu, đổi chữ ký hàm</b>: Core báo trước trong nhóm chat, ghi vào <code>contracts/CHANGELOG.md</code> và cập nhật <code>core/mock.py</code> cùng lúc.</li>
+  <li>Backend cần thêm hay đổi gì: <b>nhắn đề xuất cho người làm Core</b>, không tự sửa.</li>
+</ol>
+
+<h2>3. Quy ước dữ liệu (nguồn xung đột hay gặp nhất)</h2>
+<table>
+  <tr><th>Thứ</th><th>Quy ước thống nhất</th></tr>
+  <tr><td>Bounding box</td><td><code>[x, y, w, h]</code> theo pixel, gốc trên-trái (chuẩn COCO). <b>Không</b> dùng <code>[x1,y1,x2,y2]</code> hay tọa độ chuẩn hóa 0..1</td></tr>
+  <tr><td>Mask</td><td>COCO RLE dạng nén (<code>{"size":[h,w],"counts":"..."}</code>), tạo bằng <code>pycocotools</code></td></tr>
+  <tr><td>Định dạng dataset</td><td>COCO 1.0; khi import và export với CVAT dùng định dạng <b>"COCO 1.0"</b></td></tr>
+  <tr><td>Tên lớp</td><td>Chữ thường, đúng tên BDD100K: <code>car, truck, bus, person, rider, bicycle, motorcycle, train</code> (chốt danh sách cuối cùng ở ngày 1). <code>category_id</code> theo thứ tự danh sách, bắt đầu từ 1</td></tr>
+  <tr><td>Điểm số</td><td>Số thực 0..1 (không dùng %); làm tròn khi hiển thị là việc của Frontend</td></tr>
+  <tr><td>Thời gian</td><td>Lưu UTC dạng ISO 8601 (<code>2026-12-06T09:30:00Z</code>); thời lượng tính bằng <b>giây</b></td></tr>
+  <tr><td>Mức rủi ro</td><td>Chỉ 3 giá trị chữ thường: <code>red</code>, <code>yellow</code>, <code>green</code></td></tr>
+  <tr><td>ID ảnh</td><td><code>images.id</code> (UUID) do Backend tạo; truyền vào Core qua <code>image_id</code></td></tr>
+  <tr><td>Version model</td><td>Chuỗi <code>v0</code>, <code>v1</code>, … ; file model nằm ở <code>models/&lt;version&gt;/</code></td></tr>
+  <tr><td>Đường dẫn ảnh đưa cho Core</td><td>Luôn là <b>đường dẫn file local tuyệt đối</b>. Backend tự tải từ R2 về thư mục cache trước khi gọi Core</td></tr>
+</table>
+
+<h2>4. Luồng điều phối pipeline (Backend gọi Core theo thứ tự)</h2>
+<pre>
+POST /batches/{id}/run
+        │
+        ▼  tạo pipeline_runs (status=queued), đẩy vào worker nền, trả run_id ngay
+┌─ WORKER ──────────────────────────────────────────────────────────────────┐
+│ 1. validate     core.validate_images(paths)        → cập nhật images.status│
+│ 2. detect       for ảnh: core.detect() → core.qc_boxes()                   │
+│ 3. segment      for ảnh: core.segment(boxes)                               │
+│ 4. qc           for ảnh: core.qc_masks(thresholds từ settings)             │
+│                 → lưu images.risk, images.qc_score, images.reasons         │
+│                 → Backend chọn mẫu QC3: Vàng 20%, Xanh 5% (seed cố định)   │
+│ 5. push_cvat    coco = core.to_coco(results)                               │
+│                 → tạo task Pilot trên CVAT, upload ảnh, import coco        │
+│                 → tạo task Baseline (cùng ảnh, KHÔNG import nhãn)          │
+│                 → lưu cvat_task_id, cvat_job_id, frame cho từng ảnh        │
+└───────────────────────────────────────────────────────────────────────────┘
+        │ mỗi bước: cập nhật pipeline_runs.steps[] (queued/running/done/error)
+        ▼
+GET /runs/{id}  ← Frontend hỏi mỗi 3–5 giây
+
+────────── Sau khi annotator làm xong trên CVAT ──────────
+POST /batches/{id}/collect
+  6. export nhãn từ task Pilot và Baseline (COCO 1.0)
+  7. core.compute_miou(pred, gt_bdd100k)  cho từng nhánh
+  8. lấy log sự kiện CVAT → core.parse_cvat_logs() → lưu bảng measurements
+</pre>
+<ul>
+  <li><b>Worker nền:</b> dùng một hàng đợi đơn giản (FastAPI <code>BackgroundTasks</code> hoặc một luồng worker riêng). <b>Chỉ chạy 1 pipeline tại một thời điểm</b> vì dùng chung GPU.</li>
+  <li><b>Lỗi ở một ảnh không làm dừng cả batch:</b> ghi lỗi vào <code>images.error</code>, chạy tiếp ảnh khác; cuối cùng bước chuyển sang <code>done_with_errors</code>.</li>
+  <li><b>Chạy lại được:</b> chạy lại một batch thì bỏ qua ảnh đã xong ở bước đó (kiểm tra theo <code>images.status</code>).</li>
+  <li>Model dùng cho <code>detect()</code> là version có <code>model_versions.is_active = true</code>.</li>
+</ul>
+
+<h2>5. Kết nối CVAT</h2>
+<table>
+  <tr><th>Việc</th><th>Cách làm</th></tr>
+  <tr><td>Đăng nhập</td><td>Dùng <b>API token</b> trong <code>.env</code> (<code>CVAT_URL</code>, <code>CVAT_TOKEN</code>). Không lưu mật khẩu; không trả token ra Frontend</td></tr>
+  <tr><td>Thư viện</td><td><code>cvat-sdk</code> (Python). Gói gọn trong <code>backend/app/services/cvat_client.py</code>; nơi khác không gọi CVAT trực tiếp</td></tr>
+  <tr><td>Mỗi batch tạo 2 task</td><td><code>&lt;batch&gt;_pilot</code> (có import nhãn gợi ý) và <code>&lt;batch&gt;_baseline</code> (không có nhãn). Cùng danh sách lớp (labels)</td></tr>
+  <tr><td>Import nhãn gợi ý</td><td>Upload dict COCO từ <code>core.to_coco()</code> với định dạng "COCO 1.0"</td></tr>
+  <tr><td>Link mở job</td><td><code>{CVAT_URL}/tasks/{task_id}/jobs/{job_id}?frame={frame}</code>; trả qua <code>GET /images/{id}/cvat-url</code></td></tr>
+  <tr><td>Export nhãn đã sửa</td><td>Export task theo định dạng "COCO 1.0" → đưa vào <code>core.compute_miou()</code></td></tr>
+  <tr><td>Log sự kiện (clicks, thời gian)</td><td>Lấy log sự kiện của CVAT qua API (events) theo task/job → đưa nguyên JSON vào <code>core.parse_cvat_logs()</code>. <b>Ngày 1 cần kiểm tra</b> server CVAT đã bật ghi log và API trả về đúng dữ liệu</td></tr>
+  <tr><td>Kiểm tra kết nối</td><td><code>GET /health/cvat</code> gọi API thông tin server/user của CVAT</td></tr>
+</table>
+<div class="note">Nhánh Baseline: annotator <b>không dùng</b> công cụ SAM2 trong CVAT. Đây là quy định khi làm thí nghiệm, cần ghi rõ trong hướng dẫn cho annotator.</div>
+
+<h2>6. Database (SQLite + SQLModel + Alembic)</h2>
+<pre>
+batches ───< images >─── measurements
+   │            │
+   └──< pipeline_runs        model_versions        settings (1 dòng)
+</pre>
+
+<div class="page">
+<h3>batches</h3>
+<table>
+  <tr><th>Cột</th><th>Kiểu</th><th>Ghi chú</th></tr>
+  <tr><td>id</td><td>UUID, PK</td><td></td></tr>
+  <tr><td>name</td><td>str</td><td>duy nhất</td></tr>
+  <tr><td>classes</td><td>JSON list[str]</td><td>đúng quy ước Mục 3</td></tr>
+  <tr><td>budget</td><td>int, null</td><td>số ảnh tối đa</td></tr>
+  <tr><td>status</td><td>str</td><td><code>created | running | ready_for_annotation | collected | error</code></td></tr>
+  <tr><td>cvat_task_pilot_id, cvat_task_baseline_id</td><td>int, null</td><td>nối với CVAT</td></tr>
+  <tr><td>model_version</td><td>str, null</td><td>model đã dùng khi chạy</td></tr>
+  <tr><td>created_at</td><td>datetime UTC</td><td></td></tr>
+</table>
+</div>
+
+<div class="page">
+<h3>images</h3>
+<table>
+  <tr><th>Cột</th><th>Kiểu</th><th>Ghi chú</th></tr>
+  <tr><td>id</td><td>UUID, PK</td><td>truyền vào Core làm <code>image_id</code></td></tr>
+  <tr><td>batch_id</td><td>FK → batches</td><td></td></tr>
+  <tr><td>file_name, storage_key</td><td>str</td><td>tên file BDD100K; khóa trên R2</td></tr>
+  <tr><td>width, height</td><td>int</td><td></td></tr>
+  <tr><td>status</td><td>str</td><td><code>pending | invalid | detected | segmented | qc_done | pushed | error</code></td></tr>
+  <tr><td>invalid_reason, error</td><td>str, null</td><td></td></tr>
+  <tr><td>risk</td><td>str, null</td><td><code>red | yellow | green</code></td></tr>
+  <tr><td>qc_score</td><td>float, null</td><td>0..1</td></tr>
+  <tr><td>qc_reasons</td><td>JSON list[str]</td><td>từ <code>ImageQC.reasons</code></td></tr>
+  <tr><td>qc_result_path</td><td>str, null</td><td>file JSON lưu nguyên <code>ImageQC</code> (mask, box), không nhét vào database</td></tr>
+  <tr><td>num_objects</td><td>int</td><td></td></tr>
+  <tr><td>qc3_sampled</td><td>bool</td><td>được chọn vào mẫu QC 3</td></tr>
+  <tr><td>review_status</td><td>str</td><td><code>not_reviewed | fixed | approved</code></td></tr>
+  <tr><td>cvat_frame_pilot, cvat_job_pilot_id, cvat_frame_baseline, cvat_job_baseline_id</td><td>int, null</td><td>để tạo link và ghép log</td></tr>
+</table>
+</div>
+
+<div class="page">
+<h3>measurements</h3>
+<table>
+  <tr><th>Cột</th><th>Kiểu</th><th>Ghi chú</th></tr>
+  <tr><td>id</td><td>int, PK</td><td></td></tr>
+  <tr><td>image_id</td><td>FK → images</td><td></td></tr>
+  <tr><td>branch</td><td>str</td><td><code>baseline | pilot</code></td></tr>
+  <tr><td>annotator</td><td>str</td><td></td></tr>
+  <tr><td>seconds, clicks, objects</td><td>float, int, int</td><td>từ <code>AnnotStats</code></td></tr>
+  <tr><td>miou</td><td>float, null</td><td>so với GT BDD100K</td></tr>
+  <tr><td>model_version</td><td>str, null</td><td>chỉ có ở nhánh pilot</td></tr>
+</table>
+</div>
+
+<div class="page">
+<h3>pipeline_runs · model_versions · settings</h3>
+<table>
+  <tr><th>Bảng</th><th>Cột chính</th></tr>
+  <tr><td>pipeline_runs</td><td>id, batch_id, model_version, status (<code>queued | running | done | done_with_errors | error</code>), steps (JSON: <code>[{name, status, done, total, started_at, finished_at}]</code>), log (text), created_at</td></tr>
+  <tr><td>model_versions</td><td>version (PK, "v0"…), base_version, created_at, gold_miou, gold_per_class (JSON), is_active (bool, chỉ 1 dòng true), note</td></tr>
+  <tr><td>settings</td><td>red_below (0.50), green_from (0.85), sample_yellow (0.20), sample_green (0.05), random_seed (42)</td></tr>
+</table>
+</div>
+<ul>
+  <li>Mọi thay đổi cấu trúc bảng đi qua <b>Alembic migration</b>, chỉ Backend tạo migration.</li>
+  <li>Mask và box đầy đủ lưu ở <b>file JSON</b> (<code>data/qc/&lt;image_id&gt;.json</code>), database chỉ giữ đường dẫn và số tóm tắt.</li>
+</ul>
+
+<h2>7. API cho Frontend (khớp với Đặc tả Frontend)</h2>
+<table>
+  <tr><th>Endpoint</th><th>Gọi Core / CVAT</th><th>Trang</th></tr>
+  <tr><td><code>GET /stats/overview</code></td><td>chỉ đọc database</td><td>1</td></tr>
+  <tr><td><code>GET /batches</code> · <code>POST /batches</code></td><td>lưu ảnh lên R2</td><td>2</td></tr>
+  <tr><td><code>GET /batches/{id}/validation</code></td><td>kết quả <code>validate_images</code></td><td>2, 3</td></tr>
+  <tr><td><code>POST /batches/{id}/run</code></td><td>chạy luồng Mục 4 (bước 1–5)</td><td>3</td></tr>
+  <tr><td><code>GET /runs/{id}</code></td><td>đọc <code>pipeline_runs</code></td><td>3</td></tr>
+  <tr><td><code>POST /batches/{id}/collect</code></td><td>Mục 4 (bước 6–8)</td><td>6</td></tr>
+  <tr><td><code>GET /batches/{id}/images?risk=&amp;label=&amp;sort=&amp;page=</code></td><td>đọc database; <code>risk=qc3</code> lọc theo <code>qc3_sampled</code></td><td>4</td></tr>
+  <tr><td><code>GET /images/{id}</code></td><td>đọc file JSON QC</td><td>5</td></tr>
+  <tr><td><code>GET /images/{id}/overlay?layers=box,ai,fixed,gt</code></td><td><code>core.render_overlay</code>, cache PNG</td><td>4, 5</td></tr>
+  <tr><td><code>GET /images/{id}/cvat-url?branch=pilot</code></td><td>tạo link CVAT</td><td>4, 5</td></tr>
+  <tr><td><code>GET /metrics/compare?batch_id=</code> · <code>GET /metrics/export.csv?batch_id=</code></td><td>tổng hợp <code>measurements</code></td><td>6</td></tr>
+  <tr><td><code>GET /models</code> · <code>POST /models/train</code> · <code>POST /models/{v}/deploy</code></td><td><code>core.finetune</code>, <code>core.evaluate_gold</code></td><td>7</td></tr>
+  <tr><td><code>GET /settings</code> · <code>PUT /settings</code></td><td>bảng <code>settings</code></td><td>8</td></tr>
+  <tr><td><code>GET /health/cvat</code></td><td>CVAT API</td><td>8</td></tr>
+</table>
+
+<h3>JSON mẫu của các API chính</h3>
+<pre>
+GET /runs/{id}
+{
+  "id": "run_01", "batch_id": "b_06", "status": "running", "model_version": "v1",
+  "steps": [
+    {"name": "validate",  "status": "done",    "done": 80, "total": 80},
+    {"name": "detect",    "status": "done",    "done": 78, "total": 78},
+    {"name": "segment",   "status": "running", "done": 34, "total": 78},
+    {"name": "qc",        "status": "queued",  "done": 0,  "total": 78},
+    {"name": "push_cvat", "status": "queued",  "done": 0,  "total": 1}
+  ],
+  "log": ["16:02 SAM2 đang xử lý ảnh 34/78"]
+}
+</pre>
+<pre>
+GET /batches/{id}/images?risk=red&amp;page=1
+{
+  "counts": {"red": 12, "yellow": 30, "green": 36, "qc3": 4},
+  "page": 1, "page_size": 24, "total": 12,
+  "items": [{
+    "id": "img_123", "file_name": "b1c66a42-6f7d68ca.jpg",
+    "risk": "red", "qc_score": 0.41, "qc_reasons": ["low_sam_score"],
+    "num_objects": 5, "review_status": "not_reviewed",
+    "thumbnail_url": "/images/img_123/overlay?layers=ai&amp;size=thumb"
+  }]
+}
+</pre>
+<pre>
+GET /metrics/compare?batch_id=b_05
+{
+  "batch_id": "b_05", "num_images": 50, "model_version": "v1",
+  "metrics": {
+    "miou":              {"baseline": 0.85, "pilot": 0.83, "delta_pct": -2.4},
+    "clicks_per_object": {"baseline": 24.0, "pilot": 6.5,  "delta_pct": -72.9},
+    "seconds_per_image": {"baseline": 180,  "pilot": 75,   "delta_pct": -58.3}
+  },
+  "per_class":     [{"label": "car", "baseline_miou": 0.88, "pilot_miou": 0.87}],
+  "per_annotator": [{"annotator": "an", "baseline_sec": 175, "pilot_sec": 70}]
+}
+</pre>
+<p><b>Lỗi trả về thống nhất:</b> <code>{"error": {"code": "CVAT_UNAVAILABLE", "message": "..."}}</code> với HTTP 4xx/5xx phù hợp. Các số trong JSON mẫu chỉ là ví dụ.</p>
+
+<h2>8. Cấu trúc thư mục</h2>
+<pre>
+m26-sam2/
+├── contracts/              ← NGƯỜI LÀM CORE quản lý (Backend chỉ đọc)
+│   ├── core_types.py       ← kiểu dữ liệu Mục 2.1
+│   └── openapi.json        ← xuất từ FastAPI cho Frontend
+├── core/                   ← NGƯỜI LÀM CORE
+│   ├── __init__.py         ← các hàm công khai Mục 2.2
+│   └── mock.py             ← core giả
+├── backend/                ← NHÓM BACKEND
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── api/            ← routers: batches, runs, images, metrics, models, settings
+│   │   ├── db/             ← models SQLModel, session
+│   │   ├── services/
+│   │   │   ├── core_client.py   ← chỗ DUY NHẤT import core (chọn mock/real)
+│   │   │   ├── cvat_client.py   ← chỗ DUY NHẤT gọi CVAT
+│   │   │   ├── storage.py       ← R2 / thư mục local
+│   │   │   └── pipeline.py      ← luồng Mục 4
+│   │   └── worker.py
+│   ├── alembic/
+│   ├── tests/              ← test_contract.py, test_api.py
+│   ├── requirements.txt
+│   └── .env.example        ← CVAT_URL, CVAT_TOKEN, CORE_MODE, R2_*, DATA_DIR
+├── frontend/
+└── data/  models/          ← KHÔNG commit (.gitignore)
+</pre>
+
+<h2>9. Phân công và kế hoạch 8 ngày (2 bạn Backend)</h2>
+<table>
+  <tr><th>Ngày</th><th>BE 1 – API, database, pipeline</th><th>BE 2 – CVAT, lưu trữ, số liệu</th><th>Core cung cấp (mốc ghép nối)</th></tr>
+  <tr><td>1</td><td>Dựng FastAPI, SQLModel, Alembic, 6 bảng; code theo hợp đồng ở Mục 2</td><td>Thử <code>cvat-sdk</code>: tạo task, upload, import COCO; <b>kiểm tra API log sự kiện</b></td><td><code>contracts/core_types.py</code>, <code>core/mock.py</code></td></tr>
+  <tr><td>2</td><td>API batches, upload ảnh; <code>core_client</code> với mock</td><td><code>cvat_client</code>, <code>storage</code> (R2/local)</td><td><code>validate_images</code>, <code>detect</code>, <code>segment</code> bản thật</td></tr>
+  <tr><td>3</td><td>Worker và <code>pipeline.py</code> bước 1–4; <code>GET /runs/{id}</code></td><td>Bước 5 push CVAT (pilot + baseline), link job</td><td><code>to_coco</code>, <code>render_overlay</code></td></tr>
+  <tr><td>4</td><td>API images, overlay (cache PNG); <b>ghép thử toàn luồng với core thật</b></td><td>Bước 6–8 collect; bảng measurements</td><td><code>compute_miou</code>, <code>parse_cvat_logs</code> ★</td></tr>
+  <tr><td>5</td><td>Lấy mẫu QC 3; API settings</td><td>API metrics compare, export CSV ★</td><td><code>qc_boxes</code>, <code>qc_masks</code> đầy đủ</td></tr>
+  <tr><td>6</td><td>Ghép với Frontend thật, sửa lỗi</td><td>Ghép với Frontend thật, sửa lỗi; <code>/stats/overview</code></td><td>Chỉnh ngưỡng QC</td></tr>
+  <tr><td>7</td><td>API models: train, deploy (cổng so sánh mIoU)</td><td>Hỗ trợ chạy thí nghiệm, kiểm tra số liệu</td><td><code>finetune</code>, <code>evaluate_gold</code> (nếu kịp)</td></tr>
+  <tr><td>8</td><td colspan="2">Sửa lỗi, chuẩn bị demo. <b>Không thêm tính năng mới</b></td><td></td></tr>
+</table>
+<div class="note"><b>Mốc phải đạt:</b> cuối <b>ngày 4</b> chạy được toàn luồng thật: tạo batch → chạy AI → đẩy lên CVAT → collect → có số liệu Baseline vs Pilot. Các phần sau đều là phần thêm.</div>
+
+<h2>10. Quy tắc làm việc chung</h2>
+<ul>
+  <li>Chỉ sửa code trong <code>backend/</code>. Không sửa <code>contracts/</code> và <code>core/</code> (quy tắc Mục 2.4).</li>
+  <li>Không push thẳng vào <code>main</code>. Mỗi việc một nhánh (ví dụ <code>be/pipeline</code>, <code>be/cvat-client</code>), gộp qua Pull Request có người khác xem. PR chạm tới <code>core_client.py</code> cần người làm Core duyệt.</li>
+  <li>Chạy <code>tests/test_contract.py</code> trước khi gộp. Contract test hỏng nghĩa là có người đổi hợp đồng mà không báo.</li>
+  <li>Khi đổi API cho Frontend: cập nhật <code>contracts/openapi.json</code> và báo Frontend.</li>
+  <li>Commit nhỏ, gộp vào <code>main</code> ít nhất mỗi ngày một lần.</li>
+  <li>Không commit <code>.env</code>, ảnh, model, dataset, database <code>.db</code>.</li>
+  <li>Không họp định kỳ. Mỗi ngày cập nhật tiến độ ngắn trong nhóm chat; Core báo trong nhóm mỗi khi giao hàm mới hoặc đổi hợp đồng.</li>
+  <li>Từ ngày 3, tự ghép thử toàn luồng Frontend → Backend → Core → CVAT mỗi ngày.</li>
+</ul>
+
+</body>
+</html>

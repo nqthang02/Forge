@@ -1,0 +1,10 @@
+[
+  {"name": "pedestrian", "color": "#e6194b", "type": "any", "attributes": []},
+  {"name": "rider", "color": "#f58231", "type": "any", "attributes": []},
+  {"name": "car", "color": "#4363d8", "type": "any", "attributes": []},
+  {"name": "truck", "color": "#911eb4", "type": "any", "attributes": []},
+  {"name": "bus", "color": "#ffe119", "type": "any", "attributes": []},
+  {"name": "train", "color": "#46f0f0", "type": "any", "attributes": []},
+  {"name": "motorcycle", "color": "#f032e6", "type": "any", "attributes": []},
+  {"name": "bicycle", "color": "#3cb44b", "type": "any", "attributes": []}
+]

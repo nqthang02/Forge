@@ -1,0 +1,106 @@
+# CLAUDE.md – Ngữ cảnh dự án M26
+
+File này giúp Claude Code (và thành viên mới) nắm nhanh ngữ cảnh. Cập nhật mục **Tiến độ** sau mỗi buổi làm.
+
+> **Đọc thêm khi bắt đầu phiên mới (theo thứ tự):** `docs/SRS_M26.md` (SRS chung) →
+> `docs/context/nhat-ky-phien-2026-12-06.md` (sơ đồ chốt, bỏ DINO, PostgreSQL, CVAT 2.76.0) →
+> `docs/context/nhat-ky-phien-2026-12-05.md` (phiên đầu). Mỗi nhật ký có mục **những đề xuất đã bị gạt đi (đừng đề xuất lại)**.
+> Chỗ nào nhật ký 05/12 mâu thuẫn với 06/12 hoặc SRS thì theo bản mới.
+
+## 1. Dự án là gì
+- **Build phase 8 ngày** (bắt đầu 2026-12-05), đề **M26 – SAM/SAM2 Assisted Segmentation** (mức Nâng cao).
+- Bài toán: AI tạo mask gợi ý từ box/point, annotator chỉnh trên **CVAT** (`cvat.edufun.ai`).
+- Dữ liệu: **BDD100K segmentation**. Đầu ra: demo app / CVAT workflow + so sánh thời gian.
+- Chỉ số (Baseline → Pilot): **mIoU, clicks/object, time saved**. Đề bài gốc: `docs/de-bai-M26.md`.
+- **Đây là sản phẩm demo.** Trọng tâm là **quy trình và bài toán**, không phải hạ tầng.
+
+## 2. Quy trình (xương sống của dự án)
+Sơ đồ đã chốt: `docs/diagrams/M26_quy_trinh_chot.pdf` (bản tương tác: `.html` cùng tên).
+
+```
+GĐ 0 Chuẩn bị:   chốt lớp + chia dữ liệu → Model v0 = YOLO-World gốc (zero-shot) → cài SAM2 + log CVAT
+                 Test vàng chia 2 phần: HIỆU CHỈNH (train model chấm nhãn) / BÁO CÁO (chỉ đánh giá, không đụng)
+GĐ 1 Nạp dữ liệu: Admin tạo batch, upload CVAT → Cổng A (kiểm tra, loại ảnh lỗi) → cùng bộ ảnh chia 2 nhánh
+GĐ 2 AI (Pilot):  YOLO-World → Cổng B (lọc box nhỏ, ngưỡng, cờ suspect) → SAM2 → Cổng C learned QC P(mask sai)
+                 → Xanh (tự nhận, mẫu 5%) / Vàng (xem nhanh, mẫu 20%) / Đỏ (sửa kỹ 100%)
+GĐ 3 Người:      Annotator (CVAT, có SAM2) → Cổng D duyệt theo rủi ro + mẫu kiểm tra có GT
+                 BASELINE: polygon tay trên CVAT, không AI, cùng bộ ảnh
+GĐ 4 Đầu ra/học: Xuất COCO (mask RLE) · Báo cáo = log thời gian/clicks + so GT BDD100K → mIoU
+                 Kho phản hồi → Học lại QC (demo: 1 vòng)
+                 Fine-tune YOLO-World (tập train + nhãn đã sửa, Kaggle) → dùng v1 chỉ khi tốt hơn trên test vàng
+Vòng lặp: V1 Học lại QC → Model chấm nhãn · V2 Fine-tune → YOLO-World · V3 báo cáo → batch tiếp
+Hướng mở rộng (KHÔNG làm trong 8 ngày): Grounding DINO song song, fine-tune SAM2, R2, tự chỉnh ngưỡng
+```
+Sơ đồ đã CHỐT (2026-12-06): `docs/diagrams/M26_quy_trinh_chot.pdf` / `.html`. Không thêm khối mới.
+
+Ba điểm phải làm tốt nhất:
+1. **QC 2 Đỏ/Vàng/Xanh có kiểm chứng bằng GT** (ảnh Đỏ phải có mIoU thấp thật).
+2. **Thí nghiệm Baseline vs Pilot sạch**: cùng bộ ảnh, hoán đổi thứ tự người làm, đo bằng log CVAT.
+3. **Vòng cải tiến có số liệu**: ít nhất 1 vòng v0 → v1 trên tập test vàng.
+
+## 3. Phân công và ranh giới
+| Thư mục | Phụ trách | Ghi chú |
+|---|---|---|
+| `pipeline/` (package `m26pipeline`) | **Người làm Pipeline** (chủ của phiên Claude này) | AI pipeline, QC, metrics, fine-tune |
+| `backend/` | Nhóm Backend | FastAPI + PostgreSQL, 18 API theo SRS 6.3, gọi `m26pipeline` |
+| `frontend/` | Nhóm Frontend | React + Vite, 3–4 trang: Batch, Phân loại, So sánh (+ Tổng quan) |
+| `cvat/`, `experiments/` | Pipeline | Nhãn CVAT, hướng dẫn annotator, kết quả thí nghiệm |
+
+- Mỗi người chỉ sửa thư mục của mình.
+- **Không họp.** Pipeline tự quyết hợp đồng (`pipeline/m26pipeline/types.py`), xong phần nào thì báo backend; ghi thay đổi vào `pipeline/CHANGELOG.md`.
+- Backend chỉ import từ `m26pipeline` (11 hàm + tiện ích trong `pipeline/m26pipeline/__init__.py`, hợp đồng 1.1.0).
+- **SRS chung của nhóm: `docs/SRS_M26.md`** (API, bảng DB, quy ước CVAT, chỉ số). Làm khác SRS thì sửa SRS trước, báo nhóm.
+- Backend/frontend **giữ đơn giản**: không Alembic, không R2, không hàng đợi. Database: **PostgreSQL 16** (docker compose, `DATABASE_URL` trong `.env`), chỉ Backend ghi DB; Pipeline không đụng DB.
+- CVAT server `cvat.edufun.ai` = **v2.76.0** (2026-12-06) → `cvat-sdk==2.76.0`. Backend tự động qua `cvat-sdk` (tạo 4 task/batch: pilot_red/yellow/green + baseline, import, export), luôn có đường làm tay dự phòng.
+- Frontend **không làm công cụ vẽ mask**; sửa nhãn làm trong CVAT, web chỉ mở link.
+
+## 4. Quy ước dữ liệu (đã chốt)
+- bbox `[x, y, w, h]` pixel (COCO) · `image_size = (height, width)` · mask = COCO RLE nén · điểm 0..1 · thời gian = giây.
+- 8 lớp BDD100K: `pedestrian, rider, car, truck, bus, train, motorcycle, bicycle` (dùng `pedestrian`, không phải `person`; khi tạo prompt cho YOLO-World thì map sang "person").
+- Rủi ro: `red | yellow | green`. Lý do loại ảnh: `not_found, corrupt, wrong_format, wrong_size, blurry`.
+
+## 5. Môi trường và quyết định kỹ thuật
+- Máy local: **không có GPU NVIDIA** (AMD Ryzen 5 PRO 215, 6 nhân, RAM 11.7 GB, Windows 11, Python 3.12).
+- Dùng **`ultralytics` cho cả YOLO-World (`yolov8s-worldv2.pt`) và SAM2 (`sam2.1_t.pt`)**, không dùng repo SAM2 gốc (khó cài trên Windows).
+- Chạy ở đâu: Phần 1, 3, 4 và pipeline trên 50–100 ảnh → **máy local (CPU)**; fine-tune + đánh giá test vàng → **Kaggle Notebook GPU miễn phí** (đủ dùng, không cần trả phí).
+- Dữ liệu: **BDD100K bộ 10K** (Images + Instance Segmentation labels) từ bdd-data.berkeley.edu, giải nén vào `data/raw/bdd100k/`. 50 ảnh thí nghiệm + 200 ảnh test vàng lấy từ val; 1.000–2.000 ảnh train để fine-tune.
+- `data/`, `models/`, `.env` không commit. Token CVAT do người dùng tự điền vào `.env`.
+
+## 6. Kế hoạch Pipeline: 5 phần × 5 ngày (sau đó 3 ngày ghép nối, thí nghiệm thật, deploy, sáng tạo)
+| Phần | Việc | Hàm / script |
+|---|---|---|
+| 1. Dữ liệu | 1.1 cài môi trường · 1.2 BDD100K → COCO · 1.3 chia dữ liệu · 1.4 kiểm tra ảnh | `bdd100k_to_coco`, `make_splits`, `validate_images` · `p1_prepare_data.py` |
+| 2. AI tạo nhãn | 2.1 YOLO-World · 2.2 QC 1 · 2.3 SAM2 · 2.4 chạy thử 20 ảnh | `detect`, `qc_boxes`, `segment` · `p2_run_pipeline.py` |
+| 3. Lên CVAT | 3.1 xuất COCO · 3.2 import CVAT · 3.3 task Baseline · 3.4 overlay | `to_coco`, `render_overlay` · `p3_export_cvat.py` |
+| 4. Đo lường ★ | 4.1 mIoU · 4.2 log CVAT · 4.3 thử 5+5 ảnh · 4.4 oracle box (SAM2 + box GT) | `compute_miou`, `parse_cvat_logs` · `p4_measure.py` |
+| 5. QC + model | 5.1 learned QC (hồi quy logistic, 4 đặc trưng) · 5.2 train 1 lần trên phần hiệu chỉnh + chốt ngưỡng · 5.2b đường công sức–sai sót (rule vs learned) · 5.3 fine-tune YOLO-World · 5.4 v0 vs v1 trên test vàng | `qc_masks`, `finetune`, `evaluate_gold` · `p5_qc_and_train.py` |
+
+Mốc an toàn: **xong Phần 4 là đủ 3 chỉ số đề yêu cầu**. Phần 5: 5.1–5.2 bắt buộc, 5.2b nên có, 5.3–5.4 có thể dời.
+Learned QC: 4 đặc trưng `box_mask_iou`, `sam_score`, kích thước, `suspect`; nhãn "sai" = IoU < 0.5 so với GT; báo số bằng cross-validation.
+Rủi ro cần kiểm tra sớm: CVAT đã bật ghi log sự kiện chưa (cần cho clicks/thời gian); đặt lịch annotator cho ngày 7.
+
+## 7. Tiến độ
+- ✅ Dựng cấu trúc repo; hợp đồng `types.py`; 11 hàm công khai (chưa làm thì báo `NotImplementedError`).
+- ✅ 1.4 `validate_images` + bộ mã hóa RLE (`m26pipeline/utils/rle.py`). Chạy test: `cd pipeline && .venv/Scripts/python -m pytest`.
+- ✅ 1.1 `pipeline/.venv` (torch 2.15 CPU, ultralytics 8.4, pycocotools); cache pip ở `.cache/` (ổ D). Model v0 trong `models/pretrained/` (`scripts/p1_download_models.py`).
+- ⏳ Người dùng đang tải BDD100K 10K.
+- ✅ 1.2 `bdd100k_to_coco`, 1.3 `make_splits`, script `p1_prepare_data.py` (đã chạy thử trên dữ liệu giả); 16 test qua.
+- ⏳ Chạy `p1_prepare_data.py` trên BDD100K thật (chờ người dùng tải).
+- ✅ 2026-12-06: chốt sơ đồ quy trình (bỏ Grounding DINO; v0 = YOLO-World zero-shot; chỉ fine-tune YOLO-World).
+- ✅ 2026-12-06: **thư mục này là repo bài làm** (không dùng repo Labelpilot của nhóm). SRS v2.0 + dọn cấu trúc. Kế tiếp: việc C-04 (types 1.1.0) và C-05 (Phần 2).
+
+## 8. Tài liệu liên quan
+- `docs/SRS_M26.md`: **SRS chung v2.0** – yêu cầu, ranh giới file, hợp đồng H1–H3, **chia việc C/B/F/A theo ngày** (mục 11).
+- `docs/diagrams/M26_quy_trinh_chot.pdf` / `.html`: **sơ đồ đã chốt**. Bản nháp: `docs/diagrams/nhap/`.
+- `docs/ke-hoach-pipeline-checklist.md`: checklist chi tiết việc của Pipeline; đánh dấu khi xong.
+- `docs/luu-tru/`: đặc tả cũ + sơ đồ `.drawio` cũ, **hết hiệu lực**.
+- Repo nhóm `github.com/NamhocFPT/Labelpilot` (clone ở `../Labelpilot`, không sửa): SRS khác (31 FR, 3 tuần, editor web). Đã lấy vài ý vào SRS v2.0; người dùng chọn **không** theo repo đó.
+- Project cũ `../m26-sam-annotator` là **dự án riêng, không trộn chung, không sửa**.
+- Bản nháp gốc của sơ đồ và đặc tả nằm ở `D:\Vin AI Thực Chiến Khóa 5\Lab\`.
+
+## 9. Lệnh thường dùng
+```bash
+cd pipeline && .venv/Scripts/python -m pytest          # chạy test pipeline (venv ở pipeline/.venv)
+cd backend && uvicorn app.main:app --reload       # chạy backend
+cd frontend && npm run dev                        # chạy frontend
+```

@@ -1,0 +1,49 @@
+# Cấu hình mặc định của pipeline Core. Đổi giá trị ở đây, không sửa trong code.
+
+data:
+  n_experiment: 50        # số ảnh cho thí nghiệm Baseline vs Pilot
+  n_gold: 200             # số ảnh tập test vàng (từ tập val BDD100K)
+  n_train: 1500           # số ảnh train để fine-tune (từ tập train BDD100K)
+  seed: 42
+
+validate:
+  min_height: 360
+  min_width: 640
+  blur_threshold: 20.0    # hiệu chỉnh lại trên dữ liệu thật
+
+detect:                   # Phần 2
+  model: yolov8s-worldv2-bdd8.pt   # v0 = YOLO-World gốc đã gắn 8 lớp (p1_download_models.py tạo ra)
+  conf_threshold: 0.10    # ngưỡng thấp để ít bỏ sót
+  tiling: false           # bật để bắt vật nhỏ (cắt ảnh thành ô)
+
+qc_boxes:                 # Phần 2 – QC 1
+  nms_iou: 0.60
+  min_area_ratio: 0.0002  # box nhỏ hơn tỉ lệ này so với ảnh thì bỏ
+  suspect_below: 0.30     # điểm dưới mức này gắn cờ "suspect"
+  rider_iou: 0.30         # pedestrian chồng bicycle/motorcycle quá mức này → đổi thành rider (SRS FR-C04)
+
+segment:                  # Phần 2
+  model: sam2.1_t.pt      # SAM2 tiny qua ultralytics, chạy được trên CPU; trên Kaggle GPU có thể đổi sang sam2.1_s.pt
+
+runtime:
+  device: cpu             # máy local không có GPU NVIDIA; đổi thành cuda khi chạy trên Kaggle/Colab
+
+qc_masks:                 # Cổng C (SRS FR-C06): điểm ảnh = 1 − max P(mask sai)
+  red_below: 0.50
+  green_from: 0.85
+  sample_yellow: 0.20     # tỉ lệ ảnh Vàng vào mẫu duyệt Cổng D
+  sample_green: 0.05      # tỉ lệ ảnh Xanh vào mẫu duyệt Cổng D
+  wrong_iou: 0.50         # object có IoU < mức này với GT coi là "sai" khi train model chấm nhãn
+  small_px: 32            # vật nhỏ: cạnh box < 32 px
+
+review:                   # Cổng D (SRS 8.3)
+  pass_iou: 0.90
+  pass_iou_small: 0.80    # vật nhỏ hoặc bị che
+  green_error_alert: 0.05 # lỗi luồng Xanh > 5% → đề xuất siết ngưỡng
+
+metrics:                  # SRS 9.1
+  idle_gap_s: 60          # khoảng nghỉ > 60 giây không tính vào thời gian làm việc
+
+recover:                  # SRS FR-C20 (P2)
+  conf_threshold: 0.08
+  new_box_max_iou: 0.50

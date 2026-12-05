@@ -1,0 +1,89 @@
+# ==========================================================================
+# FILE BẢO MẬT CẤM PUSH (SRS mục 11.7). Cần file bí mật mới → thêm mẫu chặn
+# vào đây TRƯỚC khi tạo file, rồi cập nhật bảng trong SRS.
+# ==========================================================================
+
+# --- Biến môi trường thật (chỉ .env.example được commit) ---
+.env
+.env.*
+*.env
+!.env.example
+backend/.env
+frontend/.env.local
+
+# --- Khoá / token dịch vụ ---
+kaggle.json
+credentials*.json
+service-account*.json
+.huggingface/
+hf_token*
+.dev.vars
+.wrangler/
+.netrc
+.npmrc
+.pypirc
+
+# --- Khoá mật mã ---
+*.pem
+*.key
+*.p12
+id_rsa*
+id_ed25519*
+
+# --- Cấu hình agent / IDE cá nhân ---
+CLAUDE.local.md
+.claude/settings.local.json
+.cursor/mcp.json
+.vscode/
+.idea/
+
+# --- Dữ liệu: dump DB, ảnh, model, embedding, log ---
+*.sql
+!backend/app/db/schema.sql
+*.dump
+*.zip
+*.npy
+shards/
+*.log
+data/**
+!data/**/
+!data/README.md
+!data/**/.gitkeep
+!data/splits/*.txt
+models/**
+!models/**/
+!models/README.md
+!models/**/.gitkeep
+experiments/runs/**
+!experiments/runs/.gitkeep
+*.pt
+*.pth
+*.onnx
+*.joblib
+*.db
+*.sqlite
+
+# ==========================================================================
+# Rác build, không phải bí mật
+# ==========================================================================
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+dist/
+.next/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Cache cài đặt (pip, file tạm) đặt trên ổ D
+.cache/

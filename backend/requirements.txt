@@ -1,0 +1,5 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-dotenv>=1.0
+cvat-sdk>=2.10
+# Pipeline cài riêng:  pip install -e ../pipeline

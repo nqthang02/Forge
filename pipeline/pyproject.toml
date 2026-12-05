@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "m26pipeline"
+version = "0.1.0"
+description = "AI pipeline cho M26 – SAM2 Assisted Segmentation (BDD100K)"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "pillow>=10.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# Cài khi làm Phần 2 trở đi:  pip install -e ".[ai]"  (chạy được trên CPU; fine-tune nên dùng GPU Kaggle)
+ai = [
+    "torch",
+    "torchvision",
+    "ultralytics>=8.3",     # dùng cho CẢ YOLO-World và SAM2 (dễ cài trên Windows và Kaggle)
+    "pycocotools",
+    "opencv-python",
+]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+include = ["m26pipeline*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
