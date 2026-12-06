@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Phiên bản | **2.3** · 2026-12-06 |
+| Phiên bản | **2.4** · 2026-12-06 |
 | Người giữ tài liệu | Pipeline (leader nhóm, admin CVAT) |
 | Dùng cho | Pipeline · Backend · Frontend |
 | Căn cứ | Đề bài [`de-bai-M26.md`](de-bai-M26.md) · sơ đồ đã chốt [`diagrams/M26_quy_trinh_chot.pdf`](diagrams/M26_quy_trinh_chot.pdf) |
@@ -269,13 +269,13 @@ Thư mục `experiments/results/`. Mỗi file có trường `"generated_at"` và
 | FR-B13 | Danh sách phiên bản model và model đang dùng (đọc `model_versions`) | `GET /models` | P2 |
 
 ### 6.2 Quy tắc kỹ thuật
-- FastAPI, Python 3.12, `pip install -e ../pipeline`. Chỉ import `from m26pipeline import ...`.
+- FastAPI, Python 3.12, `pip install -e ../pipeline`. Chỉ import `from m26pipeline import ...`; ngoại lệ được phép: `m26pipeline.types` (kiểu dữ liệu, `to_dict`) và `m26pipeline.config` (đường dẫn `SPLIT_IMAGE_DIRS`, `PROCESSED_DIR`, `SPLITS_DIR`, `PRETRAINED_DIR`, `FINETUNED_DIR`, `QC_MODELS_DIR`).
 - PostgreSQL 16 qua `docker compose` (file gốc repo, Backend viết). Kết nối `DATABASE_URL`.
 - Bảng tạo bằng `backend/app/db/schema.sql` chạy khi khởi động (`CREATE TABLE IF NOT EXISTS`). **Không Alembic.** Đổi bảng → sửa `schema.sql` + SRS 6.4.
 - **Chỉ Backend ghi DB.** Token CVAT chỉ đọc từ `.env`, không log, không lưu DB.
 - Phục vụ overlay và ảnh từ `data/outputs/` (không sinh khi xem).
-- CORS cho `http://localhost:5173` và domain demo.
-- Lỗi trả `{"detail": "..."}`; mã 409 khi gọi sai trạng thái batch; 404 khi không có.
+- CORS cho `http://localhost:5173` và các domain trong biến `CORS_ORIGINS` (phân cách dấu phẩy).
+- Lỗi trả `{"detail": "..."}`; mã 409 khi gọi sai trạng thái batch; 404 khi không có; 422 khi dữ liệu gửi lên sai; **502 khi CVAT hoặc mạng lỗi** (Frontend gợi ý dùng đường làm tay).
 
 ### 6.3 API – hợp đồng H2
 
@@ -361,15 +361,20 @@ Gốc `VITE_API_URL` (mặc định `http://localhost:8000`). JSON `snake_case`,
 
 | Bảng | Cột (kiểu) |
 |---|---|
-| `batches` | `id serial pk`, `name text`, `split text null`, `image_dir text`, `status text`, `model_version text`, `qc_model text`, `thresholds jsonb`, `progress_done int`, `progress_total int`, `error text null`, `created_at timestamptz` |
-| `images` | `id serial pk`, `batch_id fk`, `file_name text`, `path text`, `width int`, `height int`, `valid bool`, `invalid_reason text null`, `risk text null`, `qc_score real null`, `qc_mode text null`, `reasons jsonb`, `night bool`, `in_review_sample bool`, `overlay_path text null`, `frame_index int null` |
+| `batches` | `id serial pk`, `name text`, `split text null`, `image_dir text`, `status text`, `model_version text`, `qc_model text`, `thresholds jsonb`, `progress_done int`, `progress_total int`, `error text null`, `created_at timestamptz`, `updated_at timestamptz` |
+| `images` | `id serial pk`, `batch_id fk`, `file_name text`, `path text`, `width int`, `height int`, `valid bool`, `invalid_reason text null`, `risk text null`, `qc_score real null`, `qc_mode text null`, `reasons jsonb`, `night bool`, `in_review_sample bool`, `overlay_path text null`, `error text null` (lỗi khi chạy AI ảnh này), `half text null` (`H1\|H2`), `pilot_frame int null`, `baseline_frame int null` |
 | `predictions` | `id serial pk`, `image_id fk`, `label text`, `bbox jsonb`, `mask_rle jsonb`, `score real`, `flag text`, `source text`, `sam_score real`, `box_mask_iou real`, `p_wrong real` |
-| `cvat_tasks` | `id serial pk`, `batch_id fk`, `kind text` (`pilot_red\|pilot_yellow\|pilot_green\|baseline`), `cvat_task_id int`, `job_ids jsonb`, `url text`, `stage text`, `state text`, `export_path text null`, `events_path text null` |
+| `cvat_tasks` | `id serial pk`, `batch_id fk`, `kind text` (`pilot_red\|pilot_yellow\|pilot_green\|baseline`), `cvat_task_id int`, `jobs jsonb` (`[{id, start_frame, stop_frame, stage, state}]`), `url text`, `export_path text null`, `events_path text null` |
 | `annot_stats` | `id serial pk`, `batch_id fk`, `branch text`, `kind text`, `cvat_job_id int`, `image_id fk null`, `frame int`, `annotator text`, `seconds real`, `clicks int`, `objects int` |
 | `eval_results` | `id serial pk`, `batch_id fk`, `branch text`, `model_version text`, `miou real`, `per_class jsonb`, `created_at timestamptz` |
 | `model_versions` | `id serial pk`, `name text unique`, `kind text` (`detector\|qc`), `path text`, `metrics jsonb`, `active bool` |
 
 Khóa duy nhất: `images(batch_id, file_name)`, `cvat_tasks(batch_id, kind)`. Xóa batch: không có API xóa (bản demo).
+
+Ghi chú 2.4:
+- Một ảnh nằm ở **2 task** (task Pilot theo màu và task Baseline) với thứ tự khác nhau, nên lưu 2 cột `pilot_frame`, `baseline_frame` (thay `frame_index`). Đọc log CVAT (job, frame) → tra ra ảnh bằng cột của đúng nhánh; link "Mở trong CVAT" dùng frame của nhánh được chọn.
+- `cvat_tasks.jobs` lưu khoảng frame của từng job để chọn đúng job khi mở link. API vẫn trả `job_ids: [int]` và `stage`/`state` của job đầu như JSON mẫu mục 6.3.
+- `images.half` lấy từ `data/splits/experiment_H1.txt`, `experiment_H2.txt` (mục 9.2); batch khác để `null`.
 
 ### 6.5 Thư mục `backend/` (Backend tự chi tiết)
 ```
@@ -437,7 +442,8 @@ Mỗi batch, project `M26`, 4 task:
 | `baseline` | `<batch>_baseline` | Toàn bộ ảnh hợp lệ | Không | Annotator (vẽ polygon) |
 
 - Nhãn: `cvat/labels.json`, kiểu **`any`** (Pilot nhận mask, Baseline vẽ polygon).
-- Thứ tự frame trong task Pilot: theo `qc_score` tăng dần (ảnh rủi ro nhất trước).
+- Thứ tự frame trong task Pilot: theo `qc_score` tăng dần (ảnh rủi ro nhất trước). Task Baseline: theo tên file.
+- **Batch có nửa H1/H2** (mục 9.2): mỗi task chia **2 job theo nửa** (tham số `job_file_mapping` khi tạo task), frame sắp theo (nửa, khóa ở trên). Admin giao job H1/H2 cho đúng annotator theo bảng chéo ở 9.2. Màu không có ảnh thì không tạo task màu đó.
 - Import/export: **COCO 1.0**, mask RLE.
 - Annotator Baseline **không dùng** công cụ AI; Pipeline kiểm tra sự kiện AI tool trong log và loại job vi phạm.
 
@@ -476,7 +482,7 @@ Mỗi batch, project `M26`, 4 task:
 Thời gian Pilot gồm cả 3 task Pilot và thời gian người duyệt ở Cổng D (ghi riêng để so).
 
 ### 9.2 Quy tắc thí nghiệm (ngày 7)
-- 50 ảnh tập thí nghiệm, chia hai nửa H1, H2 (Pipeline chia, cân số object).
+- 50 ảnh tập thí nghiệm, chia hai nửa H1, H2 (Pipeline chia, cân số object), ghi ra `data/splits/experiment_H1.txt` và `data/splits/experiment_H2.txt` (mỗi dòng một tên ảnh, có commit). Backend đọc 2 file này khi tạo batch `experiment` để chia job (mục 8.2).
 - **Annotator A**: Baseline H1 → Pilot H2. **Annotator B**: Pilot H1 → Baseline H2. Không ai làm một ảnh hai lần.
 - Trước khi bắt đầu: cả hai làm thử 3 ảnh ngoài tập để quen CVAT (không tính).
 - Cùng hướng dẫn `cvat/huong-dan-annotator.md`, cùng máy/màn hình nếu có thể; ghi lại bất thường vào `experiments/results/notes_<batch>.md`.
@@ -669,3 +675,4 @@ Time saved là **kết quả đo**, không phải con số cam kết. Nếu Pilo
 | 2.1 | 2026-12-06 | Đổi tên thư mục `core/` → **`pipeline/`**, package `m26core` → **`m26pipeline`**, vai trò "Core" → "Pipeline". Backend import `from m26pipeline import ...`. Mã việc vẫn là `C-..` |
 | 2.2 | 2026-12-06 | Thêm mục 11.7 **File bảo mật cấm push** (danh mục + quy tắc); `.gitignore` chặn đủ danh mục, chừa `backend/app/db/schema.sql` |
 | 2.3 | 2026-12-06 | Commit `data/splits/*.txt`; thêm mục 11.8 "thứ không lên repo lấy ở đâu"; `.env.example` thêm `M26_FAKE_PIPELINE`, `VITE_USE_MOCK`; tên split `gold_calib`/`gold_report` |
+| 2.4 | 2026-12-06 | Theo kế hoạch Backend (`docs/superpowers/plans/2026-12-06-backend-db.md`): `images.frame_index` → `pilot_frame` + `baseline_frame`; thêm `images.half`, `images.error`, `batches.updated_at`; `cvat_tasks.job_ids/stage/state` → `jobs jsonb` (API giữ nguyên); job theo nửa H1/H2 (8.2, 9.2, file `experiment_H1/H2.txt`); CORS qua `CORS_ORIGINS`; mã lỗi 422/502; Backend được import `m26pipeline.types`, `m26pipeline.config` |
