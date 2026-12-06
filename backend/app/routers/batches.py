@@ -9,7 +9,7 @@ from app.db import repo_batches, repo_images
 from app.auth import CurrentUser
 from app.db.session import Conn
 from app.schemas import BatchCreate, BatchDetail, BatchSummary, ImagePage, InvalidImage, StatusOut
-from app.services import batches, runner, states
+from app.services import batches, measure, runner, states
 
 router = APIRouter(prefix="/batches", tags=["batches"])
 
@@ -59,3 +59,10 @@ def images(
     states.require(repo_batches.get_owned(conn, batch_id, user["id"]), "images")
     total, items = repo_images.page(conn, batch_id, risk, sample, page, size)
     return {"total": total, "page": page, "size": size, "items": items}
+
+
+@router.post("/{batch_id}/measure", response_model=StatusOut)
+def measure_batch(batch_id: int, user: CurrentUser, conn: Conn):
+    batch = repo_batches.get_owned(conn, batch_id, user["id"], for_update=True)
+    measure.run(conn, batch)
+    return {"batch_id": batch_id, "status": "measured"}

@@ -13,7 +13,7 @@ from app.db.session import close_pool, connect, init_pool, init_schema
 from app.errors import register_handlers
 from app.security import check_key
 from app import middleware
-from app.routers import auth, batches, cvat, health, images, me
+from app.routers import auth, batches, cvat, health, images, me, metrics
 from app.services.runner import recover_interrupted
 
 log = logging.getLogger("m26.backend")
@@ -62,6 +62,7 @@ def create_app() -> FastAPI:
     app.include_router(batches.router)
     app.include_router(images.router)
     app.include_router(cvat.router)
+    app.include_router(metrics.router)
     return app
 
 

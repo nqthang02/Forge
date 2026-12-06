@@ -1,0 +1,170 @@
+"""Đo chỉ số (SRS 9.1, bản 2.5): mIoU (nếu có GT), clicks/object, giây/object, time saved, ai_vs_final.
+
+Cách tính chi tiết nằm ở Pipeline (compute_miou, parse_cvat_logs, compare_ai_final); Backend chỉ ghép dữ liệu.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from app.db import repo_cvat, repo_metrics
+from app.errors import Conflict
+from app.services import ai_final, pipeline, states, storage
+
+PILOT_KINDS = ("pilot_red", "pilot_yellow", "pilot_green")
+
+
+def _load(path: str | None) -> dict | list:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _name(f: str) -> str:
+    return f.rsplit("/", 1)[-1]
+
+
+def merge_coco(parts: list[dict]) -> dict:
+    """Gộp nhiều COCO, đánh lại id ảnh/annotation cho khỏi trùng; categories theo tên."""
+    out = {"images": [], "annotations": [], "categories": []}
+    cat_id: dict[str, int] = {}
+    for part in parts:
+        names = {c["id"]: c["name"] for c in part.get("categories", [])}
+        for c in part.get("categories", []):
+            if c["name"] not in cat_id:
+                cat_id[c["name"]] = len(cat_id) + 1
+                out["categories"].append({"id": cat_id[c["name"]], "name": c["name"]})
+        img_map = {}
+        for im in part.get("images", []):
+            img_map[im["id"]] = len(out["images"]) + 1
+            out["images"].append({**im, "id": img_map[im["id"]], "file_name": _name(im["file_name"])})
+        for a in part.get("annotations", []):
+            if a["image_id"] not in img_map:
+                continue
+            cname = names.get(a["category_id"])
+            out["annotations"].append({**a, "id": len(out["annotations"]) + 1, "image_id": img_map[a["image_id"]],
+                                       "category_id": cat_id.get(cname, a["category_id"])})
+    return out
+
+
+def filter_gt(gt: dict, file_names: set[str]) -> dict:
+    keep = {im["id"] for im in gt.get("images", []) if _name(im["file_name"]) in file_names}
+    return {"images": [im for im in gt["images"] if im["id"] in keep],
+            "annotations": [a for a in gt.get("annotations", []) if a["image_id"] in keep],
+            "categories": gt.get("categories", [])}
+
+
+def run(conn, batch: dict) -> None:
+    states.require(batch, "measure")
+    tasks = {t["kind"]: t for t in repo_cvat.list_for_batch(conn, batch["id"])}
+    images = conn.execute("select * from images where batch_id = %s and valid", (batch["id"],)).fetchall()
+    repo_metrics.clear(conn, batch["id"])
+    gt_path = storage.gt_coco_path(batch["split"])
+    gt = _load(str(gt_path)) if gt_path else None
+
+    finals: dict[str, dict] = {}
+    for kind, t in tasks.items():
+        finals[kind] = _load(t["export_path"])
+        # thời gian, click theo (job, frame) từ log CVAT
+        frame_col = "baseline_frame" if kind == "baseline" else "pilot_frame"
+        risk = None if kind == "baseline" else kind[6:]
+        by_frame = {i[frame_col]: i["id"] for i in images
+                    if i[frame_col] is not None and (kind == "baseline" or i["risk"] == risk)}
+        stats = pipeline.parse_logs(_load(t["events_path"]))
+        repo_metrics.add_stats(conn, batch["id"], [
+            {"branch": "baseline" if kind == "baseline" else "pilot", "kind": kind, "cvat_job_id": s.cvat_job_id,
+             "image_id": by_frame.get(s.frame), "frame": s.frame, "annotator": s.annotator, "seconds": s.seconds,
+             "clicks": s.clicks, "objects": s.objects} for s in stats])
+
+    branches = {"pilot": [k for k in PILOT_KINDS if k in finals]}
+    if "baseline" in finals:
+        branches["baseline"] = ["baseline"]
+    for branch, kinds in branches.items():
+        if not kinds:
+            continue
+        final = merge_coco([finals[k] for k in kinds])
+        files = {im["file_name"] for im in final["images"]}
+        miou, per_class = None, {}
+        if gt is not None:
+            ev = pipeline.miou(final, filter_gt(gt, files))
+            miou, per_class = ev.miou, ev.per_class
+        avf = None
+        if branch == "pilot":
+            ai_parts = [_load(str(storage.coco_path(batch["id"], k))) for k in kinds
+                        if storage.coco_path(batch["id"], k).is_file()]
+            risk_of = {i["file_name"]: i["risk"] for i in images if i["file_name"] in files}
+            sampled = {i["file_name"] for i in images if i["risk"] == "green" and i["in_review_sample"]}
+            avf = ai_final.compute(merge_coco(ai_parts), final, risk_of, sampled)
+        repo_metrics.add_eval(conn, batch["id"], branch, batch["model_version"], miou, per_class,
+                              len(final["annotations"]), avf)
+    states.set_status(conn, batch["id"], "measured")
+
+
+def _branch_metrics(ev: dict | None, sums: list[dict]) -> dict | None:
+    if ev is None:
+        return None
+    secs = sum(float(s["seconds"] or 0) for s in sums)
+    clicks = sum(int(s["clicks"] or 0) for s in sums)
+    n = ev["objects"]
+    annotators = sorted({a for s in sums for a in (s["annotators"] or []) if a})
+    return {
+        "miou": round(ev["miou"], 3) if ev["miou"] is not None else None,
+        "clicks_per_object": round(clicks / n, 1) if n else None,
+        "seconds_per_object": round(secs / n, 1) if n else None,
+        "objects": n, "annotators": annotators,
+        "_spo": secs / n if n else None,  # chưa làm tròn, để tính time saved
+    }
+
+
+def _kind_objects(conn, batch_id: int) -> dict[str, int]:
+    out = {}
+    for t in repo_cvat.list_for_batch(conn, batch_id):
+        if t["export_path"] and Path(t["export_path"]).is_file():
+            out[t["kind"]] = len(_load(t["export_path"]).get("annotations", []))
+    return out
+
+
+def compare(conn, batch: dict) -> dict:
+    states.require(batch, "compare")
+    evs = repo_metrics.evals(conn, batch["id"])
+    if "pilot" not in evs:
+        raise Conflict("Batch chưa có số liệu nhánh Pilot")
+    sums = repo_metrics.stat_sums(conn, batch["id"])
+    pilot = _branch_metrics(evs["pilot"], [s for s in sums if s["branch"] == "pilot"])
+
+    base, source = None, None
+    if batch["baseline"] and "baseline" in evs:
+        base = _branch_metrics(evs["baseline"], [s for s in sums if s["branch"] == "baseline"])
+        source = {"kind": "this_batch", "batch_id": batch["id"]}
+    elif not batch["baseline"]:
+        ref = repo_metrics.latest_reference(conn, batch["user_id"], batch["id"])
+        if ref:
+            ref_sums = [s for s in repo_metrics.stat_sums(conn, ref["id"]) if s["branch"] == "baseline"]
+            base = _branch_metrics(repo_metrics.evals(conn, ref["id"])["baseline"], ref_sums)
+            source = {"kind": "reference", "batch_id": ref["id"]}
+
+    saved = None
+    if base and pilot and base["_spo"] and pilot["_spo"] is not None:
+        saved = round((1 - pilot["_spo"] / base["_spo"]) * 100, 1)
+
+    kind_objs = _kind_objects(conn, batch["id"])
+    by_risk = {}
+    for r in ("red", "yellow", "green"):
+        k = f"pilot_{r}"
+        secs = sum(float(s["seconds"] or 0) for s in sums if s["kind"] == k)
+        n = kind_objs.get(k, 0)
+        by_risk[r] = {"seconds_per_object": round(secs / n, 1) if n else None}
+
+    per_class: dict[str, dict] = {}
+    for branch, ev in (("pilot", evs.get("pilot")), ("baseline", evs.get("baseline") if source and source["kind"] == "this_batch" else None)):
+        for cls, v in ((ev or {}).get("per_class") or {}).items():
+            per_class.setdefault(cls, {"baseline": None, "pilot": None})[branch] = round(v, 3)
+
+    avf = evs["pilot"]["ai_vs_final"] or None
+    for m in (pilot, base):
+        if m:
+            m.pop("_spo", None)
+    return {
+        "batch_id": batch["id"], "model_version": batch["model_version"], "qc_model": batch["qc_model"],
+        "baseline_source": source, "branches": {"baseline": base, "pilot": pilot}, "time_saved_pct": saved,
+        "pilot_by_risk": by_risk, "per_class": per_class, "ai_vs_final": avf,
+        "measured_at": evs["pilot"]["created_at"],
+    }
