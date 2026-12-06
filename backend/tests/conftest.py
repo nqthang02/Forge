@@ -251,3 +251,29 @@ def fake_cvat_http():
         router.get("https://app.cvat.ai/api/users/self").mock(side_effect=handler)
         ctl.router = router
         yield ctl
+
+
+@pytest.fixture
+def fake_cvat(monkeypatch):
+    """Server CVAT giả (thay cvat-sdk). Mỗi người dùng gọi bằng token của mình."""
+    from app.services import cvat_client
+    from tests.fakes import FakeCvat
+
+    srv = FakeCvat()
+    monkeypatch.setattr(cvat_client, "FACTORY", srv.factory)
+    return srv
+
+
+@pytest.fixture
+def connect_cvat(db):
+    """connect_cvat(client, token=...) → ghi kết nối CVAT 'ok' thẳng vào DB (bỏ qua bước gọi mạng)."""
+    from app.db import repo_cvat_conn
+    from app.security import encrypt_token
+
+    def _do(c, token: str | None = None) -> str:
+        token = token or f"tok-{c.user['id']}-abcdefgh"
+        repo_cvat_conn.upsert(db, c.user["id"], url="https://cvat.edufun.ai", token_enc=encrypt_token(token),
+                              token_last4=token[-4:], cvat_user_id=c.user["id"], cvat_username=c.user["email"])
+        return token
+
+    return _do
