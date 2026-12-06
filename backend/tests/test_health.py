@@ -1,0 +1,55 @@
+def test_health(client):
+    r = client.get("/health")
+    body = r.json()
+    assert r.status_code == 200
+    assert body["status"] == "ok"
+    assert body["contract_version"] == "1.1.0"
+    assert body["cvat_reachable"] is False  # CVAT_URL trong test trỏ tới host không tồn tại
+
+
+def test_unknown_route_detail(client):
+    r = client.get("/khong-co")
+    assert r.status_code == 404 and r.json() == {"detail": "Not Found"}
+
+
+def test_cors_localhost_5173(client):
+    r = client.options(
+        "/health",
+        headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET"},
+    )
+    assert r.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_cors_extra_origin(db, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.config import get_settings
+    from app.main import create_app
+
+    monkeypatch.setenv("CORS_ORIGINS", "https://demo.example.com, https://b.example.com")
+    get_settings.cache_clear()
+    with TestClient(create_app()) as c:
+        r = c.options(
+            "/health",
+            headers={"Origin": "https://demo.example.com", "Access-Control-Request-Method": "GET"},
+        )
+    assert r.headers["access-control-allow-origin"] == "https://demo.example.com"
+
+
+def test_error_handlers_shape(db):
+    from fastapi.testclient import TestClient
+
+    from app.errors import BadGateway, Conflict, NotFound
+    from app.main import create_app
+
+    app = create_app()
+
+    @app.get("/_t/{kind}")
+    def boom(kind: str):
+        raise {"404": NotFound("Không có batch 9"), "409": Conflict("sai trạng thái"),
+               "502": BadGateway("CVAT không phản hồi")}[kind]
+
+    with TestClient(app) as c:
+        assert c.get("/_t/404").json() == {"detail": "Không có batch 9"}
+        assert c.get("/_t/409").status_code == 409
+        assert c.get("/_t/502").status_code == 502

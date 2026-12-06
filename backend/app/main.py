@@ -1,22 +1,54 @@
-"""Điểm khởi động của Backend. Nhóm Backend thêm router vào đây."""
+"""Điểm khởi động Backend M26: tạo app, CORS, xử lý lỗi, khởi động DB."""
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI(title="M26 SAM2 Assisted Segmentation API", version="0.1.0")
+import m26pipeline
+from app.config import EXPECTED_CONTRACT, get_settings
+from app.db.session import close_pool, connect, init_pool, init_schema
+from app.errors import register_handlers
+from app.routers import health
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173"],  # Vite dev server của frontend
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.get("/health")
-def health() -> dict:
-    return {"status": "ok"}
+log = logging.getLogger("m26.backend")
 
 
-# Ví dụ thêm router:
-# from app.routers import batches
-# app.include_router(batches.router, prefix="/batches", tags=["batches"])
+def _startup() -> None:
+    settings = get_settings()
+    if m26pipeline.CONTRACT_VERSION != EXPECTED_CONTRACT:
+        log.warning(
+            "Lệch hợp đồng H1: m26pipeline %s, Backend viết theo %s – xem pipeline/CHANGELOG.md",
+            m26pipeline.CONTRACT_VERSION, EXPECTED_CONTRACT,
+        )
+    with connect(settings.database_url) as conn:
+        init_schema(conn)
+    init_pool(settings.database_url)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    _startup()
+    try:
+        yield
+    finally:
+        close_pool()
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(title="M26 SAM2 Assisted Segmentation API", version="0.2.0", lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", *settings.cors_origins],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    register_handlers(app)
+    app.include_router(health.router)
+    return app
+
+
+app = create_app()
