@@ -218,3 +218,36 @@ def new_batch(client, make_split, fake_on, pipeline_not_ready):
         return bid
 
     return _make
+
+
+# ---------------------------------------------------------------- CVAT giả qua HTTP (respx)
+CVAT_TOKEN = "cvat_pat_ABCDEFGH12345678wxyz"
+
+
+@pytest.fixture
+def fake_cvat_http():
+    """Giả server CVAT ở https://cvat.edufun.ai: token đúng = CVAT_TOKEN, user 'nam' (id 7)."""
+    import httpx
+    import respx
+
+    class Ctl:
+        fail = None  # (status, body) → mọi lời gọi trả lỗi này
+
+        def fail_with(self, status, body=""):
+            self.fail = (status, body)
+
+    ctl = Ctl()
+
+    def handler(request: httpx.Request):
+        if ctl.fail:
+            return httpx.Response(ctl.fail[0], text=ctl.fail[1])
+        auth = request.headers.get("authorization", "")
+        if auth in (f"Bearer {CVAT_TOKEN}", f"Token {CVAT_TOKEN}"):
+            return httpx.Response(200, json={"id": 7, "username": "nam", "is_superuser": False})
+        return httpx.Response(401, json={"detail": "Invalid token."})
+
+    with respx.mock(assert_all_called=False) as router:
+        router.get("https://cvat.edufun.ai/api/users/self").mock(side_effect=handler)
+        router.get("https://app.cvat.ai/api/users/self").mock(side_effect=handler)
+        ctl.router = router
+        yield ctl
