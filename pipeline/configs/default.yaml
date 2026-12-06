@@ -16,11 +16,15 @@ detect:                   # Phần 2
   conf_threshold: 0.10    # ngưỡng thấp để ít bỏ sót
   tiling: false           # bật để bắt vật nhỏ (cắt ảnh thành ô)
 
-qc_boxes:                 # Phần 2 – QC 1
+qc_boxes:                 # Phần 2 – Cổng B
   nms_iou: 0.60
   min_area_ratio: 0.0002  # box nhỏ hơn tỉ lệ này so với ảnh thì bỏ
   suspect_below: 0.30     # điểm dưới mức này gắn cờ "suspect"
   rider_iou: 0.30         # pedestrian chồng bicycle/motorcycle quá mức này → đổi thành rider (SRS FR-C04)
+  cross_class_iou: 0.70   # hai box KHÁC lớp trùng quá mức này (vd car/truck) → giữ box điểm cao hơn
+  ego_bottom_ratio: 0.98  # box chạm đáy ảnh (y+h ≥ 98% chiều cao)…
+  ego_min_width: 0.60     # …rộng ≥ 60% ảnh…
+  ego_max_score: 0.30     # …và điểm < 0.30 → coi là nắp capo xe mình, bỏ
 
 segment:                  # Phần 2
   model: sam2.1_t.pt      # SAM2 tiny qua ultralytics, chạy được trên CPU; trên Kaggle GPU có thể đổi sang sam2.1_s.pt
@@ -28,13 +32,25 @@ segment:                  # Phần 2
 runtime:
   device: cpu             # máy local không có GPU NVIDIA; đổi thành cuda khi chạy trên Kaggle/Colab
 
-qc_masks:                 # Cổng C (SRS FR-C06): điểm ảnh = 1 − max P(mask sai)
-  red_below: 0.50
-  green_from: 0.85
+qc_masks:                 # Cổng C (SRS FR-C06): điểm ảnh = 1 − TRUNG BÌNH P(mask sai)
+  # Ngưỡng hiệu chỉnh trên gold_calib (phân vị 30/70 của điểm ảnh, 06/12) – chế độ rule
+  red_below: 0.803
+  green_from: 0.86
+  # Chế độ learned (model chấm nhãn qc-1), cùng cách hiệu chỉnh
+  learned_red_below: 0.524
+  learned_green_from: 0.643
   sample_yellow: 0.20     # tỉ lệ ảnh Vàng vào mẫu duyệt Cổng D
   sample_green: 0.05      # tỉ lệ ảnh Xanh vào mẫu duyệt Cổng D
   wrong_iou: 0.50         # object có IoU < mức này với GT coi là "sai" khi train model chấm nhãn
   small_px: 32            # vật nhỏ: cạnh box < 32 px
+  low_sam_score: 0.80     # dưới mức này → lý do low_sam_score
+  low_box_mask_iou: 0.70  # dưới mức này → lý do low_box_mask_iou
+  night_brightness: 60    # độ sáng trung bình ảnh (0–255) dưới mức này → ảnh đêm
+  # Chế độ rule: P(sai) = 1 − (0.5·box_mask_iou + 0.5·sam_score) + các khoản cộng dưới đây
+  rule_add_suspect: 0.15
+  rule_add_small: 0.15
+  rule_add_night: 0.10
+  rule_add_recovered: 0.15
 
 review:                   # Cổng D (SRS 8.3)
   pass_iou: 0.90

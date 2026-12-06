@@ -1,48 +1,44 @@
 # Backend – API cho bản demo
 
-Phụ trách: **nhóm Backend**. Chỉ sửa trong thư mục này.
+Phụ trách: **Backend**. Chỉ sửa trong thư mục này (và `docker-compose.yml` ở gốc repo).
 
-Backend là lớp **mỏng**: nhận yêu cầu từ frontend, gọi các hàm của `m26pipeline`, kết nối CVAT.
-Đây là bản demo nên giữ đơn giản: không cần hàng đợi, không cần migration, lưu trạng thái bằng
-file JSON hoặc một file SQLite trong `data/`.
+> **Yêu cầu đầy đủ nằm ở [`docs/SRS_M26.md`](../docs/SRS_M26.md) mục 6** (API, JSON mẫu, bảng DB, chế độ giả)
+> và mục 8 (CVAT). Chỗ nào file này khác SRS thì **làm theo SRS**. Việc của bạn: mã **B-01 … B-10** (SRS 11.2).
+
+## Tóm tắt
+- FastAPI + **PostgreSQL 16** (docker compose, service `db`). Bảng tạo bằng `app/db/schema.sql` khi khởi động, **không Alembic**.
+- Gọi Pipeline: **chỉ** `from m26pipeline import ...` (hợp đồng 1.1.0, xem `pipeline/CHANGELOG.md`).
+  Ngưỡng lấy bằng `load_config()`, không viết số cứng.
+- CVAT qua **`cvat-sdk==2.76.0`** (server `cvat.edufun.ai` 2.76.0). Luôn có đường làm tay (#12, #14).
+- 19 endpoint (SRS 6.3), JSON mẫu (SRS 6.4) → copy thành file trong `api-examples/` ngày 1 (việc B-02) để Frontend làm mock.
+- Hàm Pipeline chưa xong → `M26_FAKE_PIPELINE=1` dùng kết quả giả (SRS 6.6).
+- `.env` đặt ở **gốc repo**; app đọc `../.env`. Đường dẫn tương đối tính từ gốc repo.
 
 ## Cấu trúc
-
 ```
 backend/
-├── app/
-│   ├── main.py          ← khởi tạo FastAPI, khai báo router
-│   ├── routers/         ← mỗi nhóm API một file: batches.py, images.py, metrics.py
-│   └── services/        ← pipeline.py (gọi m26pipeline), cvat_client.py (gọi CVAT)
-├── tests/
-└── requirements.txt
+├── app/main.py · app/config.py
+├── app/db/schema.sql · app/db/session.py
+├── app/routers/   batches.py · images.py · cvat.py · metrics.py · experiments.py · meta.py
+├── app/services/  pipeline.py · cvat_client.py · storage.py
+├── api-examples/  JSON mẫu (hợp đồng với Frontend)
+└── tests/         fixtures/ (tối đa 5 ảnh nhỏ)
 ```
 
-## API cần có (khoảng 6)
-
-| Endpoint | Việc | Gọi |
-|---|---|---|
-| `POST /batches` | Tạo batch từ thư mục ảnh | `m26pipeline.validate_images` |
-| `POST /batches/{id}/run` | Chạy AI | `detect → qc_boxes → segment → qc_masks → to_coco` |
-| `GET /batches/{id}/images?risk=red\|yellow\|green` | Danh sách ảnh theo mức rủi ro | dữ liệu đã lưu |
-| `GET /images/{id}/overlay` | Ảnh PNG có mask | `m26pipeline.render_overlay` |
-| `GET /images/{id}/cvat-url` | Link mở job trên CVAT | CVAT |
-| `GET /metrics/compare?batch_id=` | Bảng Baseline vs Pilot | `compute_miou`, `parse_cvat_logs` |
-
-## Quy tắc
-- Chỉ import từ `m26pipeline` (ví dụ `from m26pipeline import detect`), không import module con.
-- Kiểu dữ liệu xem ở `pipeline/m26pipeline/types.py`; chuyển sang JSON bằng `m26pipeline.types.to_dict`.
-- Hàm pipeline nào chưa xong sẽ báo `NotImplementedError`: tạm trả dữ liệu mẫu, xem `pipeline/README.md` để biết tiến độ.
-- Token CVAT đọc từ `.env` (`CVAT_URL`, `CVAT_TOKEN`), không ghi vào code.
-
 ## Chạy
-
 ```bash
+# ở gốc repo
+copy .env.example .env               # điền CVAT_TOKEN, CVAT_PROJECT_ID (KHÔNG commit .env)
+docker compose up -d db
+
 cd backend
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-pip install -e ../pipeline
+pip install -e ../pipeline            # từ việc B-08 (chạy AI thật): pip install -e "../pipeline[ai]"
 uvicorn app.main:app --reload --port 8000
 # Tài liệu API tự sinh: http://localhost:8000/docs
 ```
+
+## Ghi chú cần bổ sung khi làm
+- Cách gọi API log sự kiện của CVAT 2.76 (xác minh cùng admin ở việc A-03, SRS 8.5).

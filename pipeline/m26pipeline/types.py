@@ -95,7 +95,7 @@ class MaskResult:
 class ImageQC:
     image_id: str
     risk: Risk
-    score: float  # 0..1; = 1 − max(p_wrong) của các object (ảnh không có object: 0.0 → đỏ)
+    score: float  # 0..1; = 1 − TRUNG BÌNH p_wrong của các object (từ 0.6.0) (ảnh không có object: 0.0 → đỏ)
     objects: list[MaskResult]
     reasons: list[str] = field(default_factory=list)  # giá trị trong QC_REASONS
     # 1.1.0

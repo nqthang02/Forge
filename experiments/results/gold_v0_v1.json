@@ -1,0 +1,33 @@
+{
+  "v0": {
+    "miou": 0.5222,
+    "per_class": {
+      "bicycle": 0.0311,
+      "bus": 0.3459,
+      "car": 0.7467,
+      "motorcycle": 0.1993,
+      "pedestrian": 0.3498,
+      "rider": 0.0,
+      "train": 0.0,
+      "truck": 0.221
+    }
+  },
+  "v1": {
+    "miou": 0.6137,
+    "per_class": {
+      "bicycle": 0.0,
+      "bus": 0.3773,
+      "car": 0.8268,
+      "motorcycle": 0.2633,
+      "pedestrian": 0.3934,
+      "rider": 0.1531,
+      "train": 0.0,
+      "truck": 0.2555
+    }
+  },
+  "note": "Fine-tune trên CPU local: 1500 ảnh train, 10 epoch, imgsz 640",
+  "active": "v1",
+  "generated_at": "2026-12-06T07:14:40",
+  "split": "gold_report",
+  "model_version": "v1"
+}

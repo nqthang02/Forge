@@ -1,0 +1,122 @@
+{
+  "generated_at": "2026-12-05T21:44:27+00:00",
+  "model_version": "v0",
+  "split": "gold_report",
+  "objects": 761,
+  "wrong_rate": 0.2641,
+  "rule": [
+    {
+      "review_pct": 0.0,
+      "leak_pct": 26.41,
+      "missed_wrong_pct": 100.0
+    },
+    {
+      "review_pct": 10.0,
+      "leak_pct": 22.21,
+      "missed_wrong_pct": 84.1
+    },
+    {
+      "review_pct": 20.0,
+      "leak_pct": 17.21,
+      "missed_wrong_pct": 65.2
+    },
+    {
+      "review_pct": 30.0,
+      "leak_pct": 14.59,
+      "missed_wrong_pct": 55.2
+    },
+    {
+      "review_pct": 39.9,
+      "leak_pct": 10.51,
+      "missed_wrong_pct": 39.8
+    },
+    {
+      "review_pct": 49.9,
+      "leak_pct": 7.23,
+      "missed_wrong_pct": 27.4
+    },
+    {
+      "review_pct": 60.1,
+      "leak_pct": 4.99,
+      "missed_wrong_pct": 18.9
+    },
+    {
+      "review_pct": 70.0,
+      "leak_pct": 3.42,
+      "missed_wrong_pct": 12.9
+    },
+    {
+      "review_pct": 80.0,
+      "leak_pct": 1.84,
+      "missed_wrong_pct": 7.0
+    },
+    {
+      "review_pct": 90.0,
+      "leak_pct": 0.92,
+      "missed_wrong_pct": 3.5
+    },
+    {
+      "review_pct": 100.0,
+      "leak_pct": 0.0,
+      "missed_wrong_pct": 0.0
+    }
+  ],
+  "learned": [
+    {
+      "review_pct": 0.0,
+      "leak_pct": 26.41,
+      "missed_wrong_pct": 100.0
+    },
+    {
+      "review_pct": 10.0,
+      "leak_pct": 20.37,
+      "missed_wrong_pct": 77.1
+    },
+    {
+      "review_pct": 20.0,
+      "leak_pct": 15.64,
+      "missed_wrong_pct": 59.2
+    },
+    {
+      "review_pct": 30.0,
+      "leak_pct": 11.96,
+      "missed_wrong_pct": 45.3
+    },
+    {
+      "review_pct": 39.9,
+      "leak_pct": 8.94,
+      "missed_wrong_pct": 33.8
+    },
+    {
+      "review_pct": 49.9,
+      "leak_pct": 6.04,
+      "missed_wrong_pct": 22.9
+    },
+    {
+      "review_pct": 60.1,
+      "leak_pct": 4.47,
+      "missed_wrong_pct": 16.9
+    },
+    {
+      "review_pct": 70.0,
+      "leak_pct": 2.89,
+      "missed_wrong_pct": 10.9
+    },
+    {
+      "review_pct": 80.0,
+      "leak_pct": 1.45,
+      "missed_wrong_pct": 5.5
+    },
+    {
+      "review_pct": 90.0,
+      "leak_pct": 0.79,
+      "missed_wrong_pct": 3.0
+    },
+    {
+      "review_pct": 100.0,
+      "leak_pct": 0.0,
+      "missed_wrong_pct": 0.0
+    }
+  ],
+  "qc_model": "qc-1"
+}

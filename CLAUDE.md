@@ -34,7 +34,7 @@ Hướng mở rộng (KHÔNG làm trong 8 ngày): Grounding DINO song song, fine
 Sơ đồ đã CHỐT (2026-12-06): `docs/diagrams/M26_quy_trinh_chot.pdf` / `.html`. Không thêm khối mới.
 
 Ba điểm phải làm tốt nhất:
-1. **QC 2 Đỏ/Vàng/Xanh có kiểm chứng bằng GT** (ảnh Đỏ phải có mIoU thấp thật).
+1. **Cổng C Đỏ/Vàng/Xanh có kiểm chứng bằng GT** (ảnh Đỏ phải có mIoU thấp thật).
 2. **Thí nghiệm Baseline vs Pilot sạch**: cùng bộ ảnh, hoán đổi thứ tự người làm, đo bằng log CVAT.
 3. **Vòng cải tiến có số liệu**: ít nhất 1 vòng v0 → v1 trên tập test vàng.
 
@@ -51,7 +51,7 @@ Ba điểm phải làm tốt nhất:
 - Backend chỉ import từ `m26pipeline` (11 hàm + tiện ích trong `pipeline/m26pipeline/__init__.py`, hợp đồng 1.1.0).
 - **SRS chung của nhóm: `docs/SRS_M26.md`** (API, bảng DB, quy ước CVAT, chỉ số). Làm khác SRS thì sửa SRS trước, báo nhóm.
 - Backend/frontend **giữ đơn giản**: không Alembic, không R2, không hàng đợi. Database: **PostgreSQL 16** (docker compose, `DATABASE_URL` trong `.env`), chỉ Backend ghi DB; Pipeline không đụng DB.
-- CVAT server `cvat.edufun.ai` = **v2.76.0** (2026-12-06) → `cvat-sdk==2.76.0`. Backend tự động qua `cvat-sdk` (tạo 4 task/batch: pilot_red/yellow/green + baseline, import, export), luôn có đường làm tay dự phòng.
+- CVAT server `cvat.edufun.ai` = **v2.76.0** (2026-12-06) → `cvat-sdk==2.76.0`. Backend tự động qua `cvat-sdk` (mỗi batch: pilot_h1/h2 (Đỏ+Vàng), baseline_h1/h2, review_green; ảnh Xanh tự nhận – SRS 8.2), luôn có đường làm tay dự phòng.
 - Frontend **không làm công cụ vẽ mask**; sửa nhãn làm trong CVAT, web chỉ mở link.
 
 ## 4. Quy ước dữ liệu (đã chốt)
@@ -70,7 +70,7 @@ Ba điểm phải làm tốt nhất:
 | Phần | Việc | Hàm / script |
 |---|---|---|
 | 1. Dữ liệu | 1.1 cài môi trường · 1.2 BDD100K → COCO · 1.3 chia dữ liệu · 1.4 kiểm tra ảnh | `bdd100k_to_coco`, `make_splits`, `validate_images` · `p1_prepare_data.py` |
-| 2. AI tạo nhãn | 2.1 YOLO-World · 2.2 QC 1 · 2.3 SAM2 · 2.4 chạy thử 20 ảnh | `detect`, `qc_boxes`, `segment` · `p2_run_pipeline.py` |
+| 2. AI tạo nhãn | 2.1 YOLO-World · 2.2 Cổng B · 2.3 SAM2 · 2.4 chạy thử 20 ảnh | `detect`, `qc_boxes`, `segment` · `p2_run_pipeline.py` |
 | 3. Lên CVAT | 3.1 xuất COCO · 3.2 import CVAT · 3.3 task Baseline · 3.4 overlay | `to_coco`, `render_overlay` · `p3_export_cvat.py` |
 | 4. Đo lường ★ | 4.1 mIoU · 4.2 log CVAT · 4.3 thử 5+5 ảnh · 4.4 oracle box (SAM2 + box GT) | `compute_miou`, `parse_cvat_logs` · `p4_measure.py` |
 | 5. QC + model | 5.1 learned QC (hồi quy logistic, 4 đặc trưng) · 5.2 train 1 lần trên phần hiệu chỉnh + chốt ngưỡng · 5.2b đường công sức–sai sót (rule vs learned) · 5.3 fine-tune YOLO-World · 5.4 v0 vs v1 trên test vàng | `qc_masks`, `finetune`, `evaluate_gold` · `p5_qc_and_train.py` |
@@ -83,11 +83,13 @@ Rủi ro cần kiểm tra sớm: CVAT đã bật ghi log sự kiện chưa (cầ
 - ✅ Dựng cấu trúc repo; hợp đồng `types.py`; 11 hàm công khai (chưa làm thì báo `NotImplementedError`).
 - ✅ 1.4 `validate_images` + bộ mã hóa RLE (`m26pipeline/utils/rle.py`). Chạy test: `cd pipeline && .venv/Scripts/python -m pytest`.
 - ✅ 1.1 `pipeline/.venv` (torch 2.15 CPU, ultralytics 8.4, pycocotools); cache pip ở `.cache/` (ổ D). Model v0 trong `models/pretrained/` (`scripts/p1_download_models.py`).
-- ⏳ Người dùng đang tải BDD100K 10K.
 - ✅ 1.2 `bdd100k_to_coco`, 1.3 `make_splits`, script `p1_prepare_data.py` (đã chạy thử trên dữ liệu giả); 16 test qua.
-- ⏳ Chạy `p1_prepare_data.py` trên BDD100K thật (chờ người dùng tải).
 - ✅ 2026-12-06: chốt sơ đồ quy trình (bỏ Grounding DINO; v0 = YOLO-World zero-shot; chỉ fine-tune YOLO-World).
-- ✅ 2026-12-06: **thư mục này là repo bài làm** (không dùng repo Labelpilot của nhóm). SRS v2.0 + dọn cấu trúc. Kế tiếp: việc C-04 (types 1.1.0) và C-05 (Phần 2).
+- ✅ 2026-12-06: SRS **3.0** (đã review góc nhìn Backend/Frontend), hợp đồng Pipeline **1.1.0** (C-04 ✅). Kế tiếp: C-05 (Phần 2), chờ BDD100K.
+- ✅ 2026-12-06: **thư mục này là repo bài làm** (không dùng repo Labelpilot của nhóm). SRS v2.0 + dọn cấu trúc.
+- ✅ 2026-12-06 (đêm): **chạy thật Phần 1–5** trên BDD100K (GT từ semantic seg_maps). v0 gold_report mIoU 0,522; oracle box 0,822;
+  qc-1 AUC 0,79; Cổng C kiểm chứng Đỏ < Vàng < Xanh trên gold_report; SRS **3.2**, CHANGELOG **0.6.1**, 49 test qua.
+  Chi tiết + việc còn chờ người: `docs/context/nhat-ky-phien-2026-12-06.md` mục 9.
 
 ## 8. Tài liệu liên quan
 - `docs/SRS_M26.md`: **SRS chung v2.0** – yêu cầu, ranh giới file, hợp đồng H1–H3, **chia việc C/B/F/A theo ngày** (mục 11).

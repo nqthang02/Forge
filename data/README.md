@@ -8,8 +8,11 @@ data/
 ├── processed/       ← nhãn đã chuyển sang COCO (gt_coco_*.json)            (không commit, tự sinh lại)
 ├── splits/          ← danh sách ảnh cố định                               ✅ COMMIT
 │                      experiment.txt · gold_calib.txt · gold_report.txt · train.txt
-├── outputs/         ← overlay PNG, COCO để import CVAT (Backend/Pipeline sinh) (không commit)
-└── cvat_exports/    ← file export + log từ CVAT (Backend lưu)              (không commit)
+├── outputs/         ← kết quả sinh ra (không commit)
+│   ├── <batch_id>/overlay/<tên ảnh>.png   Backend (khi chạy AI)
+│   ├── <batch_id>/coco/<kind>.json        Backend (khi đẩy lên CVAT)
+│   └── scripts/<p2|p3…>/                  script Pipeline (không đụng thư mục của Backend)
+└── cvat_exports/<batch_id>/<kind>/  ← file export + log từ CVAT (Backend lưu, không commit)
 ```
 
 ## Thành viên mới lấy dữ liệu thế nào

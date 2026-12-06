@@ -1,0 +1,18 @@
+{
+  "generated_at": "2026-12-05T21:44:23+00:00",
+  "model_version": "v0",
+  "qc_model": "qc-1",
+  "batch": "gold_report",
+  "red": {
+    "miou": 0.4632,
+    "images": 32
+  },
+  "yellow": {
+    "miou": 0.5418,
+    "images": 50
+  },
+  "green": {
+    "miou": 0.5727,
+    "images": 18
+  }
+}
