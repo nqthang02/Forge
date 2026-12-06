@@ -4,6 +4,8 @@
 >
 > **Cách đọc:** kế hoạch có 7 giai đoạn (GĐ0–GĐ6). Mỗi giai đoạn gồm nhiều **commit**, mỗi commit là một task (viết test → thấy test hỏng → cài đặt → test qua → commit). Cuối mỗi giai đoạn có **CỔNG KIỂM TRA**: chưa qua hết thì **không** bắt đầu giai đoạn sau. **Chỉ commit trên máy, KHÔNG push** – người dùng tự push tối nay.
 
+> ⚠ **Cập nhật SRS 2.5 (2026-12-06):** GĐ0–GĐ2 của file này đã xong. **GĐ3–GĐ6 bị thay bằng** `2026-12-06-backend-db-phan2.md` (người dùng cá nhân, đăng nhập, kết nối CVAT riêng, bảo mật SEC-01…14). Phần GĐ3–GĐ6 bên dưới chỉ để tham khảo.
+
 **Goal:** Dựng PostgreSQL + FastAPI cho M26: đủ 18 endpoint của hợp đồng H2 (SRS 6.3), JSON khớp `backend/api-examples/`, chạy trọn luồng batch `created → measured` với Pipeline giả và CVAT giả, sau đó nối Pipeline thật và CVAT 2.76.
 
 **Architecture:** 3 tầng: `routers/` (HTTP, mã 404/409/422/502) → `services/` (máy trạng thái batch, adapter `m26pipeline`, adapter `cvat-sdk`, file `data/`) → `db/` (SQL thuần qua psycopg 3, bảng tạo bằng `schema.sql` khi khởi động). Phản hồi đi qua model Pydantic; test hợp đồng so khóa phản hồi với file JSON mẫu. Pipeline và CVAT nằm sau adapter để test thay bằng bản giả.

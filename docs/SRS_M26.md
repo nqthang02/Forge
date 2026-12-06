@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Phiên bản | **2.4** · 2026-12-06 |
+| Phiên bản | **2.5** · 2026-12-06 |
 | Người giữ tài liệu | Pipeline (leader nhóm, admin CVAT) |
 | Dùng cho | Pipeline · Backend · Frontend |
 | Căn cứ | Đề bài [`de-bai-M26.md`](de-bai-M26.md) · sơ đồ đã chốt [`diagrams/M26_quy_trinh_chot.pdf`](diagrams/M26_quy_trinh_chot.pdf) |
@@ -38,7 +38,7 @@
 AI tạo mask gợi ý cho 8 lớp đối tượng giao thông trong ảnh BDD100K. AI tự đánh giá rủi ro từng ảnh (Đỏ/Vàng/Xanh) để người chỉ dồn công sức vào chỗ khó. Annotator sửa trên CVAT. Hệ thống phải **chứng minh bằng số** rằng cách này nhanh hơn gán tay mà chất lượng không kém, và có **ít nhất một vòng cải tiến model có số liệu**.
 
 ### 1.2 Ba điểm phải làm tốt nhất (đề chấm ở đây)
-1. **Thí nghiệm Baseline vs Pilot sạch**: cùng bộ ảnh, chia chéo người làm, đo bằng log CVAT → mIoU, clicks/object, giây/object, time saved.
+1. **Thí nghiệm Baseline vs Pilot sạch**: cùng bộ ảnh, chia chéo nửa ảnh giữa hai người dùng (mỗi người một batch, chọn ngược nửa làm Baseline – mục 9.2), đo bằng log CVAT → mIoU, clicks/object, giây/object, time saved.
 2. **QC Đỏ/Vàng/Xanh có kiểm chứng bằng GT**: ảnh Đỏ phải có mIoU thấp thật.
 3. **Vòng cải tiến có số liệu**: v0 → v1 trên phần báo cáo của test vàng; learned QC so với QC rule-based.
 
@@ -53,7 +53,7 @@ AI tạo mask gợi ý cho 8 lớp đối tượng giao thông trong ảnh BDD10
 | Thí nghiệm | Dữ liệu chia tập, số liệu, biểu đồ báo cáo | Pipeline | `experiments/` |
 
 ### 1.4 Ngoài phạm vi (không làm trong 8 ngày)
-Grounding DINO · fine-tune SAM2 · lưu trữ R2/S3 · hàng đợi Celery/Redis · Alembic · đăng nhập/phân quyền trên web · **công cụ vẽ/sửa mask trên web** (sửa ở CVAT) · hàng đợi theo object có khóa · tự chỉnh ngưỡng QC tự động · webhook CVAT · xuất YOLO-Seg.
+Grounding DINO · fine-tune SAM2 · lưu trữ R2/S3 · hàng đợi Celery/Redis · Alembic · vai quản trị/nhiều vai trên web · **giao job, organization, mời thành viên trong hệ thống** (người dùng tự quản trên CVAT của họ) · đăng nhập Google/GitHub · **công cụ vẽ/sửa mask trên web** (sửa ở CVAT) · hàng đợi theo object có khóa · tự chỉnh ngưỡng QC tự động · webhook CVAT · xuất YOLO-Seg.
 
 ---
 
@@ -61,16 +61,19 @@ Grounding DINO · fine-tune SAM2 · lưu trữ R2/S3 · hàng đợi Celery/Redi
 
 | Từ | Nghĩa |
 |---|---|
-| Batch | Một lô ảnh (thí nghiệm: 50 ảnh) đi qua toàn bộ quy trình |
+| Người dùng | Một cá nhân có tài khoản web M26 (email + mật khẩu). Chỉ thấy batch của mình (2.5) |
+| Kết nối CVAT | URL CVAT + Personal Access Token của người dùng, lưu mã hóa; Backend dùng để đẩy task và lấy kết quả **trong tài khoản CVAT của chính họ** (2.5) |
+| Batch | Một lô ảnh (thí nghiệm: 50 ảnh) đi qua toàn bộ quy trình. Thuộc về đúng một người dùng |
+| Batch thí nghiệm | Batch bật `baseline`: nửa `baseline_half` làm Baseline, nửa còn lại làm Pilot, để đo time saved. Batch thường chỉ có Pilot |
 | Object | Một vật thể có mask trong ảnh |
-| Pilot | Nhánh có AI: annotator sửa mask gợi ý (được dùng SAM2 trong CVAT) |
-| Baseline | Nhánh không AI: annotator vẽ polygon tay. Cùng bộ ảnh với Pilot. **Không dùng công cụ AI** |
+| Pilot | Nhánh có AI: người dùng sửa mask gợi ý (được dùng SAM2 trong CVAT) |
+| Baseline | Nhánh không AI, **chỉ có ở batch thí nghiệm**: người dùng vẽ polygon tay trên nửa ảnh Baseline. **Không dùng công cụ AI**. Không phải bước của quy trình dùng thường |
 | Cổng A | Kiểm tra ảnh đầu vào |
 | Cổng B | Kiểm tra box: NMS, bỏ box nhỏ, luật rider, gắn cờ `suspect` |
 | Cổng C | Learned QC: P(mask sai) mỗi object → rủi ro ảnh Đỏ/Vàng/Xanh |
-| Cổng D | Người duyệt trên CVAT (stage *validation* của job) |
+| Cổng D | **Người dùng tự duyệt** trên CVAT (stage *validation* của job): xem lại toàn bộ ảnh Đỏ + ảnh mẫu rồi chấp nhận job |
 | Đỏ / Vàng / Xanh | Đỏ: sửa kỹ 100%. Vàng: xem nhanh, duyệt mẫu 20%. Xanh: tự nhận, duyệt mẫu 5% |
-| Mẫu duyệt | Ảnh được chọn để người duyệt kiểm tra ở Cổng D (cờ `in_review_sample`) |
+| Mẫu duyệt | Ảnh được chọn để người dùng tự kiểm tra ở Cổng D (cờ `in_review_sample`) |
 | Tập thí nghiệm | 50 ảnh val dùng cho Baseline vs Pilot |
 | Test vàng | 200 ảnh val cố định, có GT, chia **phần hiệu chỉnh** (100, train model chấm nhãn) và **phần báo cáo** (100, chỉ để đánh giá, **cấm dùng để train**) |
 | Tập train | 1.500 ảnh train BDD100K, dùng fine-tune |
@@ -89,8 +92,7 @@ Grounding DINO · fine-tune SAM2 · lưu trữ R2/S3 · hàng đợi Celery/Redi
 | **Pipeline** | Leader (1 người) | Toàn bộ `pipeline/`, `cvat/`, `experiments/`, `docs/`; admin CVAT; điều phối thí nghiệm; giữ SRS |
 | **Backend** | 1 người | Toàn bộ `backend/`, `docker-compose.yml` |
 | **Frontend** | 1–2 người | Toàn bộ `frontend/`. Nếu 2 người: FE-A làm trang Batch + Phân loại, FE-B làm trang So sánh + khung chung (layout, client API, mock) |
-| Annotator | 2 người (ngày 7) | Làm thí nghiệm trên CVAT theo `cvat/huong-dan-annotator.md` |
-| Người duyệt | Pipeline hoặc 1 người khác | Duyệt job ở Cổng D |
+| Người dùng web | Bất kỳ ai có tài khoản (cá nhân, không giao việc cho nhau) | Đăng nhập, nối CVAT của mình, tạo batch, sửa và **tự duyệt** trên CVAT, xem số liệu. Thí nghiệm ngày 7: 2 thành viên nhóm, mỗi người một tài khoản (mục 9.2) |
 
 ### 3.2 Ai sở hữu file nào (chỉ chủ được sửa)
 
@@ -135,6 +137,7 @@ GĐ4  [Lấy kết quả] export nhãn + log ─► [Đo] so GT → mIoU; log �
      Tập train + nhãn đã sửa ─► Fine-tune YOLO-World (Kaggle) ─► v1 nếu tốt hơn       [vòng 2]
      Báo cáo lỗi theo lớp/điều kiện ─► chọn batch tiếp (ảnh khó, lớp hiếm)            [vòng 3]
 ```
+**Bản 2.5 – mô hình người dùng cá nhân:** trước GĐ1 người dùng đăng nhập web và nối CVAT (URL + access token). GĐ3 dùng kết nối của **chủ batch**: task tạo trong tài khoản CVAT của họ, họ tự sửa và tự duyệt (Cổng D), hệ thống không giao job. Nhánh Baseline chỉ có ở batch thí nghiệm (`baseline=true`); batch thường chỉ chạy Pilot. Sau Đo có thêm khối **AI so với nhãn cuối** (`ai_vs_final`, mục 9.1) – tính được cả khi không có GT.
 
 ### 4.2 Trạng thái batch
 ```
@@ -202,7 +205,7 @@ Ba tập val không giao nhau. Cổng A từ chối ảnh thuộc test vàng n�
 | FR-C14 | Script đo chỉ số Baseline vs Pilot từ file export + log (dùng chung hàm với Backend) | `experiments/results/compare_<batch>.json` | P0 |
 | FR-C15 | Oracle box | `experiments/results/oracle_box.json` | P1 |
 | FR-C16 | Đường công sức – sai sót: rule vs learned QC, trên phần báo cáo | `experiments/results/effort_curve.json` | P1 |
-| FR-C17 | Kho phản hồi: so mask AI với nhãn cuối → `kept/edited/deleted/added` mỗi object | `experiments/results/feedback_<batch>.jsonl` | P1 |
+| FR-C17 | Kho phản hồi: so mask AI với nhãn cuối → `kept/edited/deleted/added` mỗi object. **2.5:** công khai hàm `compare_ai_final(ai_coco, final_coco, sampled) -> dict` (hợp đồng H1 1.2.0, định nghĩa mục 9.1) để Backend gọi khi Đo; ngưỡng `feedback.match_iou`, `feedback.kept_iou` trong `default.yaml` | `experiments/results/feedback_<batch>.jsonl` + hàm cho Backend | **P0** (hàm) / P1 (file) |
 | FR-C18 | Fine-tune YOLO-World trên Kaggle (tập train + nhãn đã sửa), notebook chạy lại được | `models/finetuned/v1.pt` | P1 |
 | FR-C19 | Đánh giá v0 vs v1 trên phần báo cáo; chỉ đặt v1 là `active` nếu mIoU tăng | `experiments/results/gold_v0_v1.json` | P1 |
 | FR-C20 | Tìm lại vật bị bỏ sót: chạy detect lần 2 conf 0.08, tăng sáng ảnh đêm, box mới IoU < 0.5 với box cũ → `source=recovered` | Đếm số object tìm thêm trên 50 ảnh | P2 |
@@ -267,15 +270,24 @@ Thư mục `experiments/results/`. Mỗi file có trường `"generated_at"` và
 | FR-B11 | Trả file kết quả Pipeline (`experiments/results/*.json`) qua API | `GET /experiments/{name}` | P1 |
 | FR-B12 | Đọc trạng thái job CVAT (stage/state) và hiện trong chi tiết batch | Theo bảng mục 8.4 | P1 |
 | FR-B13 | Danh sách phiên bản model và model đang dùng (đọc `model_versions`) | `GET /models` | P2 |
+| FR-B14 | **Tài khoản**: đăng ký, đăng nhập, đăng xuất, xem mình (email + mật khẩu), phiên bằng cookie – theo mục 10.1 | Endpoint 19–22; test SEC-01…05 | P0 |
+| FR-B15 | **Phân quyền theo chủ**: mọi endpoint trừ 1, 19, 20 cần đăng nhập (401); batch, ảnh, task, chỉ số chỉ chủ batch thấy (của người khác → 404) | Test IDOR cho từng endpoint | P0 |
+| FR-B16 | **Kết nối CVAT**: lưu URL + token (mã hóa), kiểm tra token với CVAT khi lưu, xem trạng thái, xóa – không bao giờ trả token | Endpoint 23–25; test SEC-06, SEC-07 | P0 |
+| FR-B17 | FR-B05/B07/B12 dùng **kết nối CVAT của chủ batch** (không còn token hệ thống). Chưa nối hoặc token hỏng → 409 kèm hướng dẫn | Test với CVAT giả theo người | P0 |
+| FR-B18 | **Batch thí nghiệm**: tham số `baseline` (mặc định bật khi `split=experiment`), `baseline_half` (`H1`/`H2`). Nửa Baseline chỉ vào task `baseline`, nửa còn lại vào task Pilot; batch thường không có task `baseline` | Endpoint 2, 11 | P0 |
+| FR-B19 | Đo thêm **`ai_vs_final`** (mục 9.1) bằng hàm Pipeline `compare_ai_final`; batch không có Baseline lấy mốc Baseline từ batch thí nghiệm gần nhất của cùng người dùng | `GET /metrics/compare` có khối `ai_vs_final`, `baseline_source` | P0 |
+| FR-B20 | `image_dir` chỉ nhận thư mục nằm trong `M26_IMPORT_ROOT` (SEC-08) | 422 khi ngoài gốc | P0 |
+| FR-B21 | Tải ảnh lên qua web (multipart, giới hạn SEC-09) để tạo batch | Endpoint 26 | P1 |
 
 ### 6.2 Quy tắc kỹ thuật
 - FastAPI, Python 3.12, `pip install -e ../pipeline`. Chỉ import `from m26pipeline import ...`; ngoại lệ được phép: `m26pipeline.types` (kiểu dữ liệu, `to_dict`) và `m26pipeline.config` (đường dẫn `SPLIT_IMAGE_DIRS`, `PROCESSED_DIR`, `SPLITS_DIR`, `PRETRAINED_DIR`, `FINETUNED_DIR`, `QC_MODELS_DIR`).
 - PostgreSQL 16 qua `docker compose` (file gốc repo, Backend viết). Kết nối `DATABASE_URL`.
 - Bảng tạo bằng `backend/app/db/schema.sql` chạy khi khởi động (`CREATE TABLE IF NOT EXISTS`). **Không Alembic.** Đổi bảng → sửa `schema.sql` + SRS 6.4.
-- **Chỉ Backend ghi DB.** Token CVAT chỉ đọc từ `.env`, không log, không lưu DB.
+- **Chỉ Backend ghi DB.** Token CVAT của người dùng lưu trong bảng `cvat_connections` **ở dạng mã hóa** (SEC-06), không log, không trả qua API. `.env` không còn token CVAT dùng chung (`CVAT_TOKEN` chỉ còn cho script kiểm tra A-03).
+- Mọi quy tắc bảo mật: **mục 10.1** (bắt buộc, có test).
 - Phục vụ overlay và ảnh từ `data/outputs/` (không sinh khi xem).
-- CORS cho `http://localhost:5173` và các domain trong biến `CORS_ORIGINS` (phân cách dấu phẩy).
-- Lỗi trả `{"detail": "..."}`; mã 409 khi gọi sai trạng thái batch; 404 khi không có; 422 khi dữ liệu gửi lên sai; **502 khi CVAT hoặc mạng lỗi** (Frontend gợi ý dùng đường làm tay).
+- CORS cho `http://localhost:5173` và các domain trong biến `CORS_ORIGINS` (phân cách dấu phẩy), `allow_credentials=True` (cookie phiên).
+- Lỗi trả `{"detail": "..."}`; mã 401 khi chưa đăng nhập; 409 khi gọi sai trạng thái batch hoặc chưa nối CVAT; 404 khi không có (kể cả tài nguyên của người khác); 422 khi dữ liệu gửi lên sai; 429 khi đăng nhập sai quá nhiều; **502 khi CVAT hoặc mạng lỗi** (Frontend gợi ý dùng đường làm tay).
 
 ### 6.3 API – hợp đồng H2
 
@@ -283,9 +295,9 @@ Gốc `VITE_API_URL` (mặc định `http://localhost:8000`). JSON `snake_case`,
 
 | # | Method · Path | Việc | Trạng thái cần | Chuyển sang | FR |
 |---|---|---|---|---|---|
-| 1 | `GET /health` | `{status, contract_version, cvat_reachable}` | – | – | – |
-| 2 | `POST /batches` | Body `{name, image_dir}` hoặc `{name, split}` | – | `validated` | B01 |
-| 3 | `GET /batches` | Danh sách batch (mới nhất trước) | – | – | B01 |
+| 1 | `GET /health` | `{status, contract_version, allow_signup, cvat_allowed_hosts}` (2.5: bỏ `cvat_reachable`) | – | – | – |
+| 2 | `POST /batches` | Body `{name, image_dir}` hoặc `{name, split}`; thêm `baseline?`, `baseline_half?` (2.5) | – | `validated` | B01, B18 |
+| 3 | `GET /batches` | Danh sách batch **của người đăng nhập** (mới nhất trước) | – | – | B01, B15 |
 | 4 | `GET /batches/{id}` | Chi tiết + tiến độ + đếm màu + task CVAT | – | – | B01 |
 | 5 | `GET /batches/{id}/invalid` | Ảnh bị loại + lý do | – | – | B01 |
 | 6 | `POST /batches/{id}/run` | Chạy AI ở nền, trả 202 | `validated`, `failed` | `ai_running` | B02 |
@@ -293,14 +305,24 @@ Gốc `VITE_API_URL` (mặc định `http://localhost:8000`). JSON `snake_case`,
 | 8 | `GET /images/{id}` | Chi tiết ảnh + object | ≥ `ai_done` | – | B04 |
 | 9 | `GET /images/{id}/overlay` | PNG | ≥ `ai_done` | – | B04 |
 | 10 | `GET /images/{id}/cvat-url?branch=pilot\|baseline` | `{url}` | ≥ `in_cvat` | – | B10 |
-| 11 | `POST /batches/{id}/cvat/push` | Tạo task + import | `ai_done` | `in_cvat` | B05 |
-| 12 | `PUT /batches/{id}/cvat/tasks` | Body `[{kind, cvat_task_id}]` | `ai_done` | `in_cvat` | B06 |
+| 11 | `POST /batches/{id}/cvat/push` | Tạo task + import **trong CVAT của chủ batch** | `ai_done` + đã nối CVAT | `in_cvat` | B05, B17 |
+| 12 | `PUT /batches/{id}/cvat/tasks` | Body `[{kind, cvat_task_id}]`; task phải đọc được bằng kết nối CVAT của chủ batch | `ai_done` + đã nối CVAT | `in_cvat` | B06, B17 |
 | 13 | `POST /batches/{id}/cvat/pull` | Export nhãn + log | `in_cvat` | `results_pulled` | B07 |
 | 14 | `POST /batches/{id}/cvat/upload` | multipart `kind`, `annotations`, `events` | `in_cvat` | `results_pulled` khi đủ 4 kind | B08 |
 | 15 | `POST /batches/{id}/measure` | Tính chỉ số | `results_pulled` | `measured` | B09 |
 | 16 | `GET /metrics/compare?batch_id=` | Bảng so sánh | `measured` | – | B09 |
 | 17 | `GET /experiments/{name}` | Trả `experiments/results/{name}.json` | – | – | B11 |
 | 18 | `GET /models` | Phiên bản model | – | – | B13 |
+| 19 | `POST /auth/register` | Body `{email, password, display_name?}` → 201 người dùng + đặt cookie phiên. `ALLOW_SIGNUP=0` → 403 | – | – | B14 |
+| 20 | `POST /auth/login` | Body `{email, password}` → 200 người dùng + cookie. Sai → 401 thông báo chung; quá 5 lần/15 phút → 429 | – | – | B14 |
+| 21 | `POST /auth/logout` | Xóa phiên → 204 | – | – | B14 |
+| 22 | `GET /auth/me` | `{id, email, display_name, cvat: {connected, url, cvat_username, token_last4, status, verified_at}}` | – | – | B14 |
+| 23 | `PUT /me/cvat` | Body `{url, token}` → kiểm tra với CVAT → lưu mã hóa → trạng thái kết nối (không có token) | – | – | B16 |
+| 24 | `GET /me/cvat` | Trạng thái kết nối (`connected=false` nếu chưa nối) | – | – | B16 |
+| 25 | `DELETE /me/cvat` | Xóa kết nối → 204 | – | – | B16 |
+| 26 | `POST /batches/upload` | multipart `name` + nhiều file ảnh (SEC-09) → như endpoint 2 | – | `validated` | B21 (P1) |
+
+**2.5 – xác thực:** mọi endpoint **trừ 1, 19, 20** cần cookie phiên `m26_session`; thiếu/hết hạn → 401 `{"detail": "Chưa đăng nhập"}`. Frontend gọi API với `credentials: "include"`; request ghi phải đi từ origin hợp lệ (SEC-03). `GET /metrics/compare` thêm khối `ai_vs_final` và `baseline_source` (mục 9.1). File mẫu mới: `19-auth-register.json` … `26-batch-upload.json`; sửa `01`, `02`, `16`.
 
 **JSON mẫu chính** (số giả, chỉ để dựng giao diện):
 
@@ -376,6 +398,19 @@ Ghi chú 2.4:
 - `cvat_tasks.jobs` lưu khoảng frame của từng job để chọn đúng job khi mở link. API vẫn trả `job_ids: [int]` và `stage`/`state` của job đầu như JSON mẫu mục 6.3.
 - `images.half` lấy từ `data/splits/experiment_H1.txt`, `experiment_H2.txt` (mục 9.2); batch khác để `null`.
 
+**Bảng mới 2.5** (tạo bằng `CREATE TABLE IF NOT EXISTS`; cột mới của bảng cũ thêm bằng `ALTER TABLE … ADD COLUMN IF NOT EXISTS` trong cùng `schema.sql` – chạy lại an toàn, không Alembic):
+
+| Bảng / cột | Kiểu |
+|---|---|
+| `users` | `id serial pk`, `email text unique` (chữ thường), `password_hash text` (argon2id), `display_name text`, `created_at timestamptz`, `last_login_at timestamptz null` |
+| `sessions` | `id serial pk`, `user_id fk → users on delete cascade`, `token_hash text unique` (SHA-256 của token phiên, **không lưu token gốc**), `created_at`, `expires_at`, `last_seen_at timestamptz`, `user_agent text null` |
+| `cvat_connections` | `user_id pk fk → users on delete cascade`, `url text`, `token_enc text` (Fernet), `token_last4 text`, `cvat_user_id int`, `cvat_username text`, `status text` (`ok\|invalid`), `verified_at timestamptz`, `updated_at timestamptz` |
+| `login_attempts` | `id serial pk`, `email text`, `ip text`, `at timestamptz`, `ok bool` – đếm sai để chặn 5 lần/15 phút (SEC-04) |
+| `batches` + | `user_id int fk → users` (chủ batch; dòng cũ không có chủ thì không ai thấy), `baseline bool default false`, `baseline_half text null` (`H1\|H2`) |
+| `eval_results` + | `ai_vs_final jsonb default '{}'` (chỉ ghi ở dòng `branch='pilot'`) |
+
+Index: `batches(user_id, id desc)`, `sessions(token_hash)`, `login_attempts(email, at)`.
+
 ### 6.5 Thư mục `backend/` (Backend tự chi tiết)
 ```
 backend/
@@ -401,17 +436,20 @@ React + Vite + TypeScript. Gợi ý: Tailwind, TanStack Query, Recharts. Chỉ g
 
 | Mã | Trang | Yêu cầu | Mức |
 |---|---|---|---|
-| FR-F01 | Khung chung | Thanh điều hướng 3 trang; client API có xử lý lỗi `{detail}`; trạng thái tải/rỗng/lỗi dùng chung | P0 |
+| FR-F01 | Khung chung | Thanh điều hướng 3 trang + tên người dùng, nút Đăng xuất, chấm trạng thái CVAT; client API gửi `credentials: "include"`, xử lý lỗi `{detail}`, **401 → chuyển trang Đăng nhập**; trạng thái tải/rỗng/lỗi dùng chung | P0 |
 | FR-F02 | Batch – danh sách | Bảng batch: tên, trạng thái (nhãn màu), số ảnh, đếm Đỏ/Vàng/Xanh, ngày tạo; nút Tạo batch | P0 |
-| FR-F03 | Batch – tạo | Form: tên + chọn `split` (danh sách cố định) **hoặc** nhập thư mục ảnh; sau khi tạo hiện số hợp lệ/bị loại, bảng lý do | P0 |
+| FR-F03 | Batch – tạo | Form: tên + chọn `split` (danh sách cố định) **hoặc** nhập thư mục ảnh; ô chọn **"Batch thí nghiệm (có Baseline)"** + chọn nửa Baseline H1/H2 (2.5); sau khi tạo hiện số hợp lệ/bị loại, bảng lý do | P0 |
 | FR-F04 | Batch – chi tiết | Thanh 6 bước theo mục 4.2; mỗi bước có nút chính và link "Làm tay" mở form dự phòng (nhập id task / upload file); bước đang chạy hiện thanh tiến độ, hỏi lại API mỗi 3 giây | P0 |
 | FR-F05 | Batch – chi tiết | Bảng 4 task CVAT: loại, link mở CVAT ↗, stage/state | P0 (stage/state: P1) |
 | FR-F06 | Phân loại | 3 tab Đỏ / Vàng / Xanh có số đếm; bộ lọc "chỉ mẫu duyệt"; lưới ảnh overlay 24 ảnh/trang | P0 |
 | FR-F07 | Phân loại | Bấm ảnh → khung chi tiết: overlay lớn, điểm QC, lý do, bảng object (lớp, score, `p_wrong`, cờ), nút "Mở trong CVAT ↗" (Pilot / Baseline) mở tab mới | P0 |
-| FR-F08 | So sánh ★ | 4 thẻ số: mIoU, clicks/object, giây/object (Baseline vs Pilot), **time saved %**; biểu đồ cột nhóm; bảng mIoU theo lớp; thời gian Pilot theo màu | P0 |
+| FR-F08 | So sánh ★ | 4 thẻ số: mIoU, clicks/object, giây/object (Baseline vs Pilot), **time saved %** (ghi rõ mốc Baseline lấy từ batch nào – `baseline_source`); biểu đồ cột nhóm; bảng mIoU theo lớp; thời gian Pilot theo màu; **khối "AI so với nhãn cuối"**: tỉ lệ giữ/sửa/xóa/thêm theo màu + cảnh báo Xanh (2.5) | P0 |
 | FR-F09 | So sánh | Biểu đồ mIoU mask AI theo màu (`qc_by_risk`) | P0 |
 | FR-F10 | So sánh | Đường công sức – sai sót (2 đường, `effort_curve`); bảng v0 vs v1 (`gold_v0_v1`); oracle box (`oracle_box`). Thiếu file → hiện "Chưa có số liệu" | P1 |
 | FR-F11 | Tổng quan | Trang đầu: thẻ số của batch đo gần nhất + link 3 trang | P2 |
+| FR-F12 | Đăng ký / Đăng nhập | 2 form email + mật khẩu (≥ 8 ký tự); lỗi chung "Email hoặc mật khẩu không đúng"; ẩn Đăng ký khi `allow_signup=false` (lấy từ `/health`) | P0 |
+| FR-F13 | Kết nối CVAT | Chọn URL (danh sách `cvat_allowed_hosts`), ô token kiểu mật khẩu, hướng dẫn tạo token (CVAT → Profile → Access tokens); hiện trạng thái, tên tài khoản CVAT, `••••` + 4 ký tự cuối; nút Kiểm tra lại / Xóa kết nối. **Không bao giờ hiện lại token** | P0 |
+| FR-F14 | Chặn khi chưa nối CVAT | Nút "Đẩy lên CVAT" bị khóa kèm link sang trang Kết nối CVAT khi `cvat.connected=false` hoặc `status=invalid` | P0 |
 
 ### 7.3 Cấu trúc gợi ý
 ```
@@ -428,7 +466,8 @@ frontend/src/
 
 ### 8.1 Máy chủ
 - `cvat.edufun.ai` tự host, **phiên bản 2.76.0** (kiểm tra 2026-12-06 qua `GET /api/server/about`). Backend dùng **`cvat-sdk==2.76.0`**. Admin nâng cấp server → sửa dòng này + `backend/requirements.txt` cùng lúc.
-- Token: mỗi người tự tạo Personal Access Token trên CVAT, điền `CVAT_TOKEN` trong `.env` của mình. Không gửi token qua chat, không commit.
+- **2.5:** mỗi người dùng tự tạo Personal Access Token trên CVAT của mình rồi dán vào trang **Kết nối CVAT** trên web (endpoint 23). Backend lưu mã hóa, dùng token đó cho mọi thao tác CVAT của batch họ sở hữu. Server CVAT được phép: `CVAT_ALLOWED_HOSTS` (mặc định `cvat.edufun.ai`, `app.cvat.ai`). Không gửi token qua chat, không commit. `CVAT_TOKEN` trong `.env` chỉ còn dùng cho script kiểm tra `scripts/check_cvat_events.py`.
+- Quyền tải log sự kiện (`POST /api/events/export`) bằng token **người dùng thường** phải được xác nhận ở A-03 – điều kiện để đo clicks/thời gian.
 - SAM2 trong CVAT qua Nuclio (FR-V01, P1). Analytics/log sự kiện bật và export được (FR-V02, **P0, kiểm tra ngày 3**).
 
 ### 8.2 Task
@@ -436,21 +475,21 @@ Mỗi batch, project `M26`, 4 task:
 
 | Kind | Tên task | Ảnh | Nhãn gợi ý | Ai làm |
 |---|---|---|---|---|
-| `pilot_red` | `<batch>_pilot_red` | 100% ảnh Đỏ | COCO từ AI | Annotator (sửa kỹ) |
-| `pilot_yellow` | `<batch>_pilot_yellow` | 100% ảnh Vàng | COCO từ AI | Annotator (xem nhanh) |
-| `pilot_green` | `<batch>_pilot_green` | 100% ảnh Xanh | COCO từ AI | Không ai sửa; người duyệt xem ảnh mẫu |
-| `baseline` | `<batch>_baseline` | Toàn bộ ảnh hợp lệ | Không | Annotator (vẽ polygon) |
+| `pilot_red` | `<batch>_pilot_red` | 100% ảnh Đỏ (của nửa Pilot nếu batch thí nghiệm) | COCO từ AI | Người dùng (sửa kỹ) |
+| `pilot_yellow` | `<batch>_pilot_yellow` | 100% ảnh Vàng (như trên) | COCO từ AI | Người dùng (xem nhanh) |
+| `pilot_green` | `<batch>_pilot_green` | 100% ảnh Xanh (như trên) | COCO từ AI | Tự nhận; người dùng xem ảnh mẫu |
+| `baseline` | `<batch>_baseline` | **Chỉ batch thí nghiệm**: ảnh của nửa `baseline_half` | Không | Người dùng (vẽ polygon) |
 
 - Nhãn: `cvat/labels.json`, kiểu **`any`** (Pilot nhận mask, Baseline vẽ polygon).
 - Thứ tự frame trong task Pilot: theo `qc_score` tăng dần (ảnh rủi ro nhất trước). Task Baseline: theo tên file.
-- **Batch có nửa H1/H2** (mục 9.2): mỗi task chia **2 job theo nửa** (tham số `job_file_mapping` khi tạo task), frame sắp theo (nửa, khóa ở trên). Admin giao job H1/H2 cho đúng annotator theo bảng chéo ở 9.2. Màu không có ảnh thì không tạo task màu đó.
+- **2.5 (thay quy tắc 2.4):** task tạo trong tài khoản CVAT của chủ batch, **mỗi task 1 job**, hệ thống không giao job. Batch thí nghiệm: ảnh có `half = baseline_half` chỉ vào task `baseline`, ảnh còn lại chỉ vào 3 task Pilot (không ai làm một ảnh hai lần). Batch thường: không có task `baseline`. Màu không có ảnh thì không tạo task màu đó. Người dùng có thể tự chia sẻ task trong CVAT của họ – ngoài phạm vi hệ thống.
 - Import/export: **COCO 1.0**, mask RLE.
 - Annotator Baseline **không dùng** công cụ AI; Pipeline kiểm tra sự kiện AI tool trong log và loại job vi phạm.
 
 ### 8.3 Cổng D – duyệt
-- Người duyệt mở job đã nộp (stage `validation`), xem **toàn bộ ảnh Đỏ** và **ảnh có `in_review_sample`** ở Vàng/Xanh.
+- **Người dùng tự duyệt** (2.5): chuyển job sang stage `validation`, xem **toàn bộ ảnh Đỏ** và **ảnh có `in_review_sample`** ở Vàng/Xanh (danh sách lấy từ trang Phân loại, lọc "chỉ mẫu duyệt").
 - Ảnh đạt: mọi object có IoU so với nhãn đúng ≥ 0.9 (vật nhỏ < 32×32 px hoặc bị che: ≥ 0.8), không thiếu object rõ ràng.
-- Job đạt → chuyển `acceptance / completed`. Không đạt → `validation / rejected`, annotator sửa lại.
+- Job đạt → chuyển `acceptance / completed`. Không đạt → tự sửa tiếp rồi duyệt lại.
 - Lỗi ở luồng Xanh > 5% số ảnh mẫu → ghi vào báo cáo như **đề xuất siết ngưỡng Xanh** (không tự đổi).
 
 ### 8.4 Bảng map trạng thái job (Backend đọc để hiển thị)
@@ -479,11 +518,16 @@ Mỗi batch, project `M26`, 4 task:
 | mIoU theo màu | mIoU của mask AI **trước khi sửa** trên ảnh Đỏ / Vàng / Xanh (so GT) |
 | Lỗi lọt % | Tỉ lệ object có IoU < 0.5 với GT mà không nằm trong phần người xem |
 
-Thời gian Pilot gồm cả 3 task Pilot và thời gian người duyệt ở Cổng D (ghi riêng để so).
+| **AI so với nhãn cuối** (`ai_vs_final`, 2.5) | Ghép mỗi object AI với object nhãn cuối cùng lớp, IoU ≥ `feedback.match_iou` (0.5), ghép tham lam theo IoU giảm dần. `kept`: IoU ≥ `feedback.kept_iou` (0.95) · `edited`: ghép được nhưng IoU < 0.95 · `deleted`: AI không ghép được · `added`: nhãn cuối không ghép được. Theo màu: `objects_ai, kept, edited, deleted, added, edit_rate = (edited + deleted) / objects_ai`. **Không cần GT** |
+| Lỗi mẫu Xanh % (2.5) | Tỉ lệ ảnh Xanh có `in_review_sample` mà có ít nhất 1 object `edited/deleted/added`. Vượt `review.green_error_alert` (5%) → `green_alert=true` (đề xuất siết ngưỡng, không tự đổi) |
+| Mốc Baseline (2.5) | Batch thí nghiệm: lấy từ chính batch. Batch thường: lấy giây/object và clicks/object Baseline của **batch thí nghiệm đã đo gần nhất của cùng người dùng** (`baseline_source.batch_id`); không có → `time_saved_pct = null` |
+
+Thời gian Pilot gồm cả 3 task Pilot và thời gian tự duyệt ở Cổng D (tách theo stage `validation` khi log cho phép).
 
 ### 9.2 Quy tắc thí nghiệm (ngày 7)
 - 50 ảnh tập thí nghiệm, chia hai nửa H1, H2 (Pipeline chia, cân số object), ghi ra `data/splits/experiment_H1.txt` và `data/splits/experiment_H2.txt` (mỗi dòng một tên ảnh, có commit). Backend đọc 2 file này khi tạo batch `experiment` để chia job (mục 8.2).
-- **Annotator A**: Baseline H1 → Pilot H2. **Annotator B**: Pilot H1 → Baseline H2. Không ai làm một ảnh hai lần.
+- **2.5:** 2 thành viên, **mỗi người một tài khoản web + CVAT riêng**, mỗi người tạo một batch thí nghiệm từ split `experiment`: **người A** `baseline_half=H1` (Baseline H1, Pilot H2), **người B** `baseline_half=H2` (Pilot H1, Baseline H2). Không ai làm một ảnh hai lần, không ai giao việc cho ai. Báo cáo gộp 2 file `compare_<batch>.json`.
+- Thứ tự làm trong batch: người A làm Baseline trước rồi Pilot; người B làm Pilot trước rồi Baseline (cân hiệu ứng quen tay).
 - Trước khi bắt đầu: cả hai làm thử 3 ảnh ngoài tập để quen CVAT (không tính).
 - Cùng hướng dẫn `cvat/huong-dan-annotator.md`, cùng máy/màn hình nếu có thể; ghi lại bất thường vào `experiments/results/notes_<batch>.md`.
 
@@ -502,6 +546,29 @@ Thời gian Pilot gồm cả 3 task Pilot và thời gian người duyệt ở C
 | NFR-07 | Mọi ngưỡng nằm trong `pipeline/configs/default.yaml`; không viết số cứng trong code Backend/Frontend (Frontend lấy từ API) |
 | NFR-08 | `GET /health` trả `contract_version`; lệch phiên bản với Pipeline → Backend ghi cảnh báo khi khởi động |
 | NFR-09 | Giao diện tiếng Việt, Chrome bản mới, màn hình ≥ 1280 px |
+| NFR-10 | Mọi quy chuẩn mục 10.1 có test tự động; vi phạm SEC = lỗi chặn merge |
+| NFR-11 | Deploy demo chạy qua **HTTPS** (cookie `Secure`); máy dev dùng http://localhost với `SESSION_COOKIE_SECURE=0` |
+
+### 10.1 Quy chuẩn bảo mật (bắt buộc, 2.5)
+
+| Mã | Quy chuẩn | Kiểm bằng |
+|---|---|---|
+| SEC-01 | **Mật khẩu**: băm **argon2id** (`argon2-cffi`, tham số mặc định); độ dài 8–128; email chuẩn hóa chữ thường, bỏ khoảng trắng. Không log, không trả mật khẩu/hash qua API | Test: hash ≠ mật khẩu, verify đúng/sai |
+| SEC-02 | **Phiên**: token ngẫu nhiên 32 byte (`secrets.token_urlsafe`), DB chỉ lưu SHA-256; cookie `m26_session` **HttpOnly, SameSite=Lax, Path=/, Secure** (theo `SESSION_COOKIE_SECURE`), hạn 7 ngày; đăng nhập luôn tạo phiên mới; đăng xuất xóa phiên; phiên hết hạn bị từ chối | Test cờ cookie, hết hạn, đăng xuất |
+| SEC-03 | **Chống CSRF**: request ghi (POST/PUT/PATCH/DELETE) phải có `Origin` thuộc danh sách CORS; không có `Origin` thì phải có header `X-Requested-With: m26-web`; sai → 403 | Test origin lạ bị chặn |
+| SEC-04 | **Chống dò mật khẩu**: sai 5 lần/15 phút theo (email, IP) → 429; thông báo đăng nhập sai luôn chung một câu; thời gian phản hồi không lộ email có tồn tại hay không (vẫn chạy verify giả) | Test 429, cùng thông báo |
+| SEC-05 | **Phân quyền theo chủ (chống IDOR)**: mọi truy vấn batch/ảnh/task/chỉ số/file kèm `user_id` của phiên; tài nguyên của người khác trả **404** | Test 2 người dùng cho mọi endpoint có `{id}` |
+| SEC-06 | **Token CVAT**: mã hóa **Fernet** bằng `CVAT_TOKEN_KEY` (khóa 32 byte base64, chỉ trong `.env`); DB lưu bản mã + 4 ký tự cuối; không bao giờ trả qua API, không log, không đưa vào thông báo lỗi; kiểm tra bằng `GET /api/users/self` trước khi lưu; CVAT trả 401 khi dùng → `status=invalid`; xóa kết nối = xóa bản mã. Thiếu `CVAT_TOKEN_KEY` → Backend không khởi động | Test: DB không chứa token rõ, API không trả token |
+| SEC-07 | **Chống SSRF**: URL CVAT chỉ `https://` và host thuộc `CVAT_ALLOWED_HOSTS`; `http://localhost`/`127.0.0.1` chỉ khi `ALLOW_INSECURE_CVAT=1` (dev); không theo redirect; timeout 30 s | Test URL lạ/IP nội bộ bị từ chối |
+| SEC-08 | **Đường dẫn file**: `image_dir` sau khi resolve phải nằm trong `M26_IMPORT_ROOT`; API không trả đường dẫn tuyệt đối trên server; overlay/export chỉ phục vụ qua endpoint đã kiểm chủ; tên file tải lên được làm sạch | Test `../`, thư mục ngoài gốc |
+| SEC-09 | **Giới hạn tải lên**: annotations/events ≤ 50 MB/file; ảnh ≤ 15 MB/file, ≤ 200 ảnh/lần, phải qua `PIL.Image.verify`; JSON phải parse được | Test file quá lớn/hỏng → 413/422 |
+| SEC-10 | **CORS**: chỉ origin khai báo, `allow_credentials=True`, không dùng `*` | Test |
+| SEC-11 | **Bí mật**: `CVAT_TOKEN_KEY`, mật khẩu DB chỉ trong `.env` (không commit, mục 11.7); đổi khóa → mọi người dùng nối lại CVAT | Rà `git diff` trước push |
+| SEC-12 | **Log**: không ghi mật khẩu, cookie, header `Authorization`, token; lỗi từ CVAT được lọc trước khi trả/ghi | Test chuỗi token không xuất hiện trong log/phản hồi |
+| SEC-13 | **Header**: `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` cho mọi phản hồi | Test |
+| SEC-14 | **Đăng ký**: bật/tắt bằng `ALLOW_SIGNUP` (dev 1; demo công khai có thể 0 và tạo sẵn tài khoản bằng script) | Test 403 khi tắt |
+
+Biến `.env` mới: `CVAT_TOKEN_KEY`, `CVAT_ALLOWED_HOSTS`, `ALLOW_INSECURE_CVAT`, `SESSION_COOKIE_SECURE`, `ALLOW_SIGNUP`, `M26_IMPORT_ROOT`.
 
 ---
 
@@ -528,6 +595,7 @@ Mỗi việc có **một chủ duy nhất**. "Cần trước" là việc phải 
 | C-13 | Kho phản hồi từ kết quả thí nghiệm | thí nghiệm ngày 7 | `feedback_*.jsonl` | 7–8 | C17 |
 | C-14 | Báo cáo cuối + slide | tất cả | `docs/report/` | 8 | – |
 | C-15 | Tìm lại vật bị bỏ sót | C-05 | `source=recovered` | nếu kịp | C20 |
+| C-16 | **2.5:** hàm `compare_ai_final` (H1 1.2.0) + ngưỡng `feedback.*` trong `default.yaml`; file `experiment_H1/H2.txt` | C-02 | hàm cho Backend | 3–4 | C17 |
 
 ### 11.2 Backend
 
@@ -542,7 +610,15 @@ Mỗi việc có **một chủ duy nhất**. "Cần trước" là việc phải 
 | B-07 | Đo (15, 16) | B-06, C-08 | bảng so sánh | 4–5 | B09 |
 | B-08 | Nối Pipeline thật (tắt `M26_FAKE_PIPELINE`), chạy 50 ảnh | C-05, C-07 | batch `ai_done` thật | 5 | – |
 | B-09 | Endpoint 17, 18; stage/state job | – | – | 5–6 | B11–B13 |
-| B-10 | Deploy demo (máy/server chạy được cả Backend + Postgres) | B-08 | URL demo | 6–7 | – |
+| B-10 | Deploy demo (máy/server chạy được cả Backend + Postgres), **HTTPS** | B-08 | URL demo | 6–7 | – |
+| B-11 | **2.5** Tài khoản + phiên + CSRF + chống dò (19–22), quy chuẩn SEC-01…04, 10, 12–14 | B-01 | đăng nhập chạy | 3 | B14 |
+| B-12 | **2.5** Gắn chủ cho batch, lọc mọi endpoint theo người (SEC-05), `image_dir` trong gốc (SEC-08) | B-11 | test IDOR | 3 | B15, B20 |
+| B-13 | **2.5** Kết nối CVAT (23–25): mã hóa, kiểm token, chống SSRF (SEC-06, 07) | B-11 | nối được CVAT | 3 | B16 |
+| B-14 | **2.5** Batch thí nghiệm `baseline`/`baseline_half` (endpoint 2) | B-12 | – | 3 | B18 |
+| B-15 | **2.5** `ai_vs_final`, mốc Baseline (16) | B-07, C-16 | khối mới trong compare | 5 | B19 |
+| B-16 | **2.5** Tải ảnh lên (26) | B-12 | – | nếu kịp | B21 |
+
+**2.5 – dời lịch:** B-05 (đẩy CVAT, nay dùng kết nối người dùng) sang ngày 4; B-06, B-07 ngày 4–5. File mẫu 19–26 + sửa 01, 02, 16 giao Frontend **ngày 3** (cùng B-11).
 
 ### 11.3 Frontend
 
@@ -556,6 +632,9 @@ Mỗi việc có **một chủ duy nhất**. "Cần trước" là việc phải 
 | F-06 | Biểu đồ đường công sức, v0 vs v1, oracle | B-09 | – | 5–6 | F10 |
 | F-07 | Deploy demo, kiểm tra trên Chrome | B-10 | – | 6–7 | – |
 | F-08 | Trang Tổng quan | – | – | nếu kịp | F11 |
+| F-09 | **2.5** Trang Đăng ký/Đăng nhập, xử lý 401, `credentials: "include"` | file mẫu 19–22 | – | 3–4 | F01, F12 |
+| F-10 | **2.5** Trang Kết nối CVAT + khóa nút Đẩy khi chưa nối | file mẫu 22–25 | – | 4 | F13, F14 |
+| F-11 | **2.5** Ô Batch thí nghiệm trong form tạo; khối "AI so với nhãn cuối" ở trang So sánh | file mẫu 02, 16 | – | 4–5 | F03, F08 |
 
 Chia 2 người Frontend: **FE-A**: F-02, F-03, F-05 (2 trang đầu). **FE-B**: F-01, F-04, F-06, F-07.
 
@@ -564,10 +643,10 @@ Chia 2 người Frontend: **FE-A**: F-02, F-03, F-05 (2 trang đầu). **FE-B**:
 | Mã | Việc | Hạn |
 |---|---|---|
 | A-01 | Tải BDD100K 10K (Images + Instance Segmentation) vào `data/raw/bdd100k/` | Ngày 1 |
-| A-02 | Tạo project `M26` trên CVAT với `cvat/labels.json`; tạo tài khoản cho Backend + annotator | Ngày 2 |
-| A-03 | **Kiểm tra export log sự kiện** trên CVAT 2.76; gửi file log mẫu cho C-08 | **Ngày 3** |
+| A-02 | **2.5:** mỗi thành viên làm thí nghiệm có tài khoản CVAT riêng (người dùng thường). Project và nhãn do Backend tự tạo trong tài khoản người dùng theo `cvat/labels.json` | Ngày 2 |
+| A-03 | **Kiểm tra export log sự kiện** trên CVAT 2.76 bằng token **người dùng thường** (`backend/scripts/check_cvat_events.py`); gửi file log mẫu cho C-08 | **Ngày 3** |
 | A-04 | Kiểm tra SAM2/Nuclio trong CVAT | Ngày 3 |
-| A-05 | **Đặt lịch 2 annotator cho ngày 7** | Ngày 2 |
+| A-05 | **Đặt lịch 2 thành viên làm thí nghiệm ngày 7** (mỗi người tự làm batch của mình) | Ngày 2 |
 | A-06 | Gửi gói 10 ảnh mẫu cho Backend/Frontend thử (không qua repo) | Sau A-01 |
 | A-07 | Chốt Postgres dùng chung (server) hay mỗi người một bản | Ngày 1 |
 
@@ -630,9 +709,10 @@ Quy tắc đi kèm:
 ## 12. Nghiệm thu và kịch bản demo
 
 ### 12.1 Bắt buộc
+0. Đăng ký/đăng nhập → Kết nối CVAT bằng access token (trạng thái "đã kết nối", không hiện lại token); người dùng khác không thấy batch của mình.
 1. Tạo batch 50 ảnh trên web → Chạy AI → 3 tab Đỏ/Vàng/Xanh có overlay.
 2. Đẩy lên CVAT (tự động hoặc làm tay) → 4 task; task Pilot có mask gợi ý.
-3. Sau thí nghiệm: Lấy kết quả → Đo → trang So sánh đủ mIoU, clicks/object, giây/object, time saved.
+3. Sau thí nghiệm: Lấy kết quả → Đo → trang So sánh đủ mIoU, clicks/object, giây/object, time saved + khối AI so với nhãn cuối.
 4. mIoU mask AI của ảnh Đỏ thấp hơn ảnh Xanh rõ rệt.
 
 ### 12.2 Nên có
@@ -662,6 +742,9 @@ Time saved là **kết quả đo**, không phải con số cam kết. Nếu Pilo
 | Model chấm nhãn không hơn rule | AUC thấp | Giữ chế độ rule (FR-C07), báo cáo trung thực |
 | v1 không tốt hơn v0 | `gold_v0_v1` | Giữ v0 active; báo cáo phân tích |
 | Postgres chung không truy cập được | B-01 | Mỗi người chạy Postgres local bằng docker compose |
+| Token người dùng thường không tải được log CVAT | A-03 trả 403 | Đo dự phòng FR-C11; hoặc người dùng tự export log trên CVAT rồi upload (endpoint 14) |
+| Lộ token CVAT / tài khoản | Token xuất hiện trong log, DB rõ | SEC-06, 12 + test; lộ thật → người dùng thu hồi token trên CVAT, xóa kết nối |
+| Phần đăng nhập ăn thời gian của 3 điểm chấm | B-11…14 trễ quá ngày 3 | Giữ phạm vi tối thiểu mục 10.1; không thêm quên mật khẩu, xác thực email, OAuth |
 
 ---
 
@@ -676,3 +759,4 @@ Time saved là **kết quả đo**, không phải con số cam kết. Nếu Pilo
 | 2.2 | 2026-12-06 | Thêm mục 11.7 **File bảo mật cấm push** (danh mục + quy tắc); `.gitignore` chặn đủ danh mục, chừa `backend/app/db/schema.sql` |
 | 2.3 | 2026-12-06 | Commit `data/splits/*.txt`; thêm mục 11.8 "thứ không lên repo lấy ở đâu"; `.env.example` thêm `M26_FAKE_PIPELINE`, `VITE_USE_MOCK`; tên split `gold_calib`/`gold_report` |
 | 2.4 | 2026-12-06 | Theo kế hoạch Backend (`docs/superpowers/plans/2026-12-06-backend-db.md`): `images.frame_index` → `pilot_frame` + `baseline_frame`; thêm `images.half`, `images.error`, `batches.updated_at`; `cvat_tasks.job_ids/stage/state` → `jobs jsonb` (API giữ nguyên); job theo nửa H1/H2 (8.2, 9.2, file `experiment_H1/H2.txt`); CORS qua `CORS_ORIGINS`; mã lỗi 422/502; Backend được import `m26pipeline.types`, `m26pipeline.config` |
+| 2.5 | 2026-12-06 | **Mô hình người dùng cá nhân**: đăng nhập web (email + mật khẩu), mỗi người nối CVAT của mình bằng access token (mã hóa), batch thuộc về người tạo; bỏ giao job/organization/token hệ thống; Cổng D tự duyệt; Baseline chỉ ở batch thí nghiệm (`baseline`, `baseline_half`), thí nghiệm chéo = 2 người dùng chọn ngược nửa; khối `ai_vs_final` + mốc Baseline; **mục 10.1 Quy chuẩn bảo mật SEC-01…14**; endpoint 19–26; bảng `users`, `sessions`, `cvat_connections`, `login_attempts`; FR-B14…21, F12…14, C-16, B-11…16, F-09…11 |
