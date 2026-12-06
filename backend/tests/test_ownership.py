@@ -16,8 +16,14 @@ PROTECTED = [
 
 
 def _call(c, spec, **fmt):
+    """Gửi request HỢP LỆ về dữ liệu, để chắc 404 là do kiểm chủ chứ không phải do lỗi định dạng."""
     m, p = spec.split(" ")
-    kw = {"json": []} if m == "put" else {}
+    kw = {}
+    if m == "put":
+        kw = {"json": [{"kind": "baseline", "cvat_task_id": 1}]}
+    elif p.endswith("/cvat/upload"):
+        coco = b'{"images": [], "annotations": []}'
+        kw = {"data": {"kind": "baseline"}, "files": {"annotations": ("a.json", coco), "events": ("e.json", b"[]")}}
     return getattr(c, m)(p.format(**fmt), **kw)
 
 
