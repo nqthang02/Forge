@@ -52,3 +52,31 @@ def test_predictions_cascade_with_image(db):
     )
     db.execute("delete from images where id = 1")
     assert db.execute("select count(*) n from predictions").fetchone()["n"] == 0
+
+
+def test_schema_25_tables_and_columns(db):
+    cols = {
+        (r["table_name"], r["column_name"])
+        for r in db.execute(
+            "select table_name, column_name from information_schema.columns where table_schema = 'public'"
+        ).fetchall()
+    }
+    for c in [("users", "password_hash"), ("sessions", "token_hash"), ("cvat_connections", "token_enc"),
+              ("cvat_connections", "token_last4"), ("login_attempts", "ok"), ("batches", "user_id"),
+              ("batches", "baseline"), ("batches", "baseline_half"), ("eval_results", "ai_vs_final")]:
+        assert c in cols, c
+    assert ("cvat_connections", "token") not in cols and ("sessions", "token") not in cols
+
+
+def test_email_must_be_lowercase(db):
+    with pytest.raises(psycopg.errors.CheckViolation):
+        db.execute("insert into users(email, password_hash) values ('A@b.vn', 'x')")
+
+
+def test_schema_upgrade_from_24(db):
+    """DB bản 2.4 (batches chưa có user_id) → init_schema thêm cột, giữ dữ liệu."""
+    db.execute("alter table batches drop column user_id, drop column baseline, drop column baseline_half")
+    db.execute("insert into batches(name, image_dir, status) values ('cu', 'd', 'validated')")
+    init_schema(db)
+    row = db.execute("select name, user_id, baseline from batches").fetchone()
+    assert row == {"name": "cu", "user_id": None, "baseline": False}

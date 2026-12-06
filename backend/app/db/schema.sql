@@ -103,3 +103,54 @@ CREATE TABLE IF NOT EXISTS model_versions (
   metrics jsonb NOT NULL DEFAULT '{}'::jsonb,
   active  bool NOT NULL DEFAULT false
 );
+
+-- ======================================================================
+-- SRS 2.5 – tài khoản người dùng + kết nối CVAT cá nhân (mục 6.4, 10.1)
+-- Cột mới của bảng cũ thêm bằng ADD COLUMN IF NOT EXISTS → DB bản 2.4 tự nâng cấp.
+-- ======================================================================
+CREATE TABLE IF NOT EXISTS users (
+  id            serial PRIMARY KEY,
+  email         text UNIQUE NOT NULL CHECK (email = lower(email)),
+  password_hash text NOT NULL,                       -- argon2id (SEC-01)
+  display_name  text NOT NULL DEFAULT '',
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  last_login_at timestamptz NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id           serial PRIMARY KEY,
+  user_id      int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash   text UNIQUE NOT NULL,                 -- SHA-256 của token phiên, không lưu token gốc (SEC-02)
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  expires_at   timestamptz NOT NULL,
+  last_seen_at timestamptz NOT NULL DEFAULT now(),
+  user_agent   text NULL
+);
+
+CREATE TABLE IF NOT EXISTS cvat_connections (
+  user_id       int PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  url           text NOT NULL,
+  token_enc     text NOT NULL,                       -- Fernet (SEC-06), không bao giờ lưu token rõ
+  token_last4   text NOT NULL,
+  cvat_user_id  int NOT NULL,
+  cvat_username text NOT NULL,
+  status        text NOT NULL CHECK (status IN ('ok','invalid')),
+  verified_at   timestamptz NOT NULL,
+  updated_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+  id    serial PRIMARY KEY,
+  email text NOT NULL,
+  ip    text NOT NULL,
+  at    timestamptz NOT NULL DEFAULT now(),
+  ok    bool NOT NULL
+);
+CREATE INDEX IF NOT EXISTS login_attempts_email_at ON login_attempts (email, at);
+
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS user_id int NULL REFERENCES users(id);
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS baseline bool NOT NULL DEFAULT false;
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS baseline_half text NULL CHECK (baseline_half IN ('H1','H2'));
+CREATE INDEX IF NOT EXISTS batches_user ON batches (user_id, id DESC);
+
+ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS ai_vs_final jsonb NOT NULL DEFAULT '{}'::jsonb;

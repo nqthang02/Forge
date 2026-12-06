@@ -22,7 +22,24 @@ class Invalid(Exception):
     """422 – dữ liệu gửi lên sai (ngoài kiểm tra tự động của FastAPI)."""
 
 
-_STATUS = {NotFound: 404, Conflict: 409, BadGateway: 502, Invalid: 422}
+class Unauthorized(Exception):
+    """401 – chưa đăng nhập / phiên hết hạn / sai mật khẩu."""
+
+
+class Forbidden(Exception):
+    """403 – bị chặn (CSRF, tắt đăng ký)."""
+
+
+class TooLarge(Exception):
+    """413 – file tải lên quá lớn (SEC-09)."""
+
+
+class TooMany(Exception):
+    """429 – thử đăng nhập sai quá nhiều (SEC-04)."""
+
+
+_STATUS = {NotFound: 404, Conflict: 409, BadGateway: 502, Invalid: 422, Unauthorized: 401, Forbidden: 403,
+           TooLarge: 413, TooMany: 429}
 
 
 def _validation_message(exc: RequestValidationError) -> str:

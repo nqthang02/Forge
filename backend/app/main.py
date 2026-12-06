@@ -11,6 +11,7 @@ import m26pipeline
 from app.config import EXPECTED_CONTRACT, get_settings
 from app.db.session import close_pool, connect, init_pool, init_schema
 from app.errors import register_handlers
+from app.security import check_key
 from app.routers import batches, health, images
 from app.services.runner import recover_interrupted
 
@@ -19,6 +20,7 @@ log = logging.getLogger("m26.backend")
 
 def _startup() -> None:
     settings = get_settings()
+    check_key()  # thiếu/sai CVAT_TOKEN_KEY → dừng (SRS SEC-06)
     if m26pipeline.CONTRACT_VERSION != EXPECTED_CONTRACT:
         log.warning(
             "Lệch hợp đồng H1: m26pipeline %s, Backend viết theo %s – xem pipeline/CHANGELOG.md",

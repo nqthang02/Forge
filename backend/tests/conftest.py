@@ -25,11 +25,18 @@ os.environ["DATABASE_URL"] = TEST_DB_URL
 os.environ.setdefault("M26_FAKE_PIPELINE", "1")
 os.environ["CVAT_URL"] = "http://cvat.invalid"  # test không gọi CVAT thật
 os.environ.setdefault("CVAT_TOKEN", "")
+# SRS 2.5: khóa Fernet riêng cho phiên test, đăng ký mở
+os.environ["CVAT_TOKEN_KEY"] = __import__("cryptography.fernet", fromlist=["Fernet"]).Fernet.generate_key().decode()
+os.environ["ALLOW_SIGNUP"] = "1"
+os.environ["SESSION_COOKIE_SECURE"] = "0"
+os.environ["ALLOW_INSECURE_CVAT"] = "0"
+os.environ["CVAT_ALLOWED_HOSTS"] = "cvat.edufun.ai,app.cvat.ai"
 
 from app.config import get_settings  # noqa: E402
 from app.db.session import init_schema  # noqa: E402
 
-TABLES = "batches, images, predictions, cvat_tasks, annot_stats, eval_results, model_versions"
+TABLES = ("batches, images, predictions, cvat_tasks, annot_stats, eval_results, model_versions, "
+          "users, sessions, cvat_connections, login_attempts")
 
 
 def _ensure_test_database() -> None:
@@ -78,6 +85,16 @@ def tmp_data_dir(tmp_path: Path, monkeypatch) -> Path:
     monkeypatch.setenv("M26_DATA_DIR", str(data))
     get_settings.cache_clear()
     return data
+
+
+@pytest.fixture
+def import_root(tmp_path: Path, monkeypatch) -> Path:
+    """Gốc M26_IMPORT_ROOT tạm (SEC-08)."""
+    root = tmp_path / "import"
+    root.mkdir()
+    monkeypatch.setenv("M26_IMPORT_ROOT", str(root))
+    get_settings.cache_clear()
+    return root
 
 
 @pytest.fixture

@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -25,7 +25,16 @@ class Settings(BaseSettings):
     data_dir: Path = Field(default=REPO_ROOT / "data", validation_alias="M26_DATA_DIR")
     repo_root: Path = REPO_ROOT
 
-    @field_validator("cors_origins", mode="before")
+    # --- SRS 2.5: tài khoản + kết nối CVAT (mục 10.1) ---
+    cvat_token_key: SecretStr = Field(default=SecretStr(""), repr=False)  # khóa Fernet mã hóa token CVAT
+    cvat_allowed_hosts: Annotated[list[str], NoDecode] = ["cvat.edufun.ai", "app.cvat.ai"]
+    allow_insecure_cvat: bool = False  # cho phép http://localhost (dev)
+    session_cookie_secure: bool = False  # True khi chạy HTTPS
+    allow_signup: bool = True
+    import_root: Path | None = Field(default=None, validation_alias="M26_IMPORT_ROOT")
+    session_days: int = 7
+
+    @field_validator("cors_origins", "cvat_allowed_hosts", mode="before")
     @classmethod
     def _split_origins(cls, v):
         if isinstance(v, str):
@@ -36,6 +45,18 @@ class Settings(BaseSettings):
     @classmethod
     def _abs_data_dir(cls, v: Path) -> Path:
         return v if v.is_absolute() else (REPO_ROOT / v).resolve()
+
+    @field_validator("import_root", mode="after")
+    @classmethod
+    def _abs_import_root(cls, v: Path | None) -> Path | None:
+        if v is None:
+            return None
+        return (v if v.is_absolute() else REPO_ROOT / v).resolve()
+
+    @property
+    def import_dir(self) -> Path:
+        """Gốc duy nhất được phép cho image_dir (SEC-08). Mặc định data/import."""
+        return self.import_root or (self.data_dir / "import").resolve()
 
     @field_validator("cvat_url", mode="after")
     @classmethod
