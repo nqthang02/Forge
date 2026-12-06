@@ -36,3 +36,10 @@ def to_out(row: dict) -> dict:
         "kind": row["kind"], "cvat_task_id": row["cvat_task_id"], "job_ids": [j["id"] for j in jobs],
         "url": row["url"], "stage": first.get("stage"), "state": first.get("state"),
     }
+
+
+def set_export(conn, batch_id: int, kind: str, export_path: str, events_path: str) -> None:
+    conn.execute(
+        "update cvat_tasks set export_path = %s, events_path = %s where batch_id = %s and kind = %s",
+        (export_path, events_path, batch_id, kind),
+    )

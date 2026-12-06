@@ -11,7 +11,7 @@ import json
 from m26pipeline.types import RLE, ImageQC, MaskResult
 
 from app.db import repo_cvat
-from app.errors import Conflict, Invalid, NotFound
+from app.errors import Conflict, Invalid, NotFound, TooLarge
 from app.services import cvat_client, cvat_conn, pipeline, states, storage
 from app.services.cvat_client import CvatAuthError
 
@@ -138,3 +138,71 @@ def frame_url(conn, img: dict, batch: dict, branch: str) -> str:
         raise NotFound(f"Chưa đọc được job chứa ảnh {img['id']} – thử lại sau")
     base = task["url"].rsplit("/tasks/", 1)[0]
     return f"{base}/tasks/{task['cvat_task_id']}/jobs/{job['id']}?frame={frame}"
+
+
+# ---------------------------------------------------------------- GĐ5: lấy kết quả
+MAX_UPLOAD = 50 * 1024 * 1024  # SEC-09
+
+
+def _finish_if_complete(conn, batch: dict) -> list[str]:
+    tasks = repo_cvat.list_for_batch(conn, batch["id"])
+    done = sorted(t["kind"] for t in tasks if t["export_path"] and t["events_path"])
+    if tasks and len(done) == len(tasks):
+        states.set_status(conn, batch["id"], "results_pulled")
+    return done
+
+
+def pull(conn, batch: dict, user_id: int) -> None:
+    """Endpoint 13: export nhãn cuối + log sự kiện của từng task về data/cvat_exports/<batch>/."""
+    states.require(batch, "pull")
+    client = cvat_client.for_user(conn, user_id)
+    try:
+        for t in repo_cvat.list_for_batch(conn, batch["id"]):
+            ann, ev = storage.export_paths(batch["id"], t["kind"])
+            client.export_coco(t["cvat_task_id"], str(ann))
+            client.export_events(t["cvat_task_id"], str(ev))
+            repo_cvat.set_export(conn, batch["id"], t["kind"], str(ann), str(ev))
+            conn.commit()
+    except CvatAuthError:
+        raise _auth_failed(conn, user_id) from None
+    _finish_if_complete(conn, batch)
+
+
+def _parse_annotations(raw: bytes) -> dict:
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise Invalid("File annotations không phải JSON (cần file COCO 1.0 export từ CVAT)") from None
+    if not isinstance(data, dict) or "images" not in data or "annotations" not in data:
+        raise Invalid("File annotations thiếu khóa images/annotations (cần COCO 1.0)")
+    return data
+
+
+def _parse_events(raw: bytes) -> list:
+    try:
+        text = raw.decode("utf-8").strip()
+        if not text:
+            return []
+        if text.startswith("["):
+            data = json.loads(text)
+            if isinstance(data, list):
+                return data
+            raise ValueError
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+    except (UnicodeDecodeError, ValueError):
+        raise Invalid("File events không phải JSON list / JSON Lines") from None
+
+
+def store_upload(conn, batch: dict, kind: str, annotations: bytes, events: bytes) -> list[str]:
+    """Endpoint 14 (làm tay): lưu export của một kind. Trả các kind đã có đủ file."""
+    states.require(batch, "upload")
+    if len(annotations) > MAX_UPLOAD or len(events) > MAX_UPLOAD:
+        raise TooLarge("File quá 50 MB")
+    if repo_cvat.get(conn, batch["id"], kind) is None:
+        raise Invalid(f"Batch này không có task loại {kind}")
+    coco, ev = _parse_annotations(annotations), _parse_events(events)
+    ann_p, ev_p = storage.export_paths(batch["id"], kind)
+    ann_p.write_text(json.dumps(coco), encoding="utf-8")
+    ev_p.write_text(json.dumps(ev), encoding="utf-8")
+    repo_cvat.set_export(conn, batch["id"], kind, str(ann_p), str(ev_p))
+    return _finish_if_complete(conn, batch)
