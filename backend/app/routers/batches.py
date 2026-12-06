@@ -1,21 +1,46 @@
-"""Endpoint 2–7: batch."""
+"""Endpoint 2–7, 15, 26: batch (tạo, tải ảnh lên, danh sách, chi tiết, chạy AI, ảnh, đo)."""
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Query
+from fastapi import APIRouter, BackgroundTasks, File, Form, Query, UploadFile
 
-from app.db import repo_batches, repo_images
 from app.auth import CurrentUser
+from app.db import repo_batches, repo_images
 from app.db.session import Conn
+from app.errors import Invalid, TooLarge
 from app.schemas import BatchCreate, BatchDetail, BatchSummary, ImagePage, InvalidImage, StatusOut
-from app.services import batches, cvat_flow, measure, runner, states
+from app.services import batches, cvat_flow, measure, runner, states, uploads
 
 router = APIRouter(prefix="/batches", tags=["batches"])
 
 
 @router.post("", status_code=201, response_model=BatchDetail)
 def create(body: BatchCreate, user: CurrentUser, conn: Conn):
+    batch_id = batches.create_batch(conn, body, user["id"])
+    return repo_batches.get_detail(conn, batch_id, user["id"])
+
+
+@router.post("/upload", status_code=201, response_model=BatchDetail)
+def create_from_upload(
+    user: CurrentUser,
+    conn: Conn,
+    name: Annotated[str, Form(min_length=1, max_length=100)],
+    files: Annotated[list[UploadFile], File()],
+    baseline: Annotated[bool, Form()] = False,
+    baseline_half: Annotated[Literal["H1", "H2"], Form()] = "H1",
+):
+    """Endpoint 26 (P1): tải ảnh lên rồi tạo batch như endpoint 2."""
+    if len(files) > uploads.MAX_FILES:
+        raise Invalid(f"Tối đa {uploads.MAX_FILES} ảnh mỗi lần")
+    data = []
+    for f in files:
+        raw = f.file.read(uploads.MAX_FILE + 1)
+        if len(raw) > uploads.MAX_FILE:
+            raise TooLarge(f"Ảnh {f.filename} quá 15 MB")
+        data.append((f.filename or "", raw))
+    folder = uploads.save_uploads(user["id"], data)
+    body = BatchCreate(name=name, image_dir=str(folder), baseline=baseline, baseline_half=baseline_half)
     batch_id = batches.create_batch(conn, body, user["id"])
     return repo_batches.get_detail(conn, batch_id, user["id"])
 
