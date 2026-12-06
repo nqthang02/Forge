@@ -59,6 +59,19 @@ py -3.12 -m venv .venv
 .venv/Scripts/python -m pytest -q
 ```
 
+## Xem / sửa dữ liệu bằng IDE (pgAdmin, DBeaver, DataGrip, VS Code)
+
+Kết nối: host `localhost` · port `5432` · database `m26` · user/mật khẩu `m26` / `m26`
+(`m26_test` là database của pytest, bị xóa sạch mỗi lần chạy test – đừng sửa ở đó).
+
+```bash
+.venv/Scripts/python -m scripts.dev_db              # tạo 7 bảng (không cần bật API)
+.venv/Scripts/python -m scripts.dev_db --seed       # thêm dữ liệu mẫu: 4 batch "demo-..." ở 4 trạng thái
+.venv/Scripts/python -m scripts.dev_db --clear-demo # xóa dữ liệu mẫu, giữ dữ liệu thật
+.venv/Scripts/python -m scripts.dev_db --status     # đếm số dòng mỗi bảng
+```
+Dữ liệu mẫu chỉ có trong DB: ảnh/overlay không có file thật, nên `GET /images/{id}/overlay` của batch mẫu trả 404.
+
 ## Biến `.env` (copy `.env.example` ở gốc repo → `.env`)
 
 | Biến | Dùng cho |
