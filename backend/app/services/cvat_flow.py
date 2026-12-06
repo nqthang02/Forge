@@ -206,3 +206,28 @@ def store_upload(conn, batch: dict, kind: str, annotations: bytes, events: bytes
     ev_p.write_text(json.dumps(ev), encoding="utf-8")
     repo_cvat.set_export(conn, batch["id"], kind, str(ann_p), str(ev_p))
     return _finish_if_complete(conn, batch)
+
+
+# ---------------------------------------------------------------- GĐ6: trạng thái job (SRS 8.4, FR-B12)
+REFRESH_SECONDS = 30
+
+
+def refresh_jobs(conn, batch: dict, user_id: int) -> None:
+    """Đọc lại stage/state job từ CVAT (tối đa 30 s/lần). Mọi lỗi chỉ ghi log và giữ dữ liệu cũ –
+    trang chi tiết batch không được hỏng vì CVAT; đường đọc nền này không đổi trạng thái kết nối."""
+    if batch["status"] not in ("in_cvat", "results_pulled", "measured"):
+        return
+    stale = conn.execute(
+        """select * from cvat_tasks where batch_id = %s
+             and (jobs_checked_at is null or jobs_checked_at < now() - make_interval(secs => %s))""",
+        (batch["id"], REFRESH_SECONDS),
+    ).fetchall()
+    if not stale:
+        return
+    try:
+        client = cvat_client.for_user(conn, user_id)
+        for t in stale:
+            conn.execute("update cvat_tasks set jobs = %s, jobs_checked_at = now() where id = %s",
+                         (json.dumps(client.get_jobs(t["cvat_task_id"])), t["id"]))
+    except Exception as e:  # noqa: BLE001
+        cvat_client.log.info("Bỏ qua cập nhật trạng thái job batch %s: %s", batch["id"], type(e).__name__)

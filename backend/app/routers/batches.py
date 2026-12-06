@@ -9,7 +9,7 @@ from app.db import repo_batches, repo_images
 from app.auth import CurrentUser
 from app.db.session import Conn
 from app.schemas import BatchCreate, BatchDetail, BatchSummary, ImagePage, InvalidImage, StatusOut
-from app.services import batches, measure, runner, states
+from app.services import batches, cvat_flow, measure, runner, states
 
 router = APIRouter(prefix="/batches", tags=["batches"])
 
@@ -27,6 +27,7 @@ def list_batches(user: CurrentUser, conn: Conn):
 
 @router.get("/{batch_id}", response_model=BatchDetail)
 def detail(batch_id: int, user: CurrentUser, conn: Conn):
+    cvat_flow.refresh_jobs(conn, repo_batches.get_owned(conn, batch_id, user["id"]), user["id"])
     return repo_batches.get_detail(conn, batch_id, user["id"])
 
 

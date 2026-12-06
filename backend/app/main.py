@@ -13,7 +13,8 @@ from app.db.session import close_pool, connect, init_pool, init_schema
 from app.errors import register_handlers
 from app.security import check_key
 from app import middleware
-from app.routers import auth, batches, cvat, health, images, me, metrics
+from app.routers import auth, batches, cvat, experiments, health, images, me, metrics
+from app.services.models_seed import seed_models
 from app.services.runner import recover_interrupted
 
 log = logging.getLogger("m26.backend")
@@ -29,6 +30,7 @@ def _startup() -> None:
         )
     with connect(settings.database_url) as conn:
         init_schema(conn)
+        seed_models(conn)
         n = recover_interrupted(conn)
         if n:
             log.warning("%d batch đang chạy AI bị cắt ngang khi tắt server → failed (bấm Chạy AI lại)", n)
@@ -63,6 +65,7 @@ def create_app() -> FastAPI:
     app.include_router(images.router)
     app.include_router(cvat.router)
     app.include_router(metrics.router)
+    app.include_router(experiments.router)
     return app
 
 
