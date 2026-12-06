@@ -1,7 +1,7 @@
 {
   "method": "PUT",
   "path": "/batches/{id}/cvat/tasks",
-  "note": "Làm tay: admin tự tạo task trên CVAT rồi nhập id. Cần status ai_done. Kind của màu không có ảnh thì bỏ qua",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Làm tay: admin tự tạo task trên CVAT rồi nhập id. Cần status ai_done. Kind của màu không có ảnh thì bỏ qua",
   "request": [
     {
       "kind": "pilot_red",

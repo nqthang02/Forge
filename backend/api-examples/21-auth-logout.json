@@ -1,0 +1,8 @@
+{
+  "method": "POST",
+  "path": "/auth/logout",
+  "status_code": 204,
+  "request": null,
+  "response": null,
+  "note": "Xóa phiên + cookie. Sau đó mọi API cần đăng nhập trả 401."
+}

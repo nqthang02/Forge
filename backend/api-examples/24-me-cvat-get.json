@@ -1,0 +1,22 @@
+{
+  "method": "GET",
+  "path": "/me/cvat",
+  "request": null,
+  "response": {
+    "connected": true,
+    "url": "https://cvat.edufun.ai",
+    "cvat_username": "an.nguyen",
+    "token_last4": "wxyz",
+    "status": "ok",
+    "verified_at": "2026-12-08T09:05:00Z"
+  },
+  "response_alt": {
+    "connected": false,
+    "url": null,
+    "cvat_username": null,
+    "token_last4": null,
+    "status": null,
+    "verified_at": null
+  },
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. status=invalid: token bị CVAT từ chối khi dùng (hết hạn/thu hồi) → yêu cầu nối lại."
+}

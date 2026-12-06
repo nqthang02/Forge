@@ -2,7 +2,7 @@
   "method": "POST",
   "path": "/batches/{id}/cvat/push",
   "request": null,
-  "note": "Cần status ai_done. CVAT lỗi → 502 (bấm lại sẽ tạo tiếp task còn thiếu, hoặc dùng 12 làm tay)",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Cần status ai_done và đã nối CVAT (nếu không → 409). Task tạo trong tài khoản CVAT của người dùng. CVAT lỗi → 502 (bấm lại sẽ tạo tiếp task còn thiếu, hoặc dùng 12 làm tay).",
   "response": {
     "batch_id": 3,
     "status": "in_cvat"

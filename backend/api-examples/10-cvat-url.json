@@ -2,7 +2,7 @@
   "method": "GET",
   "path": "/images/{id}/cvat-url?branch=pilot",
   "request": null,
-  "note": "branch = pilot (mặc định) | baseline. Cần status >= in_cvat. Mở link ở tab mới",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. branch = pilot (mặc định) | baseline. Cần status >= in_cvat. Mở link ở tab mới",
   "response": {
     "url": "https://cvat.edufun.ai/tasks/141/jobs/301?frame=0"
   }

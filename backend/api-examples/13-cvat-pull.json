@@ -2,7 +2,7 @@
   "method": "POST",
   "path": "/batches/{id}/cvat/pull",
   "request": null,
-  "note": "Cần status in_cvat. CVAT lỗi → 502, dùng 14 upload tay",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Cần status in_cvat. CVAT lỗi → 502, dùng 14 upload tay",
   "response": {
     "batch_id": 3,
     "status": "results_pulled"

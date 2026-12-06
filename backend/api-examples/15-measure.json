@@ -2,7 +2,7 @@
   "method": "POST",
   "path": "/batches/{id}/measure",
   "request": null,
-  "note": "Cần status results_pulled",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Cần status results_pulled",
   "response": {
     "batch_id": 3,
     "status": "measured"

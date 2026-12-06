@@ -1,0 +1,32 @@
+{
+  "method": "GET",
+  "path": "/auth/me",
+  "request": null,
+  "response": {
+    "id": 1,
+    "email": "an@vi.du",
+    "display_name": "An",
+    "cvat": {
+      "connected": true,
+      "url": "https://cvat.edufun.ai",
+      "cvat_username": "an.nguyen",
+      "token_last4": "wxyz",
+      "status": "ok",
+      "verified_at": "2026-12-08T09:05:00Z"
+    }
+  },
+  "response_alt": {
+    "id": 1,
+    "email": "an@vi.du",
+    "display_name": "An",
+    "cvat": {
+      "connected": false,
+      "url": null,
+      "cvat_username": null,
+      "token_last4": null,
+      "status": null,
+      "verified_at": null
+    }
+  },
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Gọi khi mở web: 401 → trang Đăng nhập. cvat.connected=false hoặc status=invalid → khóa nút Đẩy lên CVAT, dẫn sang trang Kết nối CVAT."
+}

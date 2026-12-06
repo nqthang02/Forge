@@ -3,7 +3,7 @@
   "path": "/batches/{id}/run",
   "status_code": 202,
   "request": null,
-  "note": "Cần status validated hoặc failed, nếu không trả 409",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Cần status validated hoặc failed, nếu không trả 409",
   "response": {
     "batch_id": 3,
     "status": "ai_running"

@@ -29,5 +29,6 @@
         "p_wrong": 0.69
       }
     ]
-  }
+  },
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web."
 }

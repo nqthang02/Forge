@@ -31,6 +31,36 @@ def test_image_dir_outside_root_422(client, import_root, tmp_path, sample_jpg):
         assert r.status_code == 422 and "M26_IMPORT_ROOT" in r.json()["detail"], d
 
 
+def test_experiment_batch_alternate_halves(client, make_split, db, fake_on):
+    """Không có file nửa → chia xen kẽ theo tên (xác định)."""
+    make_split("experiment", [f"x{i}.jpg" for i in range(6)])
+    b = client.post("/batches", json={"name": "e", "split": "experiment"}).json()
+    assert b["baseline"] is True and b["baseline_half"] == "H1"
+    rows = db.execute("select file_name, half from images order by file_name").fetchall()
+    assert [r["half"] for r in rows] == ["H1", "H2"] * 3
+
+
+def test_normal_batch_no_baseline(client, import_root, db, fake_on):
+    from tests.conftest import make_jpg
+
+    make_jpg(import_root / "lo" / "a.jpg")
+    b = client.post("/batches", json={"name": "t", "image_dir": "lo"}).json()
+    assert b["baseline"] is False and b["baseline_half"] is None
+    assert db.execute("select half from images").fetchone()["half"] is None
+
+
+def test_experiment_without_baseline_flag(client, make_split, db, fake_on):
+    make_split("experiment", ["a.jpg", "b.jpg"])
+    b = client.post("/batches", json={"name": "e", "split": "experiment", "baseline": False}).json()
+    assert b["baseline"] is False and db.execute("select count(*) n from images where half is not null").fetchone()["n"] == 0
+
+
+def test_baseline_half_h2(client, make_split, fake_on):
+    make_split("experiment", ["a.jpg", "b.jpg"])
+    b = client.post("/batches", json={"name": "e", "split": "experiment", "baseline_half": "H2"}).json()
+    assert b["baseline_half"] == "H2"
+
+
 def test_create_marks_halves(client, make_split, tmp_data_dir, db, fake_on):
     make_split("experiment", ["a.jpg", "b.jpg", "c.jpg"])
     (tmp_data_dir / "splits" / "experiment_H1.txt").write_text("a.jpg\nc.jpg\n", encoding="utf-8")

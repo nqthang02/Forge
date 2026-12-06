@@ -3,8 +3,8 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from app.schemas import (
-    BatchCreate, BatchDetail, BatchSummary, Compare, CvatUrl, Health, ImageDetail, ImagePage,
-    InvalidImage, ManualTask, ModelOut, StatusOut, UploadOut,
+    BatchCreate, BatchDetail, BatchSummary, Compare, CvatConnectIn, CvatStatusOut, CvatUrl, Health, ImageDetail,
+    ImagePage, InvalidImage, LoginIn, ManualTask, ModelOut, RegisterIn, StatusOut, UploadOut, UserOut,
 )
 from tests.helpers import EXAMPLES_DIR, assert_matches_example, keys_tree, load_example, load_file
 
@@ -25,6 +25,12 @@ SCHEMA_OF = {
     "15-measure": StatusOut,
     "16-metrics-compare": Compare,
     "18-models": list[ModelOut],
+    "19-auth-register": UserOut,
+    "20-auth-login": UserOut,
+    "22-auth-me": UserOut,
+    "23-me-cvat-put": CvatStatusOut,
+    "24-me-cvat-get": CvatStatusOut,
+    "26-batch-upload": BatchDetail,
 }
 
 
@@ -33,9 +39,9 @@ def test_example_validates(name, model):
     TypeAdapter(model).validate_python(load_example(name))
 
 
-def test_19_files_exist():
+def test_27_files_exist():
     names = sorted(p.stem for p in EXAMPLES_DIR.glob("*.json"))
-    assert len(names) == 19 and names[0] == "00-error" and names[-1] == "18-models"
+    assert len(names) == 27 and names[0] == "00-error" and names[-1] == "26-batch-upload"
 
 
 def test_every_file_has_method_path_request_response():
@@ -47,11 +53,26 @@ def test_every_file_has_method_path_request_response():
 def test_04_keys_exact():
     assert set(load_example("04-batch-detail")) == {
         "id", "name", "status", "split", "progress", "image_count", "invalid_count", "risk_counts",
-        "sample_counts", "model_version", "qc_model", "error", "cvat_tasks", "created_at",
+        "sample_counts", "model_version", "qc_model", "error", "baseline", "baseline_half", "cvat_tasks",
+        "created_at",
     }
 
 
+def test_alt_responses_validate():
+    TypeAdapter(UserOut).validate_python(load_file("22-auth-me")["response_alt"])
+    TypeAdapter(CvatStatusOut).validate_python(load_file("24-me-cvat-get")["response_alt"])
+
+
+def test_examples_never_contain_real_secrets():
+    for p in EXAMPLES_DIR.glob("*.json"):
+        text = p.read_text(encoding="utf-8")
+        assert "password_hash" not in text and "token_enc" not in text and "$argon2" not in text, p.name
+
+
 def test_request_bodies_validate():
+    RegisterIn(**load_file("19-auth-register")["request"])
+    LoginIn(**load_file("20-auth-login")["request"])
+    CvatConnectIn(**{**load_file("23-me-cvat-put")["request"], "token": "x" * 20})
     BatchCreate(**load_file("02-batch-create")["request"])
     BatchCreate(**load_file("02-batch-create")["request_alt"])
     TypeAdapter(list[ManualTask]).validate_python(load_file("12-cvat-tasks")["request"])
@@ -59,7 +80,8 @@ def test_request_bodies_validate():
 
 def test_batch_create_requires_one_source():
     for bad in ({"name": "x"}, {"name": "x", "split": "experiment", "image_dir": "d"},
-                {"name": "x", "split": "nope"}, {"name": "", "split": "experiment"}):
+                {"name": "x", "split": "nope"}, {"name": "", "split": "experiment"},
+                {"name": "x", "split": "experiment", "baseline_half": "H3"}):
         with pytest.raises(ValidationError):
             BatchCreate(**bad)
 

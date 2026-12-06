@@ -1,10 +1,8 @@
-def test_health(client):
-    r = client.get("/health")
-    body = r.json()
+def test_health(anon_client):
+    r = anon_client.get("/health")
     assert r.status_code == 200
-    assert body["status"] == "ok"
-    assert body["contract_version"] == "1.1.0"
-    assert body["cvat_reachable"] is False  # CVAT_URL trong test trỏ tới host không tồn tại
+    assert r.json() == {"status": "ok", "contract_version": "1.1.0", "allow_signup": True,
+                        "cvat_allowed_hosts": ["cvat.edufun.ai", "app.cvat.ai"]}
 
 
 def test_unknown_route_detail(client):

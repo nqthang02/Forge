@@ -66,6 +66,7 @@ def get_detail(conn, batch_id: int, user_id: int) -> dict:
         "risk_counts": {"red": c["red"], "yellow": c["yellow"], "green": c["green"]},
         "sample_counts": {"yellow": c["s_yellow"], "green": c["s_green"]},
         "model_version": b["model_version"], "qc_model": b["qc_model"], "error": b["error"],
+        "baseline": b["baseline"], "baseline_half": b["baseline_half"],
         "cvat_tasks": [repo_cvat.to_out(t) for t in repo_cvat.list_for_batch(conn, batch_id)],
         "created_at": b["created_at"],
     }

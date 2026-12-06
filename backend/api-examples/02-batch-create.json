@@ -4,13 +4,15 @@
   "status_code": 201,
   "request": {
     "name": "exp01",
-    "split": "experiment"
+    "split": "experiment",
+    "baseline": true,
+    "baseline_half": "H1"
   },
   "request_alt": {
-    "name": "thu-nghiem",
-    "image_dir": "D:/anh/batch-thu"
+    "name": "lo-thuong",
+    "image_dir": "lo-12-2026"
   },
-  "note": "Gửi đúng MỘT trong hai: split (experiment | gold_calib | gold_report | train) hoặc image_dir",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Gửi đúng MỘT trong split | image_dir (image_dir là thư mục con trong M26_IMPORT_ROOT trên server). baseline bỏ trống → tự bật khi split=experiment. Batch thí nghiệm: nửa baseline_half làm Baseline, nửa còn lại làm Pilot.",
   "response": {
     "id": 3,
     "name": "exp01",
@@ -34,6 +36,8 @@
     "model_version": "v0",
     "qc_model": "qc-1",
     "error": null,
+    "baseline": true,
+    "baseline_half": "H1",
     "cvat_tasks": [],
     "created_at": "2026-12-08T09:00:00Z"
   }

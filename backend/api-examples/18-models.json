@@ -17,5 +17,6 @@
         "auc": 0.81
       }
     }
-  ]
+  ],
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web."
 }

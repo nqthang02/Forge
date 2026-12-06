@@ -5,5 +5,6 @@
   "response": {
     "content_type": "image/png",
     "note": "Trả file PNG (rộng 640 px). Dùng thẳng làm src của <img>: {VITE_API_URL}/images/501/overlay"
-  }
+  },
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web."
 }

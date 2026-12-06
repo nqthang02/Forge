@@ -28,7 +28,8 @@ STATUSES: tuple[str, ...] = Status.__args__
 class Health(BaseModel):
     status: str
     contract_version: str
-    cvat_reachable: bool
+    allow_signup: bool
+    cvat_allowed_hosts: list[str]
 
 
 # ---------- 2–5: batch ----------
@@ -36,6 +37,10 @@ class BatchCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     image_dir: str | None = None
     split: SplitName | None = None
+    # SRS 2.5: batch thí nghiệm – nửa baseline_half làm Baseline, nửa còn lại làm Pilot.
+    # None → mặc định bật khi split = experiment.
+    baseline: bool | None = None
+    baseline_half: Literal["H1", "H2"] = "H1"
 
     @model_validator(mode="after")
     def _one_source(self) -> "BatchCreate":
@@ -92,6 +97,8 @@ class BatchDetail(BaseModel):
     model_version: str
     qc_model: str | None
     error: str | None
+    baseline: bool
+    baseline_half: Literal["H1", "H2"] | None
     cvat_tasks: list[CvatTaskOut]
     created_at: UtcDatetime
 
@@ -179,14 +186,37 @@ class RiskTime(BaseModel):
     seconds_per_object: float | None
 
 
+class BaselineSource(BaseModel):
+    kind: Literal["this_batch", "reference"]
+    batch_id: int
+
+
+class AiFinalCounts(BaseModel):
+    objects_ai: int
+    kept: int
+    edited: int
+    deleted: int
+    added: int
+    edit_rate: float | None
+
+
+class AiVsFinal(BaseModel):
+    by_risk: dict[Risk, AiFinalCounts]
+    green_sample_images: int
+    green_sample_error_rate: float | None
+    green_alert: bool
+
+
 class Compare(BaseModel):
     batch_id: int
     model_version: str
     qc_model: str | None
-    branches: dict[Branch, BranchMetrics]
+    baseline_source: BaselineSource | None
+    branches: dict[Branch, BranchMetrics | None]
     time_saved_pct: float | None
     pilot_by_risk: dict[Risk, RiskTime]
     per_class: dict[str, dict[Branch, float | None]]
+    ai_vs_final: AiVsFinal | None
     measured_at: UtcDatetime
 
 

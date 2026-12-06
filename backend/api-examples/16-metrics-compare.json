@@ -2,11 +2,15 @@
   "method": "GET",
   "path": "/metrics/compare?batch_id=3",
   "request": null,
-  "note": "Cần status measured. miou = null khi batch không có GT (tạo từ image_dir); các số/object = null khi objects = 0",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Cần status measured. baseline_source: this_batch (batch thí nghiệm) | reference (lấy mốc từ batch thí nghiệm gần nhất của chính người dùng) | null. miou null khi không có GT. ai_vs_final null khi Pipeline chưa có hàm compare_ai_final. green_alert=true → hiện cảnh báo 'đề xuất siết ngưỡng Xanh'.",
   "response": {
     "batch_id": 3,
     "model_version": "v0",
     "qc_model": "qc-1",
+    "baseline_source": {
+      "kind": "this_batch",
+      "batch_id": 3
+    },
     "branches": {
       "baseline": {
         "miou": 0.71,
@@ -47,6 +51,55 @@
         "pilot": 0.82
       }
     },
+    "ai_vs_final": {
+      "by_risk": {
+        "red": {
+          "objects_ai": 96,
+          "kept": 31,
+          "edited": 42,
+          "deleted": 23,
+          "added": 18,
+          "edit_rate": 0.68
+        },
+        "yellow": {
+          "objects_ai": 160,
+          "kept": 121,
+          "edited": 30,
+          "deleted": 9,
+          "added": 7,
+          "edit_rate": 0.24
+        },
+        "green": {
+          "objects_ai": 128,
+          "kept": 124,
+          "edited": 3,
+          "deleted": 1,
+          "added": 1,
+          "edit_rate": 0.03
+        }
+      },
+      "green_sample_images": 4,
+      "green_sample_error_rate": 0.0,
+      "green_alert": false
+    },
     "measured_at": "2026-12-11T15:00:00Z"
+  },
+  "response_alt": {
+    "note": "Batch thường (không Baseline), chưa có batch thí nghiệm nào đã đo",
+    "baseline_source": null,
+    "branches": {
+      "baseline": null,
+      "pilot": {
+        "miou": 0.74,
+        "clicks_per_object": 6.1,
+        "seconds_per_object": 14.8,
+        "objects": 392,
+        "annotators": [
+          "A",
+          "B"
+        ]
+      }
+    },
+    "time_saved_pct": null
   }
 }

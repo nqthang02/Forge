@@ -2,7 +2,7 @@
   "method": "GET",
   "path": "/batches/{id}/images?risk=red&sample=true&page=1&size=24",
   "request": null,
-  "note": "Sắp qc_score tăng dần. risk, sample tùy chọn; page mặc định 1; size mặc định 24, tối đa 100. Cần status >= ai_done",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Sắp qc_score tăng dần. risk, sample tùy chọn; page mặc định 1; size mặc định 24, tối đa 100. Cần status >= ai_done",
   "response": {
     "total": 12,
     "page": 1,
