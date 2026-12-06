@@ -6,6 +6,9 @@ Chạy trong thư mục backend/ (Postgres phải đang chạy: `docker compose 
     .venv/Scripts/python -m scripts.dev_db --seed       # tạo bảng + nạp dữ liệu mẫu "demo-..."
     .venv/Scripts/python -m scripts.dev_db --clear-demo # xóa dữ liệu mẫu, giữ dữ liệu thật
     .venv/Scripts/python -m scripts.dev_db --status     # đếm số dòng mỗi bảng
+    .venv/Scripts/python -m scripts.dev_db --create-user ten@email.vn   # tạo tài khoản (khi ALLOW_SIGNUP=0)
+
+Dữ liệu mẫu thuộc người dùng demo@m26.vn; mật khẩu sinh ngẫu nhiên, in ra MỘT lần khi --seed.
 
 Database lấy từ DATABASE_URL trong .env (mặc định postgresql://m26:m26@localhost:5432/m26).
 Dữ liệu mẫu chỉ để xem cấu trúc: ảnh và overlay KHÔNG có file thật trên đĩa.
@@ -15,13 +18,16 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import secrets
 import sys
 
 from app.config import get_settings
 from app.db.session import connect, init_schema
+from app.security import hash_password
 
 DEMO_PREFIX = "demo-"
-TABLES = ["batches", "images", "predictions", "cvat_tasks", "annot_stats", "eval_results", "model_versions"]
+TABLES = ["users", "batches", "images", "predictions", "cvat_tasks", "annot_stats", "eval_results", "model_versions"]
+DEMO_EMAIL = "demo@m26.vn"
 CVAT = "https://cvat.edufun.ai"
 
 
@@ -30,15 +36,15 @@ def _rng(seed: str) -> float:
     return int(hashlib.md5(seed.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
 
 
-def _insert_batch(cur, name, status, split, images, *, progress_done=None, with_cvat=False, measured=False):
+def _insert_batch(cur, user_id, name, status, split, images, *, progress_done=None, with_cvat=False, measured=False):
     total = len(images)
     cur.execute(
-        """insert into batches (name, split, image_dir, status, model_version, qc_model, thresholds,
-                                progress_done, progress_total)
-           values (%s, %s, %s, %s, 'v0', 'qc-1', %s, %s, %s) returning id""",
-        (name, split, "data/raw/bdd100k/images/10k/val", status,
+        """insert into batches (user_id, name, split, image_dir, status, model_version, qc_model, thresholds,
+                                progress_done, progress_total, baseline, baseline_half)
+           values (%s, %s, %s, %s, %s, 'v0', 'qc-1', %s, %s, %s, %s, %s) returning id""",
+        (user_id, name, split, "data/raw/bdd100k/images/10k/val", status,
          json.dumps({"red_below": 0.5, "green_from": 0.85, "sample_yellow": 0.2, "sample_green": 0.05}),
-         total if progress_done is None else progress_done, total),
+         total if progress_done is None else progress_done, total, measured, "H1" if measured else None),
     )
     batch_id = cur.fetchone()["id"]
     labels = ["car", "pedestrian", "truck", "rider", "bus", "bicycle", "motorcycle"]
@@ -127,18 +133,35 @@ def _insert_batch(cur, name, status, split, images, *, progress_done=None, with_
     return batch_id
 
 
+def create_user(conn, email: str, password: str | None = None) -> tuple[int, str | None]:
+    """Tạo tài khoản; đã có thì giữ nguyên. Trả (id, mật khẩu mới hoặc None nếu đã có)."""
+    email = email.strip().lower()
+    row = conn.execute("select id from users where email = %s", (email,)).fetchone()
+    if row:
+        return row["id"], None
+    password = password or secrets.token_urlsafe(12)
+    uid = conn.execute(
+        "insert into users (email, password_hash, display_name) values (%s, %s, %s) returning id",
+        (email, hash_password(password), email.split("@")[0]),
+    ).fetchone()["id"]
+    return uid, password
+
+
 def seed(conn) -> None:
     with conn.cursor() as cur:
         if cur.execute("select 1 from batches where name like %s limit 1", (DEMO_PREFIX + "%",)).fetchone():
             print("Đã có dữ liệu mẫu (batch demo-...). Muốn nạp lại: --clear-demo rồi --seed.")
             return
+        uid, pw = create_user(conn, DEMO_EMAIL)
+        if pw:
+            print(f"Tài khoản mẫu: {DEMO_EMAIL} / mật khẩu: {pw}  (chỉ in một lần – đổi bằng --create-user nếu cần)")
         imgs = lambda tag, n: [  # noqa: E731
             (f"{tag}-{i:04d}.jpg", "red" if i % 4 == 0 else ("green" if i % 3 == 0 else "yellow")) for i in range(n)
         ]
-        _insert_batch(cur, "demo-moi-tao", "validated", "experiment", [], progress_done=0)
-        _insert_batch(cur, "demo-ai-xong", "ai_done", "experiment", imgs("aixong", 12))
-        _insert_batch(cur, "demo-tren-cvat", "in_cvat", "experiment", imgs("cvat", 10), with_cvat=True)
-        _insert_batch(cur, "demo-da-do", "measured", "experiment", imgs("dado", 10), with_cvat=True, measured=True)
+        _insert_batch(cur, uid, "demo-moi-tao", "validated", "experiment", [], progress_done=0)
+        _insert_batch(cur, uid, "demo-ai-xong", "ai_done", "experiment", imgs("aixong", 12))
+        _insert_batch(cur, uid, "demo-tren-cvat", "in_cvat", "experiment", imgs("cvat", 10), with_cvat=True)
+        _insert_batch(cur, uid, "demo-da-do", "measured", "experiment", imgs("dado", 10), with_cvat=True, measured=True)
         for name, kind, path, metrics in (
             ("v0", "detector", "models/pretrained/yolov8s-worldv2-bdd8.pt", {}),
             ("qc-1", "qc", "models/qc/qc-1.joblib", {"auc": 0.81}),
@@ -149,7 +172,7 @@ def seed(conn) -> None:
                 (name, kind, path, json.dumps(metrics)),
             )
     conn.commit()
-    print("Đã nạp dữ liệu mẫu: 4 batch demo-... (validated, ai_done, in_cvat, measured) + model v0, qc-1.")
+    print(f"Đã nạp dữ liệu mẫu: 4 batch demo-... của {DEMO_EMAIL} (validated, ai_done, in_cvat, measured) + model v0, qc-1.")
 
 
 def clear_demo(conn) -> None:
@@ -176,6 +199,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--seed", action="store_true", help="nạp dữ liệu mẫu demo-...")
     g.add_argument("--clear-demo", action="store_true", help="xóa dữ liệu mẫu demo-...")
     g.add_argument("--status", action="store_true", help="đếm số dòng mỗi bảng")
+    g.add_argument("--create-user", metavar="EMAIL", help="tạo tài khoản web (mật khẩu ngẫu nhiên in ra 1 lần)")
     args = p.parse_args(argv)
 
     url = get_settings().database_url
@@ -188,11 +212,16 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     with conn:
         init_schema(conn)
-        print(f"Đã tạo/kiểm tra 7 bảng trong {safe}.")
+        print(f"Đã tạo/kiểm tra các bảng trong {safe}.")
         if args.seed:
             seed(conn)
         elif args.clear_demo:
             clear_demo(conn)
+        elif args.create_user:
+            uid, pw = create_user(conn, args.create_user)
+            conn.commit()
+            print(f"Tài khoản {args.create_user.strip().lower()} (id {uid}): "
+                  + (f"mật khẩu {pw}" if pw else "đã có từ trước, giữ nguyên mật khẩu"))
         status(conn)
     return 0
 

@@ -27,8 +27,12 @@ def list_invalid(conn, batch_id: int) -> list[dict]:
     ).fetchall()
 
 
-def get(conn, image_id: int) -> dict:
-    row = conn.execute("select * from images where id = %s", (image_id,)).fetchone()
+def get_owned(conn, image_id: int, user_id: int) -> dict:
+    """Ảnh thuộc batch của đúng người dùng; khác → 404 (SRS SEC-05)."""
+    row = conn.execute(
+        "select i.* from images i join batches b on b.id = i.batch_id where i.id = %s and b.user_id = %s",
+        (image_id, user_id),
+    ).fetchone()
     if row is None:
         raise NotFound(f"Không có ảnh {image_id}")
     return row
@@ -96,8 +100,8 @@ def page(conn, batch_id: int, risk: str | None, sample: bool | None, page_no: in
     return total, rows
 
 
-def detail(conn, image_id: int) -> dict:
-    img = get(conn, image_id)
+def detail(conn, image_id: int, user_id: int) -> dict:
+    img = get_owned(conn, image_id, user_id)
     objs = conn.execute(
         """select id, label, bbox, score, flag, source, sam_score, box_mask_iou, p_wrong
            from predictions where image_id = %s order by p_wrong desc nulls last, id""",

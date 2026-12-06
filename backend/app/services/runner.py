@@ -29,7 +29,7 @@ def _progress(conn, batch_id: int) -> None:
 def run_batch(batch_id: int) -> None:
     with connect(get_settings().database_url) as conn:
         try:
-            batch = repo_batches.get(conn, batch_id)
+            batch = repo_batches.get_any(conn, batch_id)
             # Chạy lại: xóa lỗi cũ để ảnh lỗi được thử lại
             conn.execute("update images set error = null where batch_id = %s and risk is null", (batch_id,))
             _progress(conn, batch_id)

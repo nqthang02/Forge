@@ -7,19 +7,31 @@ from app.db import repo_cvat
 from app.errors import NotFound
 
 
-def insert(conn, *, name: str, split: str | None, image_dir: str, status: str, model_version: str,
-           qc_model: str | None, thresholds: dict, progress_total: int) -> int:
+def insert(conn, *, user_id: int, name: str, split: str | None, image_dir: str, status: str, model_version: str,
+           qc_model: str | None, thresholds: dict, progress_total: int, baseline: bool = False,
+           baseline_half: str | None = None) -> int:
     row = conn.execute(
-        """insert into batches (name, split, image_dir, status, model_version, qc_model, thresholds, progress_total)
-           values (%s, %s, %s, %s, %s, %s, %s, %s) returning id""",
-        (name, split, image_dir, status, model_version, qc_model, json.dumps(thresholds), progress_total),
+        """insert into batches (user_id, name, split, image_dir, status, model_version, qc_model, thresholds,
+                                progress_total, baseline, baseline_half)
+           values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) returning id""",
+        (user_id, name, split, image_dir, status, model_version, qc_model, json.dumps(thresholds), progress_total,
+         baseline, baseline_half),
     ).fetchone()
     return row["id"]
 
 
-def get(conn, batch_id: int, *, for_update: bool = False) -> dict:
-    sql = "select * from batches where id = %s" + (" for update" if for_update else "")
-    row = conn.execute(sql, (batch_id,)).fetchone()
+def get_any(conn, batch_id: int) -> dict:
+    """KHÔNG kiểm chủ – chỉ dùng cho việc nội bộ (chạy nền). Endpoint phải dùng get_owned."""
+    row = conn.execute("select * from batches where id = %s", (batch_id,)).fetchone()
+    if row is None:
+        raise NotFound(f"Không có batch {batch_id}")
+    return row
+
+
+def get_owned(conn, batch_id: int, user_id: int, *, for_update: bool = False) -> dict:
+    """Batch của đúng người dùng; của người khác hoặc không có → 404 (SRS SEC-05)."""
+    sql = "select * from batches where id = %s and user_id = %s" + (" for update" if for_update else "")
+    row = conn.execute(sql, (batch_id, user_id)).fetchone()
     if row is None:
         raise NotFound(f"Không có batch {batch_id}")
     return row
@@ -44,8 +56,8 @@ def _counts(conn, batch_ids: list[int]) -> dict[int, dict]:
 _ZERO = {"image_count": 0, "invalid_count": 0, "red": 0, "yellow": 0, "green": 0, "s_yellow": 0, "s_green": 0}
 
 
-def get_detail(conn, batch_id: int) -> dict:
-    b = get(conn, batch_id)
+def get_detail(conn, batch_id: int, user_id: int) -> dict:
+    b = get_owned(conn, batch_id, user_id)
     c = _counts(conn, [batch_id]).get(batch_id, _ZERO)
     return {
         "id": b["id"], "name": b["name"], "status": b["status"], "split": b["split"],
@@ -59,8 +71,8 @@ def get_detail(conn, batch_id: int) -> dict:
     }
 
 
-def list_summaries(conn) -> list[dict]:
-    rows = conn.execute("select * from batches order by id desc").fetchall()
+def list_summaries(conn, user_id: int) -> list[dict]:
+    rows = conn.execute("select * from batches where user_id = %s order by id desc", (user_id,)).fetchall()
     counts = _counts(conn, [r["id"] for r in rows])
     out = []
     for b in rows:

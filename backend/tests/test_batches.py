@@ -15,9 +15,20 @@ def test_create_from_split(client, make_split, fake_on):
     assert_matches_example(b, "02-batch-create", ignore={"cvat_tasks[]"})
 
 
-def test_create_from_image_dir(client, tmp_path, sample_jpg, fake_on):
-    b = client.post("/batches", json={"name": "thu", "image_dir": str(tmp_path / "img")}).json()
+def test_create_from_image_dir(client, import_root, fake_on):
+    from tests.conftest import make_jpg
+
+    make_jpg(import_root / "lo-thu" / "a.jpg")
+    b = client.post("/batches", json={"name": "thu", "image_dir": str(import_root / "lo-thu")}).json()
     assert b["split"] is None and b["image_count"] == 1
+    b2 = client.post("/batches", json={"name": "thu2", "image_dir": "lo-thu"}).json()  # tương đối theo gốc
+    assert b2["image_count"] == 1
+
+
+def test_image_dir_outside_root_422(client, import_root, tmp_path, sample_jpg):
+    for d in (str(tmp_path / "img"), str(import_root / ".." / "img"), "/etc"):
+        r = client.post("/batches", json={"name": "x", "image_dir": d})
+        assert r.status_code == 422 and "M26_IMPORT_ROOT" in r.json()["detail"], d
 
 
 def test_create_marks_halves(client, make_split, tmp_data_dir, db, fake_on):
@@ -29,12 +40,12 @@ def test_create_marks_halves(client, make_split, tmp_data_dir, db, fake_on):
     assert [(r["file_name"], r["half"]) for r in rows] == [("a.jpg", "H1"), ("b.jpg", "H2"), ("c.jpg", "H1")]
 
 
-def test_create_rejects_gold_in_non_gold_batch(client, make_split, tmp_path, fake_on):
+def test_create_rejects_gold_in_non_gold_batch(client, make_split, import_root, fake_on):
     make_split("gold_report", ["vang.jpg"])
     from tests.conftest import make_jpg
 
-    make_jpg(tmp_path / "thu-muc" / "vang.jpg")
-    b = client.post("/batches", json={"name": "x", "image_dir": str(tmp_path / "thu-muc")}).json()
+    make_jpg(import_root / "thu-muc" / "vang.jpg")
+    b = client.post("/batches", json={"name": "x", "image_dir": "thu-muc"}).json()
     assert client.get(f"/batches/{b['id']}/invalid").json() == [{"file_name": "vang.jpg", "reason": "test_leak"}]
 
 
@@ -44,8 +55,8 @@ def test_gold_batch_allows_gold(client, make_split, fake_on):
     assert b["invalid_count"] == 0 and b["image_count"] == 2
 
 
-def test_create_bad_inputs(client, tmp_data_dir):
-    assert client.post("/batches", json={"name": "x", "image_dir": "/khong/co"}).status_code == 422
+def test_create_bad_inputs(client, tmp_data_dir, import_root):
+    assert client.post("/batches", json={"name": "x", "image_dir": "khong-co"}).status_code == 422
     assert client.post("/batches", json={"name": "x"}).status_code == 422
     r = client.post("/batches", json={"name": "x", "split": "nope"})
     assert r.status_code == 422 and r.json()["detail"].startswith("Dữ liệu không hợp lệ")
