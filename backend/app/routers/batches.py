@@ -1,12 +1,12 @@
-"""Endpoint 2–5: batch."""
+"""Endpoint 2–6: batch."""
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks
 
 from app.db import repo_batches, repo_images
 from app.db.session import Conn
-from app.schemas import BatchCreate, BatchDetail, BatchSummary, InvalidImage
-from app.services import batches
+from app.schemas import BatchCreate, BatchDetail, BatchSummary, InvalidImage, StatusOut
+from app.services import batches, runner, states
 
 router = APIRouter(prefix="/batches", tags=["batches"])
 
@@ -31,3 +31,13 @@ def detail(batch_id: int, conn: Conn):
 def invalid(batch_id: int, conn: Conn):
     repo_batches.get(conn, batch_id)
     return repo_images.list_invalid(conn, batch_id)
+
+
+@router.post("/{batch_id}/run", status_code=202, response_model=StatusOut)
+def run(batch_id: int, background: BackgroundTasks, conn: Conn):
+    batch = repo_batches.get(conn, batch_id, for_update=True)
+    states.require(batch, "run")
+    states.set_status(conn, batch_id, "ai_running")
+    conn.commit()  # chốt ai_running trước khi chạy nền (bấm 2 lần → lần 2 nhận 409)
+    background.add_task(runner.run_batch, batch_id)
+    return {"batch_id": batch_id, "status": "ai_running"}

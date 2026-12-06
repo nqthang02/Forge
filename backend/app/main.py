@@ -12,6 +12,7 @@ from app.config import EXPECTED_CONTRACT, get_settings
 from app.db.session import close_pool, connect, init_pool, init_schema
 from app.errors import register_handlers
 from app.routers import batches, health
+from app.services.runner import recover_interrupted
 
 log = logging.getLogger("m26.backend")
 
@@ -25,6 +26,9 @@ def _startup() -> None:
         )
     with connect(settings.database_url) as conn:
         init_schema(conn)
+        n = recover_interrupted(conn)
+        if n:
+            log.warning("%d batch đang chạy AI bị cắt ngang khi tắt server → failed (bấm Chạy AI lại)", n)
     init_pool(settings.database_url)
 
 
