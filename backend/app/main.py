@@ -12,7 +12,8 @@ from app.config import EXPECTED_CONTRACT, get_settings
 from app.db.session import close_pool, connect, init_pool, init_schema
 from app.errors import register_handlers
 from app.security import check_key
-from app.routers import batches, health, images
+from app import middleware
+from app.routers import auth, batches, health, images
 from app.services.runner import recover_interrupted
 
 log = logging.getLogger("m26.backend")
@@ -49,11 +50,14 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", *settings.cors_origins],
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_credentials=True,  # cookie phiên (SRS 2.5, SEC-10)
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "X-Requested-With"],
     )
+    middleware.install(app)
     register_handlers(app)
     app.include_router(health.router)
+    app.include_router(auth.router)
     app.include_router(batches.router)
     app.include_router(images.router)
     return app

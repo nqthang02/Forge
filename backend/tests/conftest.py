@@ -97,14 +97,45 @@ def import_root(tmp_path: Path, monkeypatch) -> Path:
     return root
 
 
-@pytest.fixture
-def client(db):
+CSRF = {"X-Requested-With": "m26-web"}  # web thật gửi header này hoặc Origin hợp lệ (SEC-03)
+
+
+def _new_client():
     from fastapi.testclient import TestClient
 
     from app.main import create_app
 
-    with TestClient(create_app()) as c:
+    return TestClient(create_app(), headers=CSRF)
+
+
+def register(c, email: str, password: str = "matkhau-123") -> dict:
+    r = c.post("/auth/register", json={"email": email, "password": password})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+@pytest.fixture
+def anon_client(db):
+    """Client chưa đăng nhập."""
+    with _new_client() as c:
         yield c
+
+
+@pytest.fixture
+def client(db):
+    """Client đã đăng nhập bằng người dùng nguoi1@m26.vn."""
+    with _new_client() as c:
+        c.user = register(c, "nguoi1@m26.vn")
+        yield c
+
+
+@pytest.fixture
+def two_users(db):
+    """(A, B): hai client đăng nhập hai tài khoản khác nhau."""
+    with _new_client() as a, _new_client() as b:
+        a.user = register(a, "a@m26.vn")
+        b.user = register(b, "b@m26.vn")
+        yield a, b
 
 
 # ---------------------------------------------------------------- ảnh và split giả

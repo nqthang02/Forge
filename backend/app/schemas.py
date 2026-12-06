@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, PlainSerializer, model_validator
+from pydantic import BaseModel, EmailStr, Field, PlainSerializer, SecretStr, field_validator, model_validator
 
 from m26pipeline import SPLITS
 
@@ -196,3 +196,46 @@ class ModelOut(BaseModel):
     kind: Literal["detector", "qc"]
     active: bool
     metrics: dict
+
+
+# ---------- 19–25: tài khoản + kết nối CVAT (SRS 2.5) ----------
+class RegisterIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    display_name: str = Field(default="", max_length=60)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _norm_email(cls, v):
+        return v.strip().lower() if isinstance(v, str) else v
+
+
+class LoginIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _norm_email(cls, v):
+        return v.strip().lower() if isinstance(v, str) else v
+
+
+class CvatStatusOut(BaseModel):
+    connected: bool
+    url: str | None
+    cvat_username: str | None
+    token_last4: str | None
+    status: Literal["ok", "invalid"] | None
+    verified_at: UtcDatetime | None
+
+
+class UserOut(BaseModel):
+    id: int
+    email: str
+    display_name: str
+    cvat: CvatStatusOut
+
+
+class CvatConnectIn(BaseModel):
+    url: str = Field(min_length=8, max_length=200)
+    token: SecretStr = Field(min_length=10, max_length=300)
