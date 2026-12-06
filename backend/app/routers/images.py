@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from typing import Literal
+
 from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
@@ -10,8 +12,8 @@ from app.db import repo_batches, repo_images
 from app.auth import CurrentUser
 from app.db.session import Conn
 from app.errors import NotFound
-from app.schemas import ImageDetail
-from app.services import states
+from app.schemas import CvatUrl, ImageDetail
+from app.services import cvat_flow, states
 
 router = APIRouter(prefix="/images", tags=["images"])
 
@@ -37,3 +39,10 @@ def overlay(image_id: int, user: CurrentUser, conn: Conn):
     if not img["overlay_path"] or not p.is_file():
         raise NotFound(f"Chưa có overlay cho ảnh {image_id}")
     return FileResponse(p, media_type="image/png")
+
+
+@router.get("/{image_id}/cvat-url", response_model=CvatUrl)
+def cvat_url(image_id: int, user: CurrentUser, conn: Conn, branch: Literal["pilot", "baseline"] = "pilot"):
+    img = repo_images.get_owned(conn, image_id, user["id"])
+    batch = repo_batches.get_owned(conn, img["batch_id"], user["id"])
+    return {"url": cvat_flow.frame_url(conn, img, batch, branch)}
