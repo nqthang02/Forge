@@ -11,10 +11,16 @@ from pathlib import Path
 
 import psycopg
 import pytest
+from dotenv import dotenv_values
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg.rows import dict_row
 
-TEST_DB_URL = os.getenv("TEST_DATABASE_URL", "postgresql://m26:m26@localhost:5432/m26_test")
+_REPO_ENV = Path(__file__).resolve().parents[2] / ".env"
+TEST_DB_URL = (
+    os.getenv("TEST_DATABASE_URL")
+    or (dotenv_values(_REPO_ENV).get("TEST_DATABASE_URL") if _REPO_ENV.is_file() else None)
+    or "postgresql://m26:m26@localhost:5432/m26_test"
+)
 os.environ["DATABASE_URL"] = TEST_DB_URL
 os.environ.setdefault("M26_FAKE_PIPELINE", "1")
 os.environ["CVAT_URL"] = "http://cvat.invalid"  # test không gọi CVAT thật
@@ -82,3 +88,85 @@ def client(db):
 
     with TestClient(create_app()) as c:
         yield c
+
+
+# ---------------------------------------------------------------- ảnh và split giả
+def make_jpg(path: Path, size: tuple[int, int] = (1280, 720), seed: int = 0) -> str:
+    """Ảnh JPEG có nhiễu (không bị coi là mờ). size = (width, height)."""
+    import numpy as np
+    from PIL import Image
+
+    rng = np.random.default_rng(seed)
+    arr = rng.integers(0, 255, (size[1], size[0], 3), dtype=np.uint8)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(arr).save(path, "JPEG", quality=85)
+    return str(path)
+
+
+@pytest.fixture
+def sample_jpg(tmp_path) -> str:
+    return make_jpg(tmp_path / "img" / "b1c66a42-6f7d68ca.jpg")
+
+
+@pytest.fixture
+def small_jpg(tmp_path) -> str:
+    return make_jpg(tmp_path / "img" / "nho-320x200.jpg", size=(320, 200), seed=1)
+
+
+@pytest.fixture
+def make_split(tmp_data_dir, tmp_path, monkeypatch):
+    """make_split(split, names, small=set()) → tạo ảnh + data/splits/<split>.txt, trỏ SPLIT_IMAGE_DIRS về thư mục tạm."""
+    from m26pipeline import config as pcfg
+
+    img_dir = tmp_path / "split_images"
+    dirs = dict(pcfg.SPLIT_IMAGE_DIRS)
+    for s in dirs:
+        dirs[s] = img_dir
+    monkeypatch.setattr(pcfg, "SPLIT_IMAGE_DIRS", dirs)
+
+    def _make(split: str, names: list[str], small: set[str] = frozenset(), create: bool = True) -> list[str]:
+        if create:
+            for i, n in enumerate(names):
+                make_jpg(img_dir / n, size=(320, 200) if n in small else (1280, 720), seed=i)
+        (tmp_data_dir / "splits").mkdir(exist_ok=True)
+        (tmp_data_dir / "splits" / f"{split}.txt").write_text("\n".join(names) + "\n\n", encoding="utf-8")
+        return [str(img_dir / n) for n in names]
+
+    return _make
+
+
+@pytest.fixture
+def fake_on(monkeypatch):
+    monkeypatch.setenv("M26_FAKE_PIPELINE", "1")
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+def pipeline_not_ready(monkeypatch):
+    """Giả lập các hàm Pipeline chưa xong → Backend dùng kết quả giả (không phụ thuộc tiến độ Pipeline)."""
+    import m26pipeline
+
+    def _not_impl(*a, **k):
+        raise NotImplementedError
+
+    for fn in ("detect", "to_coco", "compute_miou", "parse_cvat_logs"):
+        monkeypatch.setattr(m26pipeline, fn, _not_impl)
+
+
+@pytest.fixture
+def new_batch(client, make_split, fake_on, pipeline_not_ready):
+    """new_batch(n=6, run=False, split='experiment', small=()) → id batch đã tạo (và chạy AI nếu run=True)."""
+    counter = {"i": 0}
+
+    def _make(n: int = 6, run: bool = False, split: str = "experiment", small: tuple[str, ...] = ()) -> int:
+        counter["i"] += 1
+        names = [f"b{counter['i']}-{k:04d}.jpg" for k in range(n)]
+        make_split(split, names, small=set(small))
+        r = client.post("/batches", json={"name": f"lo-{counter['i']}", "split": split})
+        assert r.status_code == 201, r.text
+        bid = r.json()["id"]
+        if run:
+            assert client.post(f"/batches/{bid}/run").status_code == 202
+        return bid
+
+    return _make
