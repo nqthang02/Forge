@@ -1,0 +1,74 @@
+"""SQL cho bảng batches (+ đếm từ images, cvat_tasks để dựng BatchDetail)."""
+from __future__ import annotations
+
+import json
+
+from app.db import repo_cvat
+from app.errors import NotFound
+
+
+def insert(conn, *, name: str, split: str | None, image_dir: str, status: str, model_version: str,
+           qc_model: str | None, thresholds: dict, progress_total: int) -> int:
+    row = conn.execute(
+        """insert into batches (name, split, image_dir, status, model_version, qc_model, thresholds, progress_total)
+           values (%s, %s, %s, %s, %s, %s, %s, %s) returning id""",
+        (name, split, image_dir, status, model_version, qc_model, json.dumps(thresholds), progress_total),
+    ).fetchone()
+    return row["id"]
+
+
+def get(conn, batch_id: int, *, for_update: bool = False) -> dict:
+    sql = "select * from batches where id = %s" + (" for update" if for_update else "")
+    row = conn.execute(sql, (batch_id,)).fetchone()
+    if row is None:
+        raise NotFound(f"Không có batch {batch_id}")
+    return row
+
+
+def _counts(conn, batch_ids: list[int]) -> dict[int, dict]:
+    rows = conn.execute(
+        """select batch_id,
+                  count(*) filter (where valid)                                   as image_count,
+                  count(*) filter (where not valid)                               as invalid_count,
+                  count(*) filter (where risk = 'red')                            as red,
+                  count(*) filter (where risk = 'yellow')                         as yellow,
+                  count(*) filter (where risk = 'green')                          as green,
+                  count(*) filter (where risk = 'yellow' and in_review_sample)    as s_yellow,
+                  count(*) filter (where risk = 'green' and in_review_sample)     as s_green
+           from images where batch_id = any(%s) group by batch_id""",
+        (batch_ids,),
+    ).fetchall()
+    return {r["batch_id"]: r for r in rows}
+
+
+_ZERO = {"image_count": 0, "invalid_count": 0, "red": 0, "yellow": 0, "green": 0, "s_yellow": 0, "s_green": 0}
+
+
+def get_detail(conn, batch_id: int) -> dict:
+    b = get(conn, batch_id)
+    c = _counts(conn, [batch_id]).get(batch_id, _ZERO)
+    return {
+        "id": b["id"], "name": b["name"], "status": b["status"], "split": b["split"],
+        "progress": {"done": b["progress_done"], "total": b["progress_total"]},
+        "image_count": c["image_count"], "invalid_count": c["invalid_count"],
+        "risk_counts": {"red": c["red"], "yellow": c["yellow"], "green": c["green"]},
+        "sample_counts": {"yellow": c["s_yellow"], "green": c["s_green"]},
+        "model_version": b["model_version"], "qc_model": b["qc_model"], "error": b["error"],
+        "cvat_tasks": [repo_cvat.to_out(t) for t in repo_cvat.list_for_batch(conn, batch_id)],
+        "created_at": b["created_at"],
+    }
+
+
+def list_summaries(conn) -> list[dict]:
+    rows = conn.execute("select * from batches order by id desc").fetchall()
+    counts = _counts(conn, [r["id"] for r in rows])
+    out = []
+    for b in rows:
+        c = counts.get(b["id"], _ZERO)
+        out.append({
+            "id": b["id"], "name": b["name"], "status": b["status"], "split": b["split"],
+            "image_count": c["image_count"],
+            "risk_counts": {"red": c["red"], "yellow": c["yellow"], "green": c["green"]},
+            "created_at": b["created_at"],
+        })
+    return out

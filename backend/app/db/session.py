@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Annotated
 
 import psycopg
+from fastapi import Depends
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
@@ -44,3 +46,8 @@ def get_conn() -> Iterator[psycopg.Connection]:
         raise RuntimeError("Chưa mở pool kết nối (init_pool)")
     with _pool.connection() as conn:  # context của pool tự commit/rollback
         yield conn
+
+
+# Dùng trong endpoint: `conn: Conn`. scope="function" → commit TRƯỚC khi gửi phản hồi, nên request
+# ngay sau đó (vd POST /batches rồi POST /batches/{id}/run) luôn thấy dữ liệu vừa ghi.
+Conn = Annotated[psycopg.Connection, Depends(get_conn, scope="function")]

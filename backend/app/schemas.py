@@ -1,10 +1,10 @@
 """Model Pydantic cho đầu vào/đầu ra API – hợp đồng H2 (SRS 6.3, file mẫu backend/api-examples/)."""
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Literal
+from datetime import datetime, timezone
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PlainSerializer, model_validator
 
 from m26pipeline import SPLITS
 
@@ -13,6 +13,12 @@ Risk = Literal["red", "yellow", "green"]
 Kind = Literal["pilot_red", "pilot_yellow", "pilot_green", "baseline"]
 Branch = Literal["pilot", "baseline"]
 SplitName = Literal[SPLITS]  # experiment | gold_calib | gold_report | train
+
+# Thời gian luôn trả ISO 8601 UTC dạng 2026-12-08T09:00:00Z (SRS 6.3)
+UtcDatetime = Annotated[
+    datetime,
+    PlainSerializer(lambda d: d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), return_type=str),
+]
 
 KINDS: tuple[str, ...] = ("pilot_red", "pilot_yellow", "pilot_green", "baseline")
 STATUSES: tuple[str, ...] = Status.__args__
@@ -70,7 +76,7 @@ class BatchSummary(BaseModel):
     split: str | None
     image_count: int
     risk_counts: RiskCounts
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class BatchDetail(BaseModel):
@@ -87,7 +93,7 @@ class BatchDetail(BaseModel):
     qc_model: str | None
     error: str | None
     cvat_tasks: list[CvatTaskOut]
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class InvalidImage(BaseModel):
@@ -181,7 +187,7 @@ class Compare(BaseModel):
     time_saved_pct: float | None
     pilot_by_risk: dict[Risk, RiskTime]
     per_class: dict[str, dict[Branch, float | None]]
-    measured_at: datetime
+    measured_at: UtcDatetime
 
 
 # ---------- 18 ----------

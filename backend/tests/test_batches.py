@@ -1,0 +1,66 @@
+from unittest.mock import ANY
+
+from tests.helpers import assert_matches_example
+
+
+def test_create_from_split(client, make_split, fake_on):
+    make_split("experiment", ["a.jpg", "b.jpg", "c.jpg"], small={"c.jpg"})
+    r = client.post("/batches", json={"name": "exp01", "split": "experiment"})
+    b = r.json()
+    assert r.status_code == 201
+    assert b["status"] == "validated" and b["image_count"] == 2 and b["invalid_count"] == 1
+    assert b["progress"] == {"done": 0, "total": 2} and b["model_version"] == "v0" and b["qc_model"] is None
+    assert b["created_at"].endswith("Z")
+    assert client.get(f"/batches/{b['id']}/invalid").json() == [{"file_name": "c.jpg", "reason": "wrong_size"}]
+    assert_matches_example(b, "02-batch-create", ignore={"cvat_tasks[]"})
+
+
+def test_create_from_image_dir(client, tmp_path, sample_jpg, fake_on):
+    b = client.post("/batches", json={"name": "thu", "image_dir": str(tmp_path / "img")}).json()
+    assert b["split"] is None and b["image_count"] == 1
+
+
+def test_create_marks_halves(client, make_split, tmp_data_dir, db, fake_on):
+    make_split("experiment", ["a.jpg", "b.jpg", "c.jpg"])
+    (tmp_data_dir / "splits" / "experiment_H1.txt").write_text("a.jpg\nc.jpg\n", encoding="utf-8")
+    (tmp_data_dir / "splits" / "experiment_H2.txt").write_text("b.jpg\n", encoding="utf-8")
+    client.post("/batches", json={"name": "e", "split": "experiment"})
+    rows = db.execute("select file_name, half from images order by file_name").fetchall()
+    assert [(r["file_name"], r["half"]) for r in rows] == [("a.jpg", "H1"), ("b.jpg", "H2"), ("c.jpg", "H1")]
+
+
+def test_create_rejects_gold_in_non_gold_batch(client, make_split, tmp_path, fake_on):
+    make_split("gold_report", ["vang.jpg"])
+    from tests.conftest import make_jpg
+
+    make_jpg(tmp_path / "thu-muc" / "vang.jpg")
+    b = client.post("/batches", json={"name": "x", "image_dir": str(tmp_path / "thu-muc")}).json()
+    assert client.get(f"/batches/{b['id']}/invalid").json() == [{"file_name": "vang.jpg", "reason": "test_leak"}]
+
+
+def test_gold_batch_allows_gold(client, make_split, fake_on):
+    make_split("gold_report", ["g1.jpg", "g2.jpg"])
+    b = client.post("/batches", json={"name": "g", "split": "gold_report"}).json()
+    assert b["invalid_count"] == 0 and b["image_count"] == 2
+
+
+def test_create_bad_inputs(client, tmp_data_dir):
+    assert client.post("/batches", json={"name": "x", "image_dir": "/khong/co"}).status_code == 422
+    assert client.post("/batches", json={"name": "x"}).status_code == 422
+    r = client.post("/batches", json={"name": "x", "split": "nope"})
+    assert r.status_code == 422 and r.json()["detail"].startswith("Dữ liệu không hợp lệ")
+    assert client.post("/batches", json={"name": "x", "split": "experiment"}).status_code == 404  # chưa có split
+
+
+def test_list_newest_first(client, new_batch):
+    new_batch(2)
+    new_batch(2)
+    lst = client.get("/batches").json()
+    assert [b["id"] for b in lst] == [2, 1]
+    assert_matches_example(lst, "03-batches")
+
+
+def test_detail_404(client):
+    r = client.get("/batches/999")
+    assert r.status_code == 404 and r.json() == {"detail": "Không có batch 999"}
+    assert client.get("/batches/999/invalid").status_code == 404

@@ -53,3 +53,17 @@ def test_error_handlers_shape(db):
         assert c.get("/_t/404").json() == {"detail": "Không có batch 9"}
         assert c.get("/_t/409").status_code == 409
         assert c.get("/_t/502").status_code == 502
+
+
+def test_db_dependency_commits_before_response():
+    """Endpoint dùng DB qua alias Conn (scope='function') → commit TRƯỚC khi gửi phản hồi."""
+    from pathlib import Path
+    from typing import get_args
+
+    from app.db.session import Conn, get_conn
+
+    dep = get_args(Conn)[1]
+    assert dep.dependency is get_conn and dep.scope == "function"
+    routers = Path(__file__).resolve().parents[1] / "app" / "routers"
+    for f in routers.glob("*.py"):
+        assert "Depends(get_conn" not in f.read_text(encoding="utf-8"), f.name

@@ -11,7 +11,7 @@ import m26pipeline
 from app.config import EXPECTED_CONTRACT, get_settings
 from app.db.session import close_pool, connect, init_pool, init_schema
 from app.errors import register_handlers
-from app.routers import health
+from app.routers import batches, health
 
 log = logging.getLogger("m26.backend")
 
@@ -48,6 +48,7 @@ def create_app() -> FastAPI:
     )
     register_handlers(app)
     app.include_router(health.router)
+    app.include_router(batches.router)
     return app
 
 
