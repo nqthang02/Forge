@@ -1,11 +1,13 @@
-"""Endpoint 2–6: batch."""
+"""Endpoint 2–7: batch."""
 from __future__ import annotations
 
-from fastapi import APIRouter, BackgroundTasks
+from typing import Literal
+
+from fastapi import APIRouter, BackgroundTasks, Query
 
 from app.db import repo_batches, repo_images
 from app.db.session import Conn
-from app.schemas import BatchCreate, BatchDetail, BatchSummary, InvalidImage, StatusOut
+from app.schemas import BatchCreate, BatchDetail, BatchSummary, ImagePage, InvalidImage, StatusOut
 from app.services import batches, runner, states
 
 router = APIRouter(prefix="/batches", tags=["batches"])
@@ -41,3 +43,17 @@ def run(batch_id: int, background: BackgroundTasks, conn: Conn):
     conn.commit()  # chốt ai_running trước khi chạy nền (bấm 2 lần → lần 2 nhận 409)
     background.add_task(runner.run_batch, batch_id)
     return {"batch_id": batch_id, "status": "ai_running"}
+
+
+@router.get("/{batch_id}/images", response_model=ImagePage)
+def images(
+    batch_id: int,
+    conn: Conn,
+    risk: Literal["red", "yellow", "green"] | None = None,
+    sample: bool | None = None,
+    page: int = Query(1, ge=1),
+    size: int = Query(24, ge=1, le=100),
+):
+    states.require(repo_batches.get(conn, batch_id), "images")
+    total, items = repo_images.page(conn, batch_id, risk, sample, page, size)
+    return {"total": total, "page": page, "size": size, "items": items}
