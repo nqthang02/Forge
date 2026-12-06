@@ -1,0 +1,43 @@
+{
+  "method": "GET",
+  "path": "/batches/{id}",
+  "request": null,
+  "note": "Khi status = ai_running: hỏi lại mỗi 3 giây. cvat_tasks rỗng trước khi đẩy lên CVAT; stage/state có thể null",
+  "response": {
+    "id": 3,
+    "name": "exp01",
+    "status": "ai_running",
+    "split": "experiment",
+    "progress": {
+      "done": 18,
+      "total": 50
+    },
+    "image_count": 50,
+    "invalid_count": 2,
+    "risk_counts": {
+      "red": 12,
+      "yellow": 20,
+      "green": 16
+    },
+    "sample_counts": {
+      "yellow": 4,
+      "green": 1
+    },
+    "model_version": "v0",
+    "qc_model": "qc-1",
+    "error": null,
+    "cvat_tasks": [
+      {
+        "kind": "pilot_red",
+        "cvat_task_id": 141,
+        "job_ids": [
+          301
+        ],
+        "url": "https://cvat.edufun.ai/tasks/141",
+        "stage": "annotation",
+        "state": "in progress"
+      }
+    ],
+    "created_at": "2026-12-08T09:00:00Z"
+  }
+}

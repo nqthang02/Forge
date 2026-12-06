@@ -1,0 +1,19 @@
+{
+  "method": "POST",
+  "path": "/batches/{id}/cvat/upload",
+  "request": {
+    "multipart/form-data": {
+      "kind": "baseline",
+      "annotations": "<file COCO 1.0 .json export từ CVAT>",
+      "events": "<file log sự kiện .json (list hoặc JSON Lines)>"
+    }
+  },
+  "note": "Gửi lần lượt từng kind. status chuyển results_pulled khi đủ mọi kind có task",
+  "response": {
+    "batch_id": 3,
+    "status": "in_cvat",
+    "uploaded_kinds": [
+      "baseline"
+    ]
+  }
+}

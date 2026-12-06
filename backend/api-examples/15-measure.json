@@ -1,0 +1,10 @@
+{
+  "method": "POST",
+  "path": "/batches/{id}/measure",
+  "request": null,
+  "note": "Cần status results_pulled",
+  "response": {
+    "batch_id": 3,
+    "status": "measured"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "method": "POST",
+  "path": "/batches/{id}/run",
+  "status_code": 202,
+  "request": null,
+  "note": "Cần status validated hoặc failed, nếu không trả 409",
+  "response": {
+    "batch_id": 3,
+    "status": "ai_running"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "method": "POST",
+  "path": "/batches/{id}/cvat/push",
+  "request": null,
+  "note": "Cần status ai_done. CVAT lỗi → 502 (bấm lại sẽ tạo tiếp task còn thiếu, hoặc dùng 12 làm tay)",
+  "response": {
+    "batch_id": 3,
+    "status": "in_cvat"
+  }
+}

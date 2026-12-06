@@ -1,0 +1,10 @@
+{
+  "method": "GET",
+  "path": "/health",
+  "request": null,
+  "response": {
+    "status": "ok",
+    "contract_version": "1.1.0",
+    "cvat_reachable": true
+  }
+}

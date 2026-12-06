@@ -1,0 +1,22 @@
+{
+  "method": "GET",
+  "path": "/experiments/qc_by_risk",
+  "request": null,
+  "note": "name ∈ qc_by_risk | effort_curve | oracle_box | gold_v0_v1 | qc_calibration | compare_<batch_id>. Chưa có file → 404 (hiện 'Chưa có số liệu')",
+  "response": {
+    "generated_at": "2026-12-10T08:00:00Z",
+    "model_version": "v0",
+    "red": {
+      "miou": 0.52,
+      "images": 12
+    },
+    "yellow": {
+      "miou": 0.71,
+      "images": 20
+    },
+    "green": {
+      "miou": 0.86,
+      "images": 16
+    }
+  }
+}

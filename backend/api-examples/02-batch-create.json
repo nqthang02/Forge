@@ -1,0 +1,40 @@
+{
+  "method": "POST",
+  "path": "/batches",
+  "status_code": 201,
+  "request": {
+    "name": "exp01",
+    "split": "experiment"
+  },
+  "request_alt": {
+    "name": "thu-nghiem",
+    "image_dir": "D:/anh/batch-thu"
+  },
+  "note": "Gửi đúng MỘT trong hai: split (experiment | gold_calib | gold_report | train) hoặc image_dir",
+  "response": {
+    "id": 3,
+    "name": "exp01",
+    "status": "validated",
+    "split": "experiment",
+    "progress": {
+      "done": 0,
+      "total": 50
+    },
+    "image_count": 50,
+    "invalid_count": 2,
+    "risk_counts": {
+      "red": 0,
+      "yellow": 0,
+      "green": 0
+    },
+    "sample_counts": {
+      "yellow": 0,
+      "green": 0
+    },
+    "model_version": "v0",
+    "qc_model": "qc-1",
+    "error": null,
+    "cvat_tasks": [],
+    "created_at": "2026-12-08T09:00:00Z"
+  }
+}

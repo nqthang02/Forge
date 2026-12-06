@@ -1,0 +1,9 @@
+{
+  "method": "GET",
+  "path": "/images/{id}/cvat-url?branch=pilot",
+  "request": null,
+  "note": "branch = pilot (mặc định) | baseline. Cần status >= in_cvat. Mở link ở tab mới",
+  "response": {
+    "url": "https://cvat.edufun.ai/tasks/141/jobs/301?frame=0"
+  }
+}

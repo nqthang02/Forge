@@ -1,0 +1,9 @@
+{
+  "method": "GET",
+  "path": "/images/{id}/overlay",
+  "request": null,
+  "response": {
+    "content_type": "image/png",
+    "note": "Trả file PNG (rộng 640 px). Dùng thẳng làm src của <img>: {VITE_API_URL}/images/501/overlay"
+  }
+}

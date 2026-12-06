@@ -1,0 +1,16 @@
+{
+  "method": "GET",
+  "path": "/batches/{id}/invalid",
+  "request": null,
+  "note": "reason ∈ not_found | corrupt | wrong_format | wrong_size | blurry | test_leak",
+  "response": [
+    {
+      "file_name": "b2a1c3d4-00000001.jpg",
+      "reason": "blurry"
+    },
+    {
+      "file_name": "b2a1c3d4-00000002.jpg",
+      "reason": "wrong_size"
+    }
+  ]
+}

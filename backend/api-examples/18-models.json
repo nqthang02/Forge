@@ -1,0 +1,21 @@
+{
+  "method": "GET",
+  "path": "/models",
+  "request": null,
+  "response": [
+    {
+      "name": "v0",
+      "kind": "detector",
+      "active": true,
+      "metrics": {}
+    },
+    {
+      "name": "qc-1",
+      "kind": "qc",
+      "active": true,
+      "metrics": {
+        "auc": 0.81
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "method": null,
+  "path": null,
+  "request": null,
+  "response": {
+    "404": {
+      "detail": "Không có batch 999"
+    },
+    "409": {
+      "detail": "Batch 3 đang ở trạng thái ai_running, cần failed hoặc validated"
+    },
+    "422": {
+      "detail": "Dữ liệu không hợp lệ – split: Input should be 'experiment', 'gold_calib', 'gold_report' or 'train'"
+    },
+    "502": {
+      "detail": "CVAT: không kết nối được máy chủ"
+    }
+  },
+  "note": "Mọi lỗi đều có dạng {\"detail\": \"...\"}. 404 không có · 409 sai trạng thái batch · 422 dữ liệu sai · 502 CVAT lỗi (gợi ý dùng đường làm tay)"
+}
