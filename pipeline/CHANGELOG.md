@@ -197,3 +197,12 @@ Hợp đồng vẫn `1.2.0`, chỉ THÊM (gọi như cũ vẫn chạy):
 - Backend cần sửa để dùng đúng bộ model: `segment(..., sam_version=model_version)`, `qc_masks(..., image_path=path)`,
   chọn model theo `gold_v0_v1.json` – chi tiết `docs/ban-giao/yeu-cau-sua-backend-2026-12-08.docx`.
 
+## 0.8.1 – 08/12 (chuẩn bị thí nghiệm Baseline vs Pilot)
+- `scripts/p8_demo_compare.py`: demo **v0 vs model đang dùng** (mặc định từ `gold_v0_v1.json` = v8) trên ảnh không dùng để
+  train (mặc định split `experiment`). Mỗi bộ chạy trọn GĐ2 (YOLO-World → Cổng B → SAM2 → Cổng C); ra ảnh 3 khung
+  GT | v0 | v8 (mIoU ảnh, số vật, màu rủi ro) + `summary.md/json` (bảng từng ảnh, theo lớp, Đỏ/Vàng/Xanh). Chỉ dự đoán, CPU.
+  Ảnh `.jpg` không commit (`.gitignore`).
+- `cvat/huong-dan-annotator.md` viết lại theo mô hình 4.1: mỗi người tài khoản web + CVAT riêng, batch `experiment`
+  (A vẽ tay H1, B vẽ tay H2), thứ tự A Baseline trước / B Pilot trước, task `pilot_red/yellow/green` + `baseline`,
+  tự duyệt Cổng D (mọi ảnh Đỏ + ảnh mẫu; toàn bộ Xanh khi báo động). `cvat/README.md` cập nhật bảng task.
+
