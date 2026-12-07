@@ -1,6 +1,7 @@
 # Bàn giao Backend + DB – M26 (SRS 2.5)
 
-Ngày: 2026-12-06 · Nhánh: `nam/backend-db-api` · Trạng thái: **hoàn thiện GĐ0–GĐ6**, 221 test tự động PASS.
+Ngày: 2026-12-06 (cập nhật 2026-12-07) · Nhánh: `nam` · Trạng thái: **hoàn thiện GĐ0–GĐ6**, 223 test tự động PASS,
+540 kiểm tra Postman PASS (`backend/postman/`). **Frontend đọc `docs/ban-giao-frontend.md`.**
 Còn lại: các bước **phải chạy trên máy thật** (mục 4) và GĐ7 (Pipeline thật, deploy HTTPS).
 
 ## 1. Đã có gì
@@ -30,14 +31,14 @@ Còn lại: các bước **phải chạy trên máy thật** (mục 4) và GĐ7 
 | `test_health.py` | 6 | `/health`, CORS, lỗi `{detail}`, commit trước khi trả phản hồi |
 | `test_storage.py`, `test_pipeline_adapter.py` | 12 | Đọc split, nửa H1/H2, Pipeline giả xác định, Cổng A thật |
 | `test_states.py` | 2 | Ma trận trạng thái batch (409) |
-| `test_batches.py` | 13 | Tạo batch, test vàng (`test_leak`), batch thí nghiệm, thư mục ngoài gốc → 422 |
+| `test_batches.py` | 14 | Tạo batch, test vàng (`test_leak`), batch thí nghiệm, thư mục ngoài gốc → 422, lỗi thư mục không lộ đường dẫn |
 | `test_runner.py` | 6 | Chạy nền, lỗi 1 ảnh, mọi ảnh lỗi, **tắt server giữa chừng → chạy tiếp không nhân đôi** |
 | `test_images.py` | 10 | Phân trang, sắp `qc_score`, lọc mẫu, overlay |
 | `test_upload.py` | 8 | Tải ảnh lên: giới hạn, ảnh giả, tên file `../`, trùng tên |
 | `test_cvat_client.py` | 7 | Client theo người dùng, lỗi CVAT được lọc token, đọc log CSV/JSON |
 | `test_cvat_push.py` | 11 | Task trong CVAT của chủ, tách nửa Baseline/Pilot, thứ tự rủi ro, bấm lại sau lỗi, **token bị thu hồi** |
 | `test_cvat_pull.py` | 9 | Lấy kết quả, upload tay, JSON hỏng, file quá lớn |
-| `test_measure.py` | 11 | Số liệu 41,2 / 24,5 / 14,8 / 6,1 / 64,1 %; không GT; chia 0; `ai_vs_final`; mốc Baseline không lấy của người khác |
+| `test_measure.py` | 12 | Số liệu 41,2 / 24,5 / 14,8 / 6,1 / 64,1 %; không GT; chia 0; log rỗng → `null`; `ai_vs_final`; mốc Baseline không lấy của người khác |
 | `test_experiments.py` | 11 | Danh sách trắng tên file, model, trạng thái job, CVAT hỏng không làm hỏng trang |
 | `test_flow_users.py` | 1 | **Toàn luồng 2 người dùng** từ đăng ký đến so sánh, thí nghiệm chéo, cô lập dữ liệu |
 | `test_dev_db.py` | 3 | Dữ liệu mẫu có chủ, xóa mẫu giữ dữ liệu thật, tạo tài khoản |
@@ -66,7 +67,7 @@ Còn lại: các bước **phải chạy trên máy thật** (mục 4) và GĐ7 
 | # | Việc | Lệnh / cách làm | Đạt khi |
 |---|---|---|---|
 | 1 | Cài thư viện mới | `.venv/Scripts/python -m pip install -r requirements.txt -e ../pipeline` | Không lỗi |
-| 2 | Test trên máy | `.venv/Scripts/python -m pytest -q` | `221 passed` |
+| 2 | Test trên máy | `.venv/Scripts/python -m pytest -q` | `223 passed` |
 | 3 | Nâng cấp DB `m26` | `.venv/Scripts/python -m scripts.dev_db` (hoặc bật API) | pgAdmin thấy bảng `users`, `sessions`, `cvat_connections`, `login_attempts` |
 | 4 | Nối CVAT thật | `/docs` → `POST /auth/register` → `PUT /me/cvat` với token `cvat.edufun.ai` của bạn | `connected: true`; `token_enc` trong DB không chứa token |
 | 5 | **A-03** – log sự kiện | điền `CVAT_TOKEN` trong `.env`, `python -m scripts.check_cvat_events` | KẾT LUẬN: ĐẠT (nếu không: ghi lại, đo bằng dự phòng FR-C11) |
@@ -82,9 +83,21 @@ Còn lại: các bước **phải chạy trên máy thật** (mục 4) và GĐ7 
 | Pipeline | `compute_miou`, `parse_cvat_logs` (C-08) | mIoU/thời gian là số giả |
 | Pipeline | `compare_ai_final` + `feedback.*` trong `default.yaml` (C-16) | `ai_vs_final` tính xấp xỉ bằng IoU box (chế độ giả) |
 | Pipeline | `data/splits/experiment_H1/H2.txt` | Nửa H1/H2 chia xen kẽ theo tên (vẫn chạy được) |
-| Frontend | Copy `backend/api-examples/*.json`; trang Đăng nhập, Kết nối CVAT, ô Batch thí nghiệm, khối AI so với nhãn cuối | – |
+| Frontend | Làm theo `docs/ban-giao-frontend.md` (quy trình, 26 endpoint, mã lỗi, ràng buộc form, deploy); copy `backend/api-examples/*.json` | – |
 
-## 6. Ghi chú cho người tiếp quản
+## 6. Sửa sau kiểm tra 2026-12-07 (build sạch + Postman)
+
+| Lỗi | Sửa | Test |
+|---|---|---|
+| Lỗi thư mục ảnh trả **đường dẫn tuyệt đối** trên server (SEC-08) | `services/storage.py`: chỉ nêu tên thư mục | `test_missing_or_empty_dir_no_server_path` |
+| Test ghi vào `data/outputs/<id>/` **thật** (DB test đánh lại id từ 1 → đè kết quả batch thật) | `tests/conftest.py`: `tmp_data_dir` tự bật cho mọi test | chạy pytest không còn file mới trong `data/` |
+| Log CVAT rỗng → clicks/giây/object trả `0` (giao diện hiện như số đo thật) | `services/measure.py`: không có log → `null`, `time_saved_pct = null` | `test_no_event_log_gives_null_not_zero` |
+| `00-error.json` thiếu biến thể lỗi | thêm `403_header`, `403_signup`, `409_email`, `413_image` | `test_contract.py` |
+
+Dọn tay trên máy: `data/outputs/1/` hiện chỉ chứa file do test cũ sinh ra (`overlay/t0.png`…`t4.png`) – xóa được nếu
+DB `m26` không có batch 1 thật.
+
+## 7. Ghi chú cho người tiếp quản
 
 - Thêm endpoint mới có `{id}` → thêm dòng vào `OWNED` trong `tests/test_ownership.py`.
 - Đổi định dạng JSON → sửa `app/schemas.py` **và** `api-examples/` (test hợp đồng sẽ báo nếu lệch).

@@ -28,7 +28,8 @@ backend/
 │                        measure · ai_final · models_seed · states
 ├── api-examples/        00-error … 26-batch-upload.json  ← hợp đồng H2 cho Frontend
 ├── scripts/             dev_db.py (tạo bảng, dữ liệu mẫu, tạo tài khoản) · check_cvat_events.py (việc A-03)
-└── tests/               221 test (xem docs/ban-giao-backend.md)
+├── postman/             collection Postman + CVAT giả để test tay (xem postman/README.md)
+└── tests/               223 test (xem docs/ban-giao-backend.md)
 ```
 
 ## API (26 endpoint)
@@ -53,7 +54,7 @@ Công khai: **1, 19, 20**. Còn lại cần cookie phiên (thiếu → 401). Tà
 
 JSON mẫu từng endpoint: `api-examples/` (Frontend copy sang `frontend/src/mocks/`). Tài liệu tự sinh: `/docs`.
 
-**Frontend cần biết:** gọi API với `credentials: "include"`; mọi request ghi gửi kèm header
+**Frontend cần biết** (đầy đủ: `docs/ban-giao-frontend.md`): gọi API với `credentials: "include"`; mọi request ghi gửi kèm header
 `X-Requested-With: m26-web` (hoặc chạy đúng origin trong `CORS_ORIGINS`); 401 → trang Đăng nhập;
 409 có chữ "Kết nối CVAT" → dẫn sang trang Kết nối CVAT.
 
@@ -65,7 +66,7 @@ JSON mẫu từng endpoint: `api-examples/` (Frontend copy sang `frontend/src/mo
 py -3.12 -m venv .venv
 .venv/Scripts/python -m pip install -r requirements.txt -e ../pipeline
 # 3. Kiểm tra
-.venv/Scripts/python -m pytest -q                       # 221 passed
+.venv/Scripts/python -m pytest -q                       # 223 passed
 # 4. Chạy API → http://localhost:8000/docs
 .venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
 ```
