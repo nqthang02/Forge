@@ -31,6 +31,15 @@ def test_image_dir_outside_root_422(client, import_root, tmp_path, sample_jpg):
         assert r.status_code == 422 and "M26_IMPORT_ROOT" in r.json()["detail"], d
 
 
+def test_missing_or_empty_dir_no_server_path(client, import_root, fake_on):
+    """SEC-08: lỗi thư mục chỉ nêu tên thư mục, không lộ đường dẫn tuyệt đối trên server."""
+    (import_root / "rong").mkdir()
+    for d, msg in (("khong_co", "Không có thư mục ảnh: khong_co"), ("rong", "Thư mục không có ảnh .jpg/.png: rong")):
+        r = client.post("/batches", json={"name": "x", "image_dir": d})
+        assert r.status_code == 422 and r.json()["detail"] == msg
+        assert str(import_root) not in r.text and str(import_root.parent) not in r.text
+
+
 def test_experiment_batch_alternate_halves(client, make_split, db, fake_on):
     """Không có file nửa → chia xen kẽ theo tên (xác định)."""
     make_split("experiment", [f"x{i}.jpg" for i in range(6)])

@@ -34,11 +34,12 @@ def split_image_dir(split: str) -> str:
 def dir_files(image_dir: str) -> list[str]:
     """Ảnh .jpg/.jpeg/.png trong thư mục (không đệ quy), sắp theo tên."""
     d = Path(image_dir)
+    # SEC-08: thông báo lỗi chỉ nêu tên thư mục, không lộ đường dẫn tuyệt đối trên server
     if not d.is_dir():
-        raise Invalid(f"Không có thư mục ảnh: {image_dir}")
+        raise Invalid(f"Không có thư mục ảnh: {d.name}")
     files = sorted(str(p) for p in d.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
     if not files:
-        raise Invalid(f"Thư mục không có ảnh .jpg/.png: {image_dir}")
+        raise Invalid(f"Thư mục không có ảnh .jpg/.png: {d.name}")
     return files
 
 
