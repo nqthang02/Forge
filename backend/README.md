@@ -27,9 +27,10 @@ backend/
 │                        cvat_conn (kết nối CVAT) · cvat_client (cvat-sdk theo người dùng) · cvat_flow
 │                        measure · ai_final · models_seed · states
 ├── api-examples/        00-error … 26-batch-upload.json  ← hợp đồng H2 cho Frontend
-├── scripts/             dev_db.py (tạo bảng, dữ liệu mẫu, tạo tài khoản) · check_cvat_events.py (việc A-03)
+├── scripts/             dev_db.py (tạo bảng, tạo tài khoản) · seed_demo.py (dữ liệu mẫu đầy đủ cho FE)
+│                        check_cvat_events.py (việc A-03) · push_merge_main.sh (push/merge)
 ├── postman/             collection Postman + CVAT giả để test tay (xem postman/README.md)
-└── tests/               223 test (xem docs/ban-giao-backend.md)
+└── tests/               226 test (xem docs/ban-giao-backend.md)
 ```
 
 ## API (26 endpoint)
@@ -66,7 +67,7 @@ JSON mẫu từng endpoint: `api-examples/` (Frontend copy sang `frontend/src/mo
 py -3.12 -m venv .venv
 .venv/Scripts/python -m pip install -r requirements.txt -e ../pipeline
 # 3. Kiểm tra
-.venv/Scripts/python -m pytest -q                       # 223 passed
+.venv/Scripts/python -m pytest -q                       # 226 passed
 # 4. Chạy API → http://localhost:8000/docs
 .venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
 ```
@@ -87,12 +88,15 @@ Thiếu `CVAT_TOKEN_KEY` trong `.env` → backend **dừng ngay khi khởi độ
 | `CORS_ORIGINS` | Domain web demo (phân cách dấu phẩy) |
 | `M26_FAKE_PIPELINE` | `1` = hàm Pipeline chưa xong thì dùng kết quả giả; `0` khi Pipeline báo xong |
 | `CVAT_URL`, `CVAT_TOKEN` | Chỉ cho `scripts/check_cvat_events.py` (A-03). API không dùng |
+| `M26_DEMO_PASSWORD` | Mật khẩu tài khoản `demo@m26.vn` do `scripts.seed_demo` tạo (≥ 8 ký tự) |
 
 ## Dữ liệu và tài khoản
 
 ```bash
 .venv/Scripts/python -m scripts.dev_db                       # tạo/nâng cấp bảng (an toàn, chạy lại được)
-.venv/Scripts/python -m scripts.dev_db --seed                # 4 batch mẫu demo-… của demo@m26.vn (mật khẩu in 1 lần)
+.venv/Scripts/python -m scripts.seed_demo                    # DỮ LIỆU MẪU ĐẦY ĐỦ (khuyên dùng, xem dưới)
+.venv/Scripts/python -m scripts.seed_demo --reset            # xóa dữ liệu mẫu (DB + file) rồi nạp lại
+.venv/Scripts/python -m scripts.dev_db --seed                # (cũ) dòng DB để xem cấu trúc, không có file ảnh
 .venv/Scripts/python -m scripts.dev_db --clear-demo          # xóa dữ liệu mẫu, giữ dữ liệu thật
 .venv/Scripts/python -m scripts.dev_db --create-user a@b.vn  # tạo tài khoản (mật khẩu ngẫu nhiên in 1 lần)
 .venv/Scripts/python -m scripts.check_cvat_events            # A-03: token có tải được log sự kiện CVAT không
@@ -100,6 +104,59 @@ Thiếu `CVAT_TOKEN_KEY` trong `.env` → backend **dừng ngay khi khởi độ
 
 Xem/sửa dữ liệu bằng pgAdmin: database `m26`, user `m26`. Bảng `cvat_connections.token_enc` là bản mã –
 token gốc không bao giờ nằm trong DB.
+
+### Dữ liệu mẫu cho Frontend (`scripts.seed_demo`)
+
+Nạp **qua đúng các API** (Pipeline giả + CVAT giả trong script, xác định theo tên ảnh – chạy lại ra y hệt):
+tài khoản `demo@m26.vn` (mật khẩu = `M26_DEMO_PASSWORD` trong `.env`) và 6 batch phủ mọi trạng thái:
+
+| Batch | Trạng thái | Dùng để dựng |
+|---|---|---|
+| `demo-1-moi-tao` | `validated` | Nút Chạy AI, bảng 2 ảnh bị Cổng A loại (`blurry`, `wrong_size`) |
+| `demo-2-ai-xong` | `ai_done` | Phân loại Đỏ/Vàng/Xanh, overlay, chi tiết ảnh |
+| `demo-3-tren-cvat` | `in_cvat` | Bảng task CVAT (2 job/task), link mở CVAT, nút Lấy kết quả / Upload tay |
+| `demo-4-thi-nghiem` | `measured` | So sánh có Baseline cùng batch (`this_batch`), time saved ≈ 75 %, `ai_vs_final` |
+| `demo-5-thuong-da-do` | `measured` | Batch thường, mốc Baseline lấy từ demo-4 (`reference`) |
+| `demo-6-loi` | `failed` | Thông báo lỗi + nút Chạy AI lại |
+
+- Ảnh tổng hợp nằm ở `data/import/demo-m26/`; link CVAT trỏ `cvat.edufun.ai` nhưng task **không tồn tại**;
+  kết nối CVAT của demo ở trạng thái `invalid` (web hiện "nối lại"). Không có GT → `miou = null`.
+- DB đã có dữ liệu mẫu (vd DB cloud do máy khác nạp) → script **chỉ tạo file** trong `data/` của máy đang chạy.
+
+## PostgreSQL cloud dùng chung (Neon, miễn phí)
+
+Để Frontend chạy Backend trên máy họ mà vẫn thấy cùng dữ liệu. Gói Free của Neon: 1 GB/project, 100 CU-giờ/tháng,
+tự ngủ sau 5 phút không dùng (request đầu tiên sau đó chậm thêm vài trăm ms).
+
+**Một người làm (chủ Backend):**
+1. Vào <https://console.neon.tech/signup> → đăng ký (GitHub/Google) → **Create project**: tên `m26`,
+   Postgres **17**, region **AWS Asia Pacific (Singapore)**.
+2. **Connect** → tắt **Connection pooling** (Backend đã có pool riêng) → copy chuỗi `postgresql://…?sslmode=require…`.
+3. Tạo khóa CVAT chung (nếu chưa có): `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
+4. `.env` của mình: `DATABASE_URL=<chuỗi Neon>`, `CVAT_TOKEN_KEY=<khóa chung>`, `M26_DEMO_PASSWORD=<mật khẩu demo>`.
+   **Giữ** `TEST_DATABASE_URL` ở `localhost` (pytest xóa sạch bảng – đã có chốt chặn).
+5. Tạo bảng + dữ liệu mẫu:
+   ```bash
+   .venv/Scripts/python -m scripts.dev_db          # in "Đã tạo/kiểm tra các bảng trong ep-…neon.tech/neondb"
+   .venv/Scripts/python -m scripts.seed_demo
+   ```
+6. Gửi 3 giá trị `DATABASE_URL`, `CVAT_TOKEN_KEY`, `M26_DEMO_PASSWORD` cho thành viên qua kênh riêng
+   (tin nhắn riêng / trình quản lý mật khẩu) – **không** commit, không dán vào issue/chat nhóm.
+   Có thể tạo role riêng cho từng người trong Neon (Roles) để thu hồi khi cần.
+
+**Mỗi thành viên (Frontend):** clone repo → `.env` từ `.env.example` + 3 giá trị trên → cài `backend/.venv` theo
+mục "Chạy" → `.venv/Scripts/python -m scripts.seed_demo` (DB đã có dữ liệu → chỉ tạo ảnh/overlay/file kết quả
+trong `data/` của máy họ) → `.venv/Scripts/python -m uvicorn app.main:app --port 8000` → web `localhost:5173`.
+
+Lưu ý:
+- DB lưu đường dẫn file **tương đối theo `data/`** nên máy nào cũng mở được overlay của dữ liệu mẫu. Batch thật
+  một người tự tạo thì ảnh chỉ có trên máy người đó (máy khác thấy dòng trong danh sách nhưng overlay 404) –
+  dữ liệu dùng chung nên giới hạn ở dữ liệu mẫu; demo chính thức chạy **một** Backend.
+- Mọi máy trỏ cùng DB phải cùng `CVAT_TOKEN_KEY`, nếu không token CVAT người khác lưu sẽ không giải mã được.
+- Muốn mang cả dữ liệu đang có trên máy lên Neon: làm **thay cho bước 5**, khi DB Neon còn trống
+  `pg_dump --no-owner --no-acl -d "postgresql://m26:…@localhost:5432/m26" | psql "<chuỗi Neon>"`
+  (dùng `pg_dump`/`psql` bản 17 đi kèm PostgreSQL đã cài), sau đó mới `scripts.seed_demo`. File trong `data/`
+  không đi theo – chỉ dữ liệu mẫu tạo lại được bằng script.
 
 ## Quy tắc
 

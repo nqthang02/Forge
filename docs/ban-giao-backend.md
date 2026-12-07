@@ -1,6 +1,6 @@
 # Bàn giao Backend + DB – M26 (SRS 2.5)
 
-Ngày: 2026-12-06 (cập nhật 2026-12-07) · Nhánh: `nam` · Trạng thái: **hoàn thiện GĐ0–GĐ6**, 223 test tự động PASS,
+Ngày: 2026-12-06 (cập nhật 2026-12-07) · Nhánh: `nam` · Trạng thái: **hoàn thiện GĐ0–GĐ6**, 226 test tự động PASS,
 540 kiểm tra Postman PASS (`backend/postman/`). **Frontend đọc `docs/ban-giao-frontend.md`.**
 Còn lại: các bước **phải chạy trên máy thật** (mục 4) và GĐ7 (Pipeline thật, deploy HTTPS).
 
@@ -67,7 +67,7 @@ Còn lại: các bước **phải chạy trên máy thật** (mục 4) và GĐ7 
 | # | Việc | Lệnh / cách làm | Đạt khi |
 |---|---|---|---|
 | 1 | Cài thư viện mới | `.venv/Scripts/python -m pip install -r requirements.txt -e ../pipeline` | Không lỗi |
-| 2 | Test trên máy | `.venv/Scripts/python -m pytest -q` | `223 passed` |
+| 2 | Test trên máy | `.venv/Scripts/python -m pytest -q` | `226 passed` |
 | 3 | Nâng cấp DB `m26` | `.venv/Scripts/python -m scripts.dev_db` (hoặc bật API) | pgAdmin thấy bảng `users`, `sessions`, `cvat_connections`, `login_attempts` |
 | 4 | Nối CVAT thật | `/docs` → `POST /auth/register` → `PUT /me/cvat` với token `cvat.edufun.ai` của bạn | `connected: true`; `token_enc` trong DB không chứa token |
 | 5 | **A-03** – log sự kiện | điền `CVAT_TOKEN` trong `.env`, `python -m scripts.check_cvat_events` | KẾT LUẬN: ĐẠT (nếu không: ghi lại, đo bằng dự phòng FR-C11) |
@@ -93,6 +93,9 @@ Còn lại: các bước **phải chạy trên máy thật** (mục 4) và GĐ7 
 | Test ghi vào `data/outputs/<id>/` **thật** (DB test đánh lại id từ 1 → đè kết quả batch thật) | `tests/conftest.py`: `tmp_data_dir` tự bật cho mọi test | chạy pytest không còn file mới trong `data/` |
 | Log CVAT rỗng → clicks/giây/object trả `0` (giao diện hiện như số đo thật) | `services/measure.py`: không có log → `null`, `time_saved_pct = null` | `test_no_event_log_gives_null_not_zero` |
 | `00-error.json` thiếu biến thể lỗi | thêm `403_header`, `403_signup`, `409_email`, `413_image` | `test_contract.py` |
+| DB lưu **đường dẫn tuyệt đối** của máy tạo dữ liệu → DB cloud dùng chung thì máy khác không mở được overlay/file kết quả | `storage.to_db/from_db`: lưu tương đối theo `data/`, đọc được cả dòng cũ tuyệt đối | `test_db_paths_relative_inside_data`, `test_shared_db_other_machine_finds_files` |
+| pytest có thể xóa nhầm DB thật nếu `TEST_DATABASE_URL` trỏ cloud/trùng `DATABASE_URL` | `tests/conftest.py`: từ chối chạy | – |
+| Thiếu dữ liệu mẫu có file thật cho Frontend | `scripts/seed_demo.py`: 6 batch mọi trạng thái qua API; máy khác `seed_demo` tạo lại file y hệt | `test_seed_then_rebuild_on_other_machine` |
 
 Dọn tay trên máy: `data/outputs/1/` hiện chỉ chứa file do test cũ sinh ra (`overlay/t0.png`…`t4.png`) – xóa được nếu
 DB `m26` không có batch 1 thật.

@@ -18,12 +18,18 @@ Tài liệu tự sinh: `http://localhost:8000/docs` (Swagger) · `http://localho
 | Cách | Khi nào | Lệnh (thư mục `backend`, Windows Git Bash) |
 |---|---|---|
 | Mock thuần | Chưa có DB | `VITE_USE_MOCK=1`, copy `backend/api-examples/*.json` → `frontend/src/mocks/` |
+| **API thật + DB cloud dùng chung + dữ liệu mẫu** (khuyên dùng) | Dựng mọi trang với dữ liệu đủ trạng thái, không cần máy Backend bật | `.env` lấy 3 giá trị từ chủ Backend (`DATABASE_URL`, `CVAT_TOKEN_KEY`, `M26_DEMO_PASSWORD`) → `.venv/Scripts/python -m scripts.seed_demo` → `.venv/Scripts/python -m uvicorn app.main:app --port 8000`. Đăng nhập `demo@m26.vn`. Chi tiết: `backend/README.md` mục "PostgreSQL cloud" và "Dữ liệu mẫu" |
 | API thật + **CVAT giả** | Làm trọn luồng, không cần tài khoản CVAT | `.venv/Scripts/python postman/make_import_images.py` (1 lần) rồi `.venv/Scripts/python postman/run_api_mockcvat.py` |
 | API thật + CVAT thật | Kiểm tra cuối | `.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000` |
 
 Với **CVAT giả**: trang Kết nối CVAT nhập URL `http://localhost:8081` và token bất kỳ bắt đầu bằng `good`
 (≥ 10 ký tự, ví dụ `good-token-ABCD`). Tạo batch bằng thư mục `manual5` (6 ảnh hợp lệ + 3 ảnh bị loại).
 Pipeline đang ở **chế độ giả** (`M26_FAKE_PIPELINE=1`): box/mask/rủi ro ngẫu nhiên nhưng cố định theo tên ảnh.
+
+Dữ liệu mẫu (`scripts.seed_demo`) có sẵn 6 batch: `demo-1-moi-tao` (validated, có ảnh bị loại) ·
+`demo-2-ai-xong` (ai_done) · `demo-3-tren-cvat` (in_cvat) · `demo-4-thi-nghiem` (measured, Baseline cùng batch) ·
+`demo-5-thuong-da-do` (measured, mốc Baseline `reference`) · `demo-6-loi` (failed). Kết nối CVAT của tài khoản demo
+ở trạng thái `invalid` → dùng để dựng banner "nối lại CVAT" và nút Đẩy bị khóa.
 
 Kiểm thử bằng tay: `backend/postman/` (collection + 2 environment, hướng dẫn trong README ở đó).
 
