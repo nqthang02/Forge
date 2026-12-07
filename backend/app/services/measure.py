@@ -14,8 +14,9 @@ from app.services import ai_final, pipeline, states, storage
 PILOT_KINDS = ("pilot_red", "pilot_yellow", "pilot_green")
 
 
-def _load(path: str | None) -> dict | list:
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+def _load(path: str | Path | None) -> dict | list:
+    """Đọc JSON; đường dẫn từ DB có thể tương đối theo data/ (storage.to_db)."""
+    return json.loads(storage.from_db(str(path)).read_text(encoding="utf-8"))
 
 
 def _name(f: str) -> str:
@@ -118,7 +119,7 @@ def _branch_metrics(ev: dict | None, sums: list[dict]) -> dict | None:
 def _kind_objects(conn, batch_id: int) -> dict[str, int]:
     out = {}
     for t in repo_cvat.list_for_batch(conn, batch_id):
-        if t["export_path"] and Path(t["export_path"]).is_file():
+        if t["export_path"] and storage.from_db(t["export_path"]).is_file():
             out[t["kind"]] = len(_load(t["export_path"]).get("annotations", []))
     return out
 

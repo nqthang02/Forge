@@ -1,8 +1,6 @@
 """Endpoint 8–9: chi tiết ảnh, overlay PNG."""
 from __future__ import annotations
 
-from pathlib import Path
-
 from typing import Literal
 
 from fastapi import APIRouter
@@ -13,7 +11,7 @@ from app.auth import CurrentUser
 from app.db.session import Conn
 from app.errors import NotFound
 from app.schemas import CvatUrl, ImageDetail
-from app.services import cvat_flow, states
+from app.services import cvat_flow, states, storage
 
 router = APIRouter(prefix="/images", tags=["images"])
 
@@ -35,8 +33,8 @@ def detail(image_id: int, user: CurrentUser, conn: Conn):
 @router.get("/{image_id}/overlay", response_class=FileResponse)
 def overlay(image_id: int, user: CurrentUser, conn: Conn):
     img = _image_ready(conn, image_id, user["id"])
-    p = Path(img["overlay_path"] or "")
-    if not img["overlay_path"] or not p.is_file():
+    p = storage.from_db(img["overlay_path"])
+    if p is None or not p.is_file():
         raise NotFound(f"Chưa có overlay cho ảnh {image_id}")
     return FileResponse(p, media_type="image/png")
 

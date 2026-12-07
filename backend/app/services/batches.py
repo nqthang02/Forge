@@ -18,6 +18,7 @@ def create_batch(conn, body: BatchCreate, user_id: int) -> int:
     else:
         image_dir = str(safe_import_dir(body.image_dir))  # chỉ trong M26_IMPORT_ROOT (SEC-08)
         paths = storage.dir_files(image_dir)
+    image_dir = storage.to_db(image_dir)
 
     # Ảnh test vàng chỉ được vào batch tạo từ chính split gold_* (lý do test_leak, SRS 4.3)
     forbidden = set() if body.split in GOLD_SPLITS else storage.gold_names()
@@ -34,9 +35,9 @@ def create_batch(conn, body: BatchCreate, user_id: int) -> int:
         thresholds=pipeline.thresholds(), progress_total=len(result.valid),
         baseline=baseline, baseline_half=body.baseline_half if baseline else None,
     )
-    rows = [{"file_name": Path(p).name, "path": p, "valid": True, "half": half_of.get(Path(p).name)}
+    rows = [{"file_name": Path(p).name, "path": storage.to_db(p), "valid": True, "half": half_of.get(Path(p).name)}
             for p in result.valid]
-    rows += [{"file_name": Path(d["path"]).name, "path": d["path"], "valid": False,
+    rows += [{"file_name": Path(d["path"]).name, "path": storage.to_db(d["path"]), "valid": False,
               "invalid_reason": d["reason"]} for d in result.invalid]
     repo_images.insert_many(conn, batch_id, rows)
     return batch_id

@@ -69,6 +69,25 @@ def gt_coco_path(split: str | None) -> Path | None:
     return p if p.is_file() else None
 
 
+def to_db(path: str | Path) -> str:
+    """Đường dẫn để LƯU vào DB: nằm trong data/ → tương đối dạng posix (vd `outputs/3/overlay/a.png`),
+    để nhiều máy dùng chung một DB (PostgreSQL cloud) vẫn tìm được file trong data/ của máy mình.
+    Ngoài data/ → giữ tuyệt đối."""
+    p = Path(path).resolve()
+    try:
+        return p.relative_to(data_dir().resolve()).as_posix()
+    except ValueError:
+        return str(p)
+
+
+def from_db(value: str | None) -> Path | None:
+    """Ngược với to_db: tương đối → nằm dưới data/ của máy đang chạy; tuyệt đối (dữ liệu cũ) → giữ nguyên."""
+    if not value:
+        return None
+    p = Path(value)
+    return p if p.is_absolute() else data_dir() / p
+
+
 def overlay_path(batch_id: int, file_name: str) -> Path:
     p = data_dir() / "outputs" / str(batch_id) / "overlay" / f"{Path(file_name).stem}.png"
     p.parent.mkdir(parents=True, exist_ok=True)

@@ -46,9 +46,10 @@ def run_batch(batch_id: int) -> None:
             try:
                 overlay = storage.overlay_path(batch_id, img["file_name"])
                 qc, size = pipeline.process_image(
-                    img["path"], batch["model_version"], batch["qc_model"], batch["thresholds"], overlay
+                    str(storage.from_db(img["path"])), batch["model_version"], batch["qc_model"],
+                    batch["thresholds"], overlay,
                 )
-                repo_images.save_result(conn, img["id"], qc, size, overlay)
+                repo_images.save_result(conn, img["id"], qc, size, storage.to_db(overlay))
             except Exception as e:  # noqa: BLE001 – lỗi 1 ảnh: ghi lại, chạy tiếp
                 conn.rollback()
                 log.warning("Batch %s, ảnh %s lỗi: %s", batch_id, img["file_name"], e)

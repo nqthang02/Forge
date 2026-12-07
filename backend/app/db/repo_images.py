@@ -53,7 +53,7 @@ def count_done(conn, batch_id: int) -> int:
     ).fetchone()["n"]
 
 
-def save_result(conn, image_id: int, qc: ImageQC, size: tuple[int, int], overlay: Path) -> None:
+def save_result(conn, image_id: int, qc: ImageQC, size: tuple[int, int], overlay: str | Path) -> None:
     """Ghi kết quả AI của 1 ảnh. Gọi trong 1 transaction: xóa predictions cũ rồi ghi lại (chạy lại không nhân đôi)."""
     conn.execute("delete from predictions where image_id = %s", (image_id,))
     with conn.cursor() as cur:
