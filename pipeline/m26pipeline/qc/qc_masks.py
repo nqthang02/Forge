@@ -99,7 +99,7 @@ def qc_masks(
     if any(m.source == "recovered" for m in objects):
         reasons.append("recovered")
 
-    # Điểm ảnh = 1 − TRUNG BÌNH P(sai) (chọn trên gold_calib: tương quan với mIoU ảnh 0,37 so với 0,26 khi dùng max)
+    # Điểm ảnh = 1 − TRUNG BÌNH P(sai) (chọn 06/12 trên gold_calib, trước khi gold_calib chuyển thành test vàng: tương quan với mIoU ảnh 0,37 so với 0,26 khi dùng max)
     score = 1.0 - float(sum(probs) / len(probs)) if objects else 0.0
     red_below = cfg["learned_red_below"] if mode == "learned" else cfg["red_below"]
     green_from = cfg["learned_green_from"] if mode == "learned" else cfg["green_from"]

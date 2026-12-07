@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Phiên bản | **3.2** · 2026-12-06 |
+| Phiên bản | **4.0** · 2026-12-07 |
 | Người giữ tài liệu | Pipeline (leader nhóm, admin CVAT) |
 | Dùng cho | Pipeline · Backend · Frontend |
 | Căn cứ | Đề bài [`de-bai-M26.md`](de-bai-M26.md) · sơ đồ đã chốt [`diagrams/M26_quy_trinh_chot.pdf`](diagrams/M26_quy_trinh_chot.pdf) |
@@ -53,7 +53,7 @@ AI tạo mask gợi ý cho 8 lớp đối tượng giao thông trong ảnh BDD10
 | Thí nghiệm | Số liệu, file JSON cho biểu đồ | Pipeline | `experiments/` |
 
 ### 1.4 Ngoài phạm vi (không làm trong 8 ngày)
-Grounding DINO · fine-tune SAM2 · lưu trữ R2/S3 · Celery/Redis · Alembic · đăng nhập/phân quyền trên web · **công cụ vẽ/sửa mask trên web** · hàng đợi theo object có khóa · tự chỉnh ngưỡng QC · webhook CVAT · xuất YOLO-Seg · xóa batch.
+Grounding DINO · fine-tune encoder SAM2 (chỉ fine-tune **decoder**, xem 4.1) · lưu trữ R2/S3 · Celery/Redis · Alembic · đăng nhập/phân quyền trên web · **công cụ vẽ/sửa mask trên web** · hàng đợi theo object có khóa · tự chỉnh ngưỡng QC · webhook CVAT · xuất YOLO-Seg · xóa batch.
 
 ---
 
@@ -72,9 +72,9 @@ Grounding DINO · fine-tune SAM2 · lưu trữ R2/S3 · Celery/Redis · Alembic 
 | Đỏ / Vàng / Xanh | Đỏ: sửa kỹ, duyệt 100%. Vàng: xem nhanh, duyệt mẫu 20%. Xanh: tự nhận, duyệt mẫu 5% |
 | Mẫu duyệt | Ảnh được chọn để người duyệt kiểm tra ở Cổng D (cờ `in_review_sample`; Đỏ luôn là mẫu) |
 | Nửa H1 / H2 | Hai nửa ảnh của batch để chia chéo annotator (mục 9.2) |
-| Split | Tập ảnh cố định: `experiment` (50), `gold_calib` (100), `gold_report` (100), `train` (1.500) |
-| Test vàng | `gold_calib` + `gold_report`. **`gold_report` cấm dùng để train bất cứ thứ gì** |
-| v0 / v1 | v0 = YOLO-World gốc zero-shot. v1 = YOLO-World fine-tune; chỉ dùng khi tốt hơn v0 trên `gold_report` |
+| Split | Tập ảnh cố định: `experiment` (50), `gold_calib` (100), `gold_report` (100), `train` = seed (1.500); thêm `pool` (1.476, chỉ dùng trong `p6_rounds.py`) |
+| Test vàng | `gold_calib` + `gold_report` (200). **Chỉ đánh giá: cấm train, cấm chỉnh ngưỡng** (từ 07/12 áp cho cả hai) |
+| v0 / v1 / v2… | v0 = YOLO-World + SAM2 gốc. v1 = YOLO-World + decoder SAM2 fine-tune trên seed (GĐ0). v(K+1) = học lại sau batch; chỉ dùng khi thẻ điểm test vàng tốt hơn |
 | Model chấm nhãn | Hồi quy logistic của Cổng C (`qc-1`, `qc-2`…) |
 | Oracle box | Chạy SAM2 với box GT để biết mức trần của SAM2 |
 
@@ -121,20 +121,32 @@ Hệ quả: **Frontend không phải đợi Backend** (dùng mock theo JSON mẫ
 
 ## 4. Quy trình nghiệp vụ
 
-### 4.1 Luồng chính (theo sơ đồ chốt)
+### 4.1 Luồng chính (theo sơ đồ chốt 07/12 – "thêm fine-tune ở 3 điểm, gộp 5 ô")
+Giữ 5 giai đoạn và cách chia luồng theo rủi ro. **Mới:** fine-tune cả YOLO-World và decoder SAM2 ngay ở GĐ0 trên seed;
+model chấm nhãn có dữ liệu từ đầu (khởi động QC từ seed); kho GT chia 3 phần tách biệt (mục 4.3).
 ```
-GĐ0 (1 lần)  Chia 4 split · Model v0 = YOLO-World zero-shot · Cài SAM2 + log trên CVAT
-             gold_calib → train Model chấm nhãn (qc-1)
-GĐ1  Web: Tạo batch ─► Cổng A ─► ảnh hợp lệ
-GĐ2  [Chạy AI] YOLO-World ─► Cổng B ─► SAM2 ─► Cổng C ─► Đỏ / Vàng / Xanh + mẫu duyệt + overlay
-GĐ3  [Đẩy lên CVAT] chia nửa H1/H2 → pilot_h1, pilot_h2 (Đỏ+Vàng) · baseline_h1, baseline_h2 (mọi ảnh)
-                    · review_green (Xanh thuộc mẫu duyệt)
-     Annotator sửa / vẽ ─► Cổng D người duyệt
-GĐ4  [Lấy kết quả] export nhãn + log ─► [Đo] so GT → mIoU; log → clicks, thời gian ─► trang So sánh
-     Kho phản hồi ─► Học lại QC (1 vòng)                                             [vòng 1]
-     train + nhãn đã sửa ─► Fine-tune YOLO-World (Kaggle) ─► v1 nếu tốt hơn trên gold_report [vòng 2]
-     Báo cáo lỗi theo lớp/điều kiện ─► chọn batch tiếp                                [vòng 3]
+Kho GT BDD100K (3 phần, không trùng ảnh):  seed (fine-tune v1, khởi động QC) · pool (ảnh vào batch, GT chỉ để chấm)
+                                          · test vàng (chỉ đánh giá: không train, không chỉnh ngưỡng)
+GĐ0 (1 lần)  Chốt phạm vi (lớp, chia seed/pool/test) ─► Model v0 = YOLO-World + SAM2 gốc
+             ─► Fine-tune v1 [mới]: YOLO-World + decoder SAM2 trên seed GT (box làm nhiễu ±5–10%); đo v0 và v1
+                trên test vàng, dùng v1 chỉ khi tốt hơn
+             ─► Khởi động QC [mới]: chạy v1 trên seed, so GT, IoU < 0,7 = "sai" → model chấm nhãn (qc-1)
+             ─► Cài CVAT + Nuclio [gộp]: deploy đúng trọng số SAM2 v1 · bật log
+GĐ1  Tạo batch + kiểm tra [gộp, = Admin tạo batch + Cổng A]: ảnh từ pool, loại ảnh lỗi
+GĐ2  YOLO-World v1 [gộp, = YOLO-World + Cổng B: ngưỡng thấp + lọc box nhỏ] ─► SAM2 v1 tạo mask (box → vật thể)
+     ─► Cổng C: learned QC P(mask sai) (model chấm nhãn) ─► Xanh (tự nhận · mẫu 5%) / Vàng (xem nhanh · mẫu 20%) / Đỏ (sửa kỹ 100%)
+GĐ3  Annotator (CVAT, SAM2 v1 hỗ trợ) ─► Cổng D (duyệt theo rủi ro + mẫu GT) · Baseline: cùng ảnh, polygon tay, không AI
+GĐ4  Xuất dataset (COCO, mask RLE) · Kho phản hồi (nhãn đã duyệt, log sửa) · Báo cáo (mIoU, clicks, bảng 2×2)
+     ─► Học lại sau batch [gộp, = Học lại QC + Fine-tune vN+1]: YOLO-World + SAM2 + QC, CHỈ trên nhãn người đã xác nhận
+        (luồng Đỏ, Vàng, mẫu kiểm tra; Xanh tự nhận KHÔNG dùng để train)
+Vòng phản hồi (nét đứt tím): QC mới → Cổng C · v2 → YOLO-World/SAM2 chỉ khi tốt hơn trên test vàng
+                             · vòng tiếp: tạo batch ƯU TIÊN ẢNH KHÓ
 ```
+Cài đặt trong code: `pipeline/scripts/p6_rounds.py` (mỗi vòng = trọn GĐ1→GĐ4, sao lưu sau mỗi giai đoạn, chạy trên
+Kaggle/Colab GPU). Khi chạy mô phỏng không có người, GĐ3 dùng GT BDD100K thay annotator (không đo được thời gian/click).
+Ngưỡng Đỏ/Xanh lấy từ seed (phân vị 30/70 điểm ảnh cross-validation) và giữ cố định qua các vòng.
+Nhận model mới theo "thẻ điểm" trên test vàng: mIoU tổng, mIoU lớp khó (bicycle, motorcycle, rider, train, truck),
+số lớp bắt được, SAM2 oracle (box GT → mask); không sụt quá 0,02 tổng VÀ (tổng tăng HOẶC ca khó tốt hơn).
 
 ### 4.2 Trạng thái batch và chuyển trạng thái
 
@@ -157,12 +169,17 @@ Chạy AI lại: **bỏ qua ảnh đã có `risk`**, chỉ chạy ảnh chưa xo
 
 ### 4.3 Split (Pipeline làm 1 lần, seed 42, có commit `data/splits/*.txt`)
 
-| Split | Số ảnh | Thư mục ảnh (`config.SPLIT_IMAGE_DIRS`) | Dùng cho | Cấm |
-|---|---|---|---|---|
-| `experiment` | 50 | `data/raw/bdd100k/images/10k/val` | Baseline vs Pilot | – |
-| `gold_calib` | 100 | `.../10k/val` | Train/chốt ngưỡng model chấm nhãn, oracle box | – |
-| `gold_report` | 100 | `.../10k/val` | Đánh giá v0 vs v1, đường công sức | **Train bất cứ thứ gì** |
-| `train` | 1.500 | `.../10k/train` | Fine-tune YOLO-World | – |
+Kho GT chia 3 phần theo sơ đồ chốt 07/12 (cộng tập thí nghiệm người):
+
+| Phần kho GT | File split | Số ảnh | Thư mục ảnh | Dùng cho | Cấm |
+|---|---|---|---|---|---|
+| **seed** | `train.txt` | 1.500 | `.../10k/train` | Fine-tune v1 (YOLO-World + decoder SAM2), khởi động QC, ngưỡng Đỏ/Xanh | – |
+| **pool** | `pool.txt` | 1.476 | `.../10k/train` | Ảnh đưa vào batch các vòng; GT chỉ để chấm / mô phỏng người sửa | Train khi chưa có người xác nhận |
+| **test vàng** | `gold_calib.txt` + `gold_report.txt` | 200 | `.../10k/val` | **Chỉ đánh giá** (thẻ điểm v0, v1, v2…) | **Train, chỉnh ngưỡng** |
+| thí nghiệm | `experiment.txt` | 50 | `.../10k/val` | Baseline vs Pilot với người thật (CVAT) | – |
+
+Từ 07/12 `gold_calib` không còn dùng để hiệu chỉnh (QC khởi động từ seed) mà gộp vào test vàng; tên file giữ nguyên
+để không phá Backend. pool = ảnh 10K-train có cả box instance (bộ 100K) lẫn mask GT, ngoài seed (`p6_rounds.py prepare`).
 
 **Nguồn GT (cập nhật 3.1):** trang tải BDD100K của nhóm không có nhãn instance segmentation. GT dựng từ **semantic segmentation** (`bdd100k_seg_maps.zip`, 8.000 ảnh 10K): mỗi vùng liền nhau của một lớp = 1 object. mIoU (mục 9.1, hợp mask theo lớp) **chính xác**; các phép theo từng object (oracle box, nhãn đúng/sai của model chấm nhãn) là xấp xỉ khi hai vật cùng lớp chạm nhau. Tập train lấy ảnh train có **box** trong `bdd100k_labels.zip` (bộ 100K). Có nhãn `ins_seg` thật thì `p1_prepare_data.py` tự ưu tiên.
 
@@ -200,24 +217,26 @@ Ngưỡng truyền cho `qc_masks` = `load_config()["qc_masks"]`. Backend lưu đ
 | FR-C03 | `detect`: YOLO-World 8 lớp (`pedestrian` → "person"), conf 0.10 | 20 ảnh thật có box hợp lý | P0 |
 | FR-C04 | `qc_boxes`: NMS 0.6; bỏ box < 0.02% diện tích; **luật rider** (pedestrian IoU > 0.3 với bicycle/motorcycle → rider, lý do `rider_by_rule`); `suspect` khi điểm < 0.30 | Test đơn vị từng luật | P0 (rider P1) |
 | FR-C05 | `segment`: SAM2 với box làm prompt; điền `sam_score`, `box_mask_iou`, chép `score/flag/source` từ box | 20 ảnh thật, đo giây/box | P0 |
-| FR-C06 | `qc_masks`: `p_wrong` mỗi object; `score` ảnh = 1 − **trung bình** `p_wrong` (không có object → 0, Đỏ, lý do `no_objects`); màu theo ngưỡng của đúng chế độ (`red_below/green_from` khi rule, `learned_red_below/learned_green_from` khi learned; hiệu chỉnh trên gold_calib theo phân vị 30/70); mẫu duyệt bằng băm tên ảnh (xác định); `night` theo độ sáng ảnh | Chạy lại ra cùng kết quả | P0 |
+| FR-C06 | `qc_masks`: `p_wrong` mỗi object; `score` ảnh = 1 − **trung bình** `p_wrong` (không có object → 0, Đỏ, lý do `no_objects`); màu theo ngưỡng của đúng chế độ (`red_below/green_from` khi rule, `learned_red_below/learned_green_from` khi learned; hiệu chỉnh trên **seed** theo phân vị 30/70 điểm ảnh cross-validation, giữ cố định qua các vòng); mẫu duyệt bằng băm tên ảnh (xác định); `night` theo độ sáng ảnh | Chạy lại ra cùng kết quả | P0 |
 | FR-C07 | Chưa có model chấm nhãn → chế độ rule (`box_mask_iou`, `sam_score`), `qc_mode="rule"` | Có cờ `qc_mode` | P0 |
 | FR-C08 | `to_coco` import được vào CVAT 2.76 | Mask hiện đúng chỗ trên CVAT | P0 |
 | FR-C09 | `render_overlay`: ảnh gốc + mask màu theo lớp (`cvat/labels.json`) + viền box, rộng 640 px, ≤ 300 KB | PNG đúng | P0 |
 | FR-C10 | `compute_miou` theo mục 9.1, kèm theo lớp | Test với mask giả biết trước kết quả | P0 |
 | FR-C11 | `parse_cvat_logs`: thời gian, click, số object theo (job, **người**, frame) – người duyệt mở cùng job không lẫn vào annotator; click = sự kiện click + số lần tạo/sửa shape, **cùng một cách cho Baseline và Pilot**; chưa biết frame thì chưa tính giờ. p4 lấy thứ tự frame từ file export CVAT; job Baseline có dấu hiệu dùng AI bị loại. Định dạng `events` chốt sau A-03, ghi CHANGELOG | Test với log mẫu | P0 |
-| FR-C12 | Train model chấm nhãn 1 lần trên `gold_calib`: đặc trưng `box_mask_iou`, `sam_score`, log diện tích, `suspect` (+ `night`, `small` P1); nhãn sai = IoU < 0.5 với GT; 5-fold CV; chốt ngưỡng | `models/qc/qc-1.joblib` + `qc_calibration.json` | P0 |
+| FR-C12 | Khởi động QC (GĐ0) trên **seed**: chạy model v1 trên seed, đặc trưng `box_mask_iou`, `sam_score`, log diện tích, `suspect` (+ `night`, `small` P1); nhãn sai = **IoU < 0,7** với GT; 5-fold CV; chốt ngưỡng | `models/qc/qc-1.joblib` + `qc_calibration.json` | P0 |
 | FR-C13 | Kiểm chứng QC: mIoU mask AI theo màu trên batch thí nghiệm (+ trên gold_report) | `qc_by_risk.json` (+ `qc_by_risk_gold_report.json`); Đỏ < Xanh rõ rệt | P0 |
-| FR-C13b | Học lại QC (vòng V1): `retrain-qc` gộp gold_calib + `feedback_<batch>.jsonl` (cấm gold_report) → `qc-2`; so với qc-1 bằng `effort-curve --name qc-2` trên gold_report | `qc_retrain_qc-2.json`, `effort_curve_qc-2.json` | P1 |
+| FR-C13b | Học lại QC sau mỗi batch (`p6_rounds.py`): seed + phản hồi các vòng (chỉ nhãn người xác nhận: Đỏ, Vàng, mẫu kiểm tra; cấm test vàng) → `qc-(K+1)` | `qc_retrain_qc-2.json`, `effort_curve_qc-2.json` | P1 |
 | FR-C14 | Script đo Baseline vs Pilot từ file export + log (dùng chung hàm với Backend) | `experiments/results/compare_<batch>.json` | P0 |
-| FR-C15 | Oracle box trên `gold_calib` | `oracle_box.json` | P1 |
+| FR-C15 | Oracle box trên test vàng (chỉ đo, trong thẻ điểm) | `oracle_box.json` | P1 |
 | FR-C16 | Đường công sức – sai sót, rule vs learned, trên `gold_report` | `effort_curve.json` | P1 |
 | FR-C17 | Kho phản hồi: AI vs nhãn cuối → `kept/edited/deleted/added` | `feedback_<batch>.jsonl` | P1 |
 | FR-C18 | Fine-tune YOLO-World trên Kaggle (train; nhãn đã sửa chỉ là box, gộp khi có export Pilot – bản demo có thể chỉ dùng train). Prompt lớp giống v0 ("person") để v0/v1 chỉ khác trọng số | `models/finetuned/v1.pt` | P1 |
 | FR-C19 | v0 vs v1 trên `gold_report`; `active` = v1 chỉ khi mIoU tăng | `gold_v0_v1.json` | P1 |
 | FR-C20 | Tìm lại vật bị bỏ sót (conf 0.08, tăng sáng ảnh đêm, `source=recovered`) | Đếm object tìm thêm | P2 |
 
-### 5.3 Hợp đồng dữ liệu H1 – `CONTRACT_VERSION = "1.1.0"` (✅ đã có trong code)
+### 5.3 Hợp đồng dữ liệu H1 – `CONTRACT_VERSION = "1.2.0"` (✅ đã có trong code)
+
+1.2.0 (07/12) chỉ THÊM tham số tùy chọn `segment(..., sam_version="v0")`: "v0" = SAM2 gốc, "v1"… = decoder đã fine-tune (`models/finetuned/sam_<v>/sam2.1_t.pt`). Gọi như cũ vẫn chạy.
 
 | Kiểu | Trường |
 |---|---|
@@ -259,8 +278,8 @@ Mọi file có `generated_at` (ISO 8601) và `model_version`. Tên hợp lệ ch
  "learned":[{"review_pct":0,"leak_pct":31.0},{"review_pct":10,"leak_pct":15.2},{"review_pct":100,"leak_pct":0}]}
 ```
 ```json
-// oracle_box.json – trên gold_calib
-{"generated_at":"…","model_version":"v0","split":"gold_calib","pipeline_miou":0.61,"oracle_miou":0.83,
+// oracle_box.json – trên test vàng
+{"generated_at":"…","model_version":"v0","split":"gold_report","pipeline_miou":0.61,"oracle_miou":0.83,
  "per_class":{"car":{"pipeline":0.70,"oracle":0.90},"rider":{"pipeline":0.35,"oracle":0.62}}}
 ```
 ```json
@@ -270,7 +289,7 @@ Mọi file có `generated_at` (ISO 8601) và `model_version`. Tên hợp lệ ch
 ```
 ```json
 // qc_calibration.json
-{"generated_at":"…","model_version":"v0","qc_model":"qc-1","split":"gold_calib","objects":812,
+{"generated_at":"…","model_version":"v0","qc_model":"qc-1","split":"seed","objects":812,
  "auc_cv":0.79,"red_below":0.524,"green_from":0.643,"features":["box_mask_iou","sam_score","log_area","suspect"]}
 ```
 
@@ -580,7 +599,7 @@ backend/
 | Lý do loại ảnh | `not_found` Không tìm thấy · `corrupt` File hỏng · `wrong_format` Sai định dạng · `wrong_size` Ảnh quá nhỏ · `blurry` Ảnh mờ · `test_leak` Thuộc test vàng |
 | Lý do QC | `no_objects` Không có vật thể · `suspect_box` Box đáng ngờ · `low_sam_score` SAM2 kém tự tin · `low_box_mask_iou` Mask lệch box · `small_object` Vật nhỏ · `night` Ảnh đêm · `rider_by_rule` Đổi thành rider · `recovered` Vật tìm lại |
 | Loại task | `pilot_h1` Pilot – nửa 1 · `pilot_h2` Pilot – nửa 2 · `baseline_h1` Baseline – nửa 1 · `baseline_h2` Baseline – nửa 2 · `review_green` Duyệt mẫu Xanh |
-| Split | `experiment` Thí nghiệm · `gold_calib` Test vàng (hiệu chỉnh) · `gold_report` Test vàng (báo cáo) · `train` Train |
+| Split | `experiment` Thí nghiệm · `gold_calib` Test vàng (1) · `gold_report` Test vàng (2) · `train` Seed (train) |
 | Chế độ QC / nguồn / cờ | `learned` Học máy · `rule` Luật · `detected` Phát hiện · `recovered` Tìm lại · `suspect` Đáng ngờ |
 
 ### 7.5 Thanh 6 bước
@@ -858,3 +877,4 @@ Time saved là **kết quả đo**, không phải cam kết. Pilot không nhanh 
 | **3.0** | 2026-12-06 | Sửa theo review góc nhìn Backend + Frontend (~75 góp ý): **task CVAT mới** (`pilot_h1/h2`, `baseline_h1/h2`, `review_green`; Xanh tự nhận) để chia chéo H1/H2 được; hợp đồng **1.1.0 đã có trong code**; split `gold_calib/gold_report`; bảng chuyển trạng thái + xử lý khởi động lại; mã HTTP; **JSON mẫu đủ 19 endpoint**; thêm `GET /meta`; bảng `task_frames`, `images.half/error`, khóa duy nhất; cách tính Pilot/GT/thời gian duyệt; chế độ giả rõ ràng; Frontend: `envDir`, màu, định dạng số, nhãn VN, thanh 6 bước, mock đổi trạng thái |
 | 3.1 | 2026-12-06 | Nguồn GT: semantic seg_maps (không có ins_seg trên trang tải), box 100K cho tập train (mục 4.3) |
 | 3.2 | 2026-12-06 | Cổng C: điểm ảnh = 1 − trung bình P(sai), ngưỡng theo chế độ (hiệu chỉnh gold_calib); FR-C11 đo theo người; FR-C13b học lại QC; mẫu Xanh tối thiểu 1 ảnh; Sorting Predefined |
+| **4.0** | 2026-12-07 | **Chốt sơ đồ mới "thêm fine-tune ở 3 điểm, gộp 5 ô"**: fine-tune YOLO-World + decoder SAM2 ở GĐ0 trên seed; khởi động QC từ seed (IoU < 0,7 = sai); học lại YOLO-World + SAM2 + QC chỉ trên nhãn người xác nhận; batch sau ưu tiên ảnh khó; kho GT 3 phần seed / pool / test vàng (gold_calib + gold_report). Hợp đồng 1.2.0: `segment(..., sam_version)`; `p6_rounds.py` |

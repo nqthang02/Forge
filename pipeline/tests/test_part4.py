@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 from m26pipeline import CLASSES, compute_miou, parse_cvat_logs
+from m26pipeline.metrics.cvat_logs import polygon_vertex_clicks
 from m26pipeline.metrics.miou import per_image_iou
 from m26pipeline.utils.rle import mask_to_rle_string
 
@@ -89,14 +90,34 @@ def test_logs_split_by_user_and_frame_to():
               ev(2, "change:frame", 0, user="rv"), ev(5, "click:element", user="rv")]
     stats = {s.annotator: s for s in parse_cvat_logs(events)}
     assert stats["an"].seconds == pytest.approx(10) and stats["rv"].seconds == pytest.approx(3)
-    # change:frame dạng {"from":…, "to":…}; trước khi biết frame thì chưa tính giờ
+    # change:frame dạng {"from":…, "to":…}: khoảng trước đó thuộc frame "from"; trước khi biết frame thì chưa tính
     e2 = [ev(0, "click:element"), ev(4, "click:element"),
           {**ev(6, "change:frame"), "payload": '{"from": 0, "to": 3}'}, ev(9, "click:element")]
-    (s,) = parse_cvat_logs(e2)
-    assert (s.frame, s.seconds, s.clicks) == (3, pytest.approx(3), 1)
+    s = {x.frame: x for x in parse_cvat_logs(e2)}
+    assert s[0].seconds == pytest.approx(2) and s[0].clicks == 0
+    assert (s[3].seconds, s[3].clicks) == (pytest.approx(3), 1)
+
+
+def test_real_cvat284_log_format():
+    # dạng log thật CVAT 2.84: không có click:element; server event (import 130 mask) phải bị bỏ qua
+    def r(sec, scope, source="client", count="", payload='{"client_id": "x"}'):
+        return {"scope": scope, "source": source, "timestamp": f"2026-12-06 14:30:{sec:02d}.000000+00:00",
+                "count": count, "job_id": "9", "user_name": "an", "payload": payload}
+    events = [r(0, "create:shapes", "server", "130"), r(1, "load:job"), r(5, "zoom:image", count="2"),
+              r(10, "delete:object", count="1"),
+              r(12, "change:frame", count="1", payload='{"from": 0, "to": 1, "step": 1}'),
+              r(20, "delete:object", count="1"), r(21, "send:working_time", "server")]
+    s = {x.frame: x for x in parse_cvat_logs(events)}
+    assert (s[0].seconds, s[0].clicks) == (pytest.approx(11), 1)   # 1→12 s ở frame 0; zoom không tính click
+    assert (s[1].seconds, s[1].clicks) == (pytest.approx(8), 1)
 
 
 def test_pred_crowd_flag_ignored():
     gt = coco({"a.jpg": [("car", rle((0, 0, 10, 10)), 0)]})
     pred = coco({"a.jpg": [("car", rle((0, 0, 10, 10)), 1)]})  # người làm lỡ tick is_crowd
     assert compute_miou(pred, gt).miou == 1.0
+
+
+def test_polygon_vertex_clicks_only_hand_drawn():
+    c = coco({"x/a.jpg": [("car", [[0, 0, 10, 0, 10, 10, 0, 10]], 0), ("bus", rle((0, 0, 5, 5)), 0)]})
+    assert polygon_vertex_clicks(c) == {"a.jpg": 3}  # polygon 4 đỉnh → +3; mask RLE từ AI → 0

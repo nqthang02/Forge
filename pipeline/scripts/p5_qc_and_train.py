@@ -1,5 +1,9 @@
 """Phần 5: model chấm nhãn, kiểm chứng QC, oracle box, đường công sức, kho phản hồi, v0 vs v1.
 
+LƯU Ý (sơ đồ chốt 07/12): luồng chính giờ là `p6_rounds.py` (QC khởi động từ seed với IoU < 0,7, học lại
+sau mỗi vòng, test vàng chỉ đánh giá). Script này giữ làm công cụ đo lẻ (qc-by-risk, feedback, effort-curve)
+và là bản ghi số liệu 06/12; các lệnh train-qc/oracle trên gold_calib dưới đây thuộc luồng cũ.
+
 Chạy từ thư mục pipeline/ (trước đó chạy p2 cho split tương ứng, ví dụ `p2_run_pipeline.py --split gold_calib --n 100`):
 
     python scripts/p5_qc_and_train.py train-qc      --split gold_calib    # C-10 → models/qc/qc-1.joblib + qc_calibration.json

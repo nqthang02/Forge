@@ -1,0 +1,114 @@
+{
+  "round": 2,
+  "model_in": "v2",
+  "qc_in": "qc-2",
+  "started": "2026-12-07T03:21:08+00:00",
+  "gd1": {
+    "pool_left": 1176,
+    "valid": 1176,
+    "batch": 300,
+    "rejected": [],
+    "selection": "ưu tiên lớp khó (180 ảnh có bicycle/motorcycle/rider/train/truck) + ảnh khó (điểm QC thấp nhất)"
+  },
+  "gd2": {
+    "images": 300,
+    "truly_bad_pct": 67.6,
+    "red": {
+      "images": 282,
+      "pct": 94.0,
+      "miou": 0.4196
+    },
+    "yellow": {
+      "images": 18,
+      "pct": 6.0,
+      "miou": 0.4335
+    },
+    "green": {
+      "images": 0,
+      "pct": 0.0,
+      "miou": null
+    },
+    "need_human_pct": 100.0,
+    "objects": 6049
+  },
+  "gd3": {
+    "images_confirmed": 300,
+    "images_auto_accepted": 0,
+    "ai_objects_wrong_fixed": 4845,
+    "gate_d_green_sample_error_pct": 0.0,
+    "green_leak_error_pct": 0.0,
+    "note": "Mô phỏng: người sửa = nhãn GT BDD100K; không có thời gian/click",
+    "gate_d_alert": false,
+    "gate_d_escalated_all_green": false
+  },
+  "learn": {
+    "candidate": "v3",
+    "confirmed_images_total": 516,
+    "card": {
+      "miou": 0.6163,
+      "hard_miou": 0.1569,
+      "classes_found": 7,
+      "sam_oracle_miou": 0.8694,
+      "per_class": {
+        "bicycle": 0.1223,
+        "bus": 0.423,
+        "car": 0.8255,
+        "motorcycle": 0.1912,
+        "pedestrian": 0.386,
+        "rider": 0.1676,
+        "train": 0.0,
+        "truck": 0.3035
+      }
+    },
+    "prev_model": "v2",
+    "prev_card": {
+      "miou": 0.6288,
+      "hard_miou": 0.1316,
+      "classes_found": 7,
+      "sam_oracle_miou": 0.8693,
+      "per_class": {
+        "bicycle": 0.0736,
+        "bus": 0.395,
+        "car": 0.8489,
+        "motorcycle": 0.2375,
+        "pedestrian": 0.3882,
+        "rider": 0.0565,
+        "train": 0.0,
+        "truck": 0.2906
+      }
+    },
+    "accepted": true,
+    "reason": "tổng giảm nhẹ nhưng ca khó tốt hơn"
+  },
+  "qc": {
+    "qc_model": "qc-3",
+    "objects": 33165,
+    "feedback_objects": 9674,
+    "auc_cv": 0.8773,
+    "wrong_rate": 0.7199
+  },
+  "test_risk": {
+    "images": 200,
+    "truly_bad_pct": 42.0,
+    "red": {
+      "images": 34,
+      "pct": 17.0,
+      "miou": 0.4885
+    },
+    "yellow": {
+      "images": 81,
+      "pct": 40.5,
+      "miou": 0.6183
+    },
+    "green": {
+      "images": 85,
+      "pct": 42.5,
+      "miou": 0.6654
+    },
+    "need_human_pct": 57.5
+  },
+  "model_out": "v3",
+  "qc_out": "qc-3",
+  "finished": "2026-12-07T04:08:17+00:00",
+  "minutes": 52.6
+}

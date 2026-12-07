@@ -19,7 +19,7 @@ def model_path(model_version: str) -> Path:
     return FINETUNED_DIR / f"{model_version}.pt"
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def _load(model_version: str):
     from ultralytics import YOLOWorld
 

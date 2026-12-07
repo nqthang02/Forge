@@ -33,15 +33,16 @@ runtime:
   device: cpu             # máy local không có GPU NVIDIA; đổi thành cuda khi chạy trên Kaggle/Colab
 
 qc_masks:                 # Cổng C (SRS FR-C06): điểm ảnh = 1 − TRUNG BÌNH P(mask sai)
-  # Ngưỡng hiệu chỉnh trên gold_calib (phân vị 30/70 của điểm ảnh, 06/12) – chế độ rule
+  # Ngưỡng phân vị 30/70 điểm ảnh – chế độ rule (số cũ 06/12 từ gold_calib; từ 07/12 p6_rounds hiệu chỉnh trên seed và ghi
+  # vào summary.json – cập nhật ở đây sau khi chạy xong các vòng. Test vàng không dùng để chỉnh ngưỡng)
   red_below: 0.803
   green_from: 0.86
-  # Chế độ learned (model chấm nhãn qc-1), cùng cách hiệu chỉnh
+  # Chế độ learned (model chấm nhãn qc-K), cùng cách hiệu chỉnh
   learned_red_below: 0.524
   learned_green_from: 0.643
   sample_yellow: 0.20     # tỉ lệ ảnh Vàng vào mẫu duyệt Cổng D
   sample_green: 0.05      # tỉ lệ ảnh Xanh vào mẫu duyệt Cổng D
-  wrong_iou: 0.50         # object có IoU < mức này với GT coi là "sai" khi train model chấm nhãn
+  wrong_iou: 0.70         # object có IoU < mức này với GT coi là "sai" (sơ đồ chốt 07/12: khởi động QC từ seed, IoU < 0,7)
   small_px: 32            # vật nhỏ: cạnh box < 32 px
   low_sam_score: 0.80     # dưới mức này → lý do low_sam_score
   low_box_mask_iou: 0.70  # dưới mức này → lý do low_box_mask_iou

@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from m26pipeline import CLASSES, compute_miou, parse_cvat_logs, to_coco  # noqa: E402
 from m26pipeline.config import DATA_DIR, OUTPUTS_DIR, PROCESSED_DIR, REPO_ROOT  # noqa: E402
 from m26pipeline.export.cvat_io import load_coco, merge_coco  # noqa: E402
-from m26pipeline.metrics.cvat_logs import read_events  # noqa: E402
+from m26pipeline.metrics.cvat_logs import polygon_vertex_clicks, read_events  # noqa: E402
 from m26pipeline.types import RLE, ImageQC, MaskResult  # noqa: E402
 
 KINDS = ("pilot_h1", "pilot_h2", "baseline_h1", "baseline_h2", "review_green")
@@ -119,6 +119,14 @@ def main() -> None:
                 clk[branch][img] += s.clicks
                 if s.annotator:
                     who[branch].add(s.annotator)
+
+    # log chỉ ghi 1 sự kiện cho mỗi polygon vẽ tay → cộng số đỉnh từ file export (cả 2 nhánh như nhau)
+    for kind, c in exports.items():
+        if kind == "review_green" or not c or kind in excluded:
+            continue
+        branch = "baseline" if kind.startswith("baseline") else "pilot"
+        for img, k in polygon_vertex_clicks(c).items():
+            clk[branch][img] += k
 
     def per_obj(v: float, n: int) -> float:
         return round(v / n, 3) if n else 0.0

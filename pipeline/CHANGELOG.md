@@ -118,3 +118,62 @@ rồi nhắn cho nhóm Backend.
   lại `p2 --split gold_calib` với v1 rồi `train-qc` (đúng vòng V2 → Cổng C).
 - Chia 4 người (`scripts/p1_split_gold_manual.py`): `data/outputs/gold_manual/<Tên>/images/` (50 ảnh) +
   `<Tên>/annotations/annotations.zip` (export COCO 1.0 từ CVAT, không kèm ảnh).
+
+## 0.7.0 – Ngày 3 (07/12: chốt sơ đồ "thêm fine-tune ở 3 điểm, gộp 5 ô")
+**CONTRACT_VERSION = 1.2.0** – chỉ THÊM tham số tùy chọn, code Backend cũ vẫn chạy.
+- `segment(image_path, boxes, points=None, sam_version="v0")`: "v1", "v2"… dùng decoder SAM2 đã fine-tune
+  (`models/finetuned/sam_<v>/sam2.1_t.pt`). Sửa lỗi: gọi SAM2 với `conf=0` để giữ mọi mask (trước đây ultralytics bỏ mask
+  điểm thấp → có thể lệch thứ tự box/mask).
+- Mới `m26pipeline/training/sam_finetune.py`: fine-tune **decoder** SAM2 (encoder đóng băng), box GT làm nhiễu ±5–10%,
+  loss BCE + Dice + MSE đầu IoU (giữ `sam_score` đúng cho Cổng C).
+- `configs/default.yaml`: `qc_masks.wrong_iou` 0,5 → **0,7** (khởi động QC từ seed theo sơ đồ chốt).
+- Mới `scripts/p6_rounds.py`: chạy nhiều vòng đúng sơ đồ chốt – kho GT seed / pool / test vàng; GĐ0 fine-tune v1
+  (YOLO-World + SAM2) + đo v0/v1 + khởi động QC; mỗi vòng GĐ1→GĐ4, batch sau ưu tiên ảnh khó, học lại CHỈ trên nhãn
+  người xác nhận, v(K+1) nhận theo thẻ điểm test vàng; sao lưu sau mỗi giai đoạn (`--resume`). GĐ3 mô phỏng bằng GT.
+- `prepare` tạo `data/splits/pool.txt` (1.476 ảnh) + `gt_coco_pool.json`, `det_coco_pool.json`.
+- Notebook: `notebooks/rounds_kaggle.ipynb` (Kaggle GPU, tự đẩy qua API), `notebooks/rounds_colab.ipynb` (Colab, sao lưu
+  Google Drive + đẩy `m26-ckpt` lên Kaggle sau mỗi vòng). 51 test qua.
+- Đồng bộ tài liệu theo sơ đồ 07/12: SRS (FR-C06/C12/C13b/C15, bảng thuật ngữ, nhãn split), checklist (Phần 6),
+  README pipeline/data/models, chú thích `split.py`, `default.yaml`, `p5_qc_and_train.py` (đánh dấu luồng cũ). Enum
+  `SPLITS` giữ nguyên (`pool` chỉ dùng nội bộ `p6_rounds.py`).
+
+## 0.7.1 – 07/12 (sau vòng 1 trên Colab T4)
+Vòng 1 thật: v0 0,529 → v1 0,614 → v2 0,629 mIoU test vàng; SAM2 oracle 0,822 → 0,871; QC AUC 0,87. Lớp khó v1 0,152 → v2 0,132
+(rider 0,145 → 0,057) → thêm 2 luật cho vòng ≥ 2 trong `p6_rounds.py`:
+- Nhận model: thêm điều kiện **mIoU lớp khó không sụt quá 0,02** so với model đang dùng (chống "quên" ca khó).
+- Cổng D: mẫu Xanh lỗi > `review.green_error_alert` → người duyệt (mô phỏng) **duyệt + sửa toàn bộ Xanh** của batch
+  (`gd3.gate_d_escalated_all_green`); các ảnh này thành nhãn xác nhận để học lại.
+Học lại vẫn từ v0 trên seed + TOÀN BỘ nhãn xác nhận các vòng (không quên dữ liệu cũ). v2 được nhận theo luật cũ.
+- GĐ1 vòng ≥ 2: ~60% batch (`HARD_SHARE`) = ảnh AI dự đoán có lớp khó (bicycle/motorcycle/rider/train/truck, không nhìn GT),
+  điểm QC thấp trước; phần còn lại = ảnh điểm QC thấp nhất.
+- Sửa chậm GĐ3: so mask AI với GT **một lần cho cả batch** (trước gọi từng ảnh → giải nén GT cả batch 300 lần, GĐ3
+  ~30–45 phút → ~1 phút). Kết quả không đổi (đã so trên dữ liệu thử).
+- Cuối mỗi vòng tự lưu `<out>/VongN/` (Drive): `vN+1.pt`, `sam_vN+1__sam2.1_t.pt`, `qc-N+1.joblib` (kể cả khi model không
+  được nhận), `round_N.json`, `summary.json`, `labels_roundN_coco.json` (Vong1 thêm `round_0.json`). Khi chạy tiếp, tự bù
+  các VongN còn thiếu (chỉ chép file chưa có). Bỏ ô 5 chụp tay trong `colab_1_vong.ipynb`.
+
+## 0.7.2 – 07/12 (sau vòng 2: v3 lớp khó 0,157 cao nhất nhưng tổng 0,616 < v2 0,629, car và motorcycle sụt)
+Giảm "hên xui" giữa các lần train, áp từ **vòng 3** (vòng 1–2 giữ nguyên như đã chạy):
+- **Học tiếp** (`WARM_FROM = 3`): YOLO-World + decoder SAM2 xuất phát từ model ĐANG DÙNG thay vì v0, vẫn học lại TOÀN BỘ
+  seed + nhãn đã xác nhận; YOLO-World AdamW lr0 4e-4, warmup 1, `--warm-epochs` 15.
+- **Batch 50/50** (`HARD_SHARE` 0.6 → 0.5): nửa ảnh có lớp khó, nửa ảnh điểm QC thấp nhất.
+- **Nhận model có kiểm chứng nhiễu** (`accept_boot`): lấy mẫu lại 200 ảnh test vàng 1.000 lần (ghép cặp) → khoảng tin
+  cậy 90% chênh lệch tổng / lớp khó / từng lớp. Nhận khi hơn v0, KHÔNG chỉ số nào kém đi thật (tổng/lớp khó > 0,01,
+  từng lớp > 0,05 và cận trên < 0), và tổng HOẶC lớp khó tốt hơn thật (cận dưới > 0) hoặc bắt thêm lớp. Không thì giữ
+  model cũ (nhãn mới vẫn giữ cho lần sau). Ghi `learn.base`, `learn.delta_ci90` vào round_N.json.
+- `finetune(..., **train_kw)` nhận thêm optimizer/lr0/warmup_epochs.
+
+## 0.7.3 – 07/12 (tối, sau vòng 5: pool hết, v4 tốt nhất 0,6455; test vàng quá ít ảnh lớp hiếm)
+Không đổi hợp đồng (`types.py`, 11 hàm giữ nguyên).
+- **`p6_rounds.py extend`** (chạy 1 lần, đã chạy): dùng nốt 4.024 ảnh 10K-train chưa dùng.
+  - **Test LỚP KHÓ** `data/splits/gold_hard.txt` + `gt_coco_gold_hard.json`: 160 ảnh có rider/motorcycle/bicycle/train
+    (số ảnh: rider 72, motorcycle 62, bicycle 87, train 13; test vàng chỉ 5/7/7/3). CHỈ chấm điểm, không train/chỉnh.
+  - 3.864 ảnh còn lại **nối vào cuối** `pool.txt` (1.476 → 5.340; thứ tự cũ giữ nguyên nên sao lưu cũ chạy tiếp đúng).
+    Ảnh mới không có box 100K → box = khung bao vùng mask GT (bỏ crowd, vùng < 5 px hoặc < 100 px²). Hạn chế: xe sát
+    nhau có thể gộp 1 box (GT là semantic); mIoU tính theo lớp nên ít ảnh hưởng, và luật nhận model vẫn chặn nếu kém đi.
+- Mỗi lần chấm model: thêm thẻ `hard_set` (mIoU lớp khó trên test lớp khó). Model cũ/v0 chưa có thì tự chấm bù.
+- `accept_boot`: thêm khoảng tin cậy trên test lớp khó (`hardset_*`); "kém đi thật" ở đó cũng bị loại; "lớp khó tốt
+  hơn thật" tính cả test lớp khó. `summary.json` thêm cột `candidate_hardset_hard_miou`.
+- Vòng ≥ 2: chấm sơ bộ tối đa `SCAN_MAX` = 1.200 ảnh pool (mẫu ngẫu nhiên cố định theo vòng) để chọn batch khó.
+- **Ảnh 960**: `colab_1_vong.ipynb` truyền `--imgsz 960`. `detect()` không cần sửa: ultralytics tự dự đoán ở imgsz lúc
+  train lưu trong `.pt` (v0–v6 = 640, model mới = 960). Notebook mặc định `ROUNDS = 7`.

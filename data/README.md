@@ -7,7 +7,7 @@ data/
 │   └── labels/        nhãn instance segmentation gốc
 ├── processed/       ← nhãn đã chuyển sang COCO (gt_coco_*.json)            (không commit, tự sinh lại)
 ├── splits/          ← danh sách ảnh cố định                               ✅ COMMIT
-│                      experiment.txt · gold_calib.txt · gold_report.txt · train.txt
+│                      experiment.txt · gold_calib.txt + gold_report.txt (test vàng, chỉ đánh giá) · train.txt (seed) · pool.txt (kho ảnh cho các vòng) · roundN.txt
 ├── outputs/         ← kết quả sinh ra (không commit)
 │   ├── <batch_id>/overlay/<tên ảnh>.png   Backend (khi chạy AI)
 │   ├── <batch_id>/coco/<kind>.json        Backend (khi đẩy lên CVAT)

@@ -5,18 +5,20 @@ from functools import lru_cache
 
 import numpy as np
 
-from m26pipeline.config import PRETRAINED_DIR, load_config
+from m26pipeline.config import load_config
 from m26pipeline.types import RLE, Box, MaskResult
 from m26pipeline.utils.rle import mask_to_rle_string
 
 
-@lru_cache(maxsize=1)
-def _load(name: str):
+@lru_cache(maxsize=3)
+def _load(version: str):
     from ultralytics import SAM
 
-    path = PRETRAINED_DIR / name
+    from m26pipeline.training.sam_finetune import sam_path
+
+    path = sam_path(version)
     if not path.is_file():
-        raise FileNotFoundError(f"Không thấy {path}. Chạy scripts/p1_download_models.py.")
+        raise FileNotFoundError(f"Không thấy {path}. v0: chạy scripts/p1_download_models.py; v1…: fine-tune decoder SAM2.")
     return SAM(str(path))
 
 
@@ -31,19 +33,21 @@ def mask_bbox_iou(mask: np.ndarray, bbox: list[float]) -> float:
     return box_iou(bbox, mb)
 
 
-def segment(image_path: str, boxes: list[Box], points: list[dict] | None = None) -> list[MaskResult]:
+def segment(image_path: str, boxes: list[Box], points: list[dict] | None = None, sam_version: str = "v0") -> list[MaskResult]:
     """SAM2 tạo mask cho từng box.
 
     CAM KẾT: len(kết quả) == len(boxes) và cùng thứ tự; MaskResult mang sẵn score/flag/source
     của box tương ứng (p_wrong = None). points: [{"x", "y", "positive"}] tùy chọn, theo pixel
     (bản demo chưa dùng; giữ để mở rộng).
+    sam_version: (1.2.0) "v0" = SAM2 gốc; "v1", "v2"… = decoder đã fine-tune (models/finetuned/sam_<v>/).
     """
     if not boxes:
         return []
     cfg = load_config()
     xyxy = [[b.bbox[0], b.bbox[1], b.bbox[0] + b.bbox[2], b.bbox[1] + b.bbox[3]] for b in boxes]
-    res = _load(cfg["segment"]["model"]).predict(
-        image_path, bboxes=xyxy, device=cfg["runtime"]["device"], verbose=False
+    # conf=0: giữ MỌI mask (mặc định ultralytics bỏ mask điểm thấp → lệch thứ tự box/mask)
+    res = _load(sam_version).predict(
+        image_path, bboxes=xyxy, device=cfg["runtime"]["device"], conf=0.0, verbose=False
     )[0]
     masks = res.masks.data.cpu().numpy().astype(bool) if res.masks is not None else np.zeros((0, 1, 1), bool)
     h, w = res.orig_shape

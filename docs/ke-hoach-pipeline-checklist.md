@@ -79,6 +79,19 @@ Việc mới từ SRS v2.0–2.3: **`make_splits` tách test vàng thành `gold_
 
 ---
 
+## Phần 6 (sơ đồ chốt 07/12 "fine-tune ở 3 điểm"): chạy vòng trên Kaggle/Colab GPU
+Từ 07/12 các mục 5.2/5.3 ở trên (QC trên gold_calib, IoU < 0.5, chỉ fine-tune YOLO-World) là **luồng cũ**; luồng chính như sau.
+| ✓ | Việc | Ai | Kết quả |
+|---|---|---|---|
+| [x] | 6.1 Kho GT 3 phần: seed `train.txt` (1.500) · pool `pool.txt` (1.476) · test vàng gold_calib + gold_report (200, chỉ đánh giá) | 🤖 | `p6_rounds.py prepare` |
+| [x] | 6.2 GĐ0: fine-tune v1 = YOLO-World + **decoder SAM2** trên seed (box nhiễu ±5–10%); đo v0 và v1 trên test vàng | 🤖 | `finetune`, `sam_finetune.py` |
+| [x] | 6.3 GĐ0: khởi động QC từ seed (IoU < 0,7 = sai), ngưỡng Đỏ/Xanh phân vị 30/70, giữ cố định | 🤖 | qc-1 + ngưỡng trong `summary.json` |
+| [x] | 6.4 Vòng = GĐ1→GĐ4: batch từ pool (vòng ≥ 2 ưu tiên ảnh khó) → AI → Cổng C → GĐ3 (mô phỏng bằng GT) → học lại YOLO-World + SAM2 + QC chỉ trên nhãn người xác nhận → thẻ điểm test vàng → báo cáo; sao lưu mỗi giai đoạn, `--resume` | 🤖 | `p6_rounds.py run` |
+| [ ] | 6.5 Chạy 4 vòng trên GPU (Colab Pro bấm Run all 1 lần; Kaggle tiếp quản khi Colab dừng) | 👤 bấm, 🤖 theo dõi | `experiments/results/rounds/` |
+| [ ] | 6.6 Cập nhật ngưỡng `learned_*` trong `configs/default.yaml` từ seed + bật model tốt nhất (v_K) cho Backend | 🤖 | config + CHANGELOG |
+| [ ] | 6.7 CVAT + Nuclio deploy SAM2 v1 (log sự kiện bật) | 👤 admin | SAM2 v1 trong CVAT |
+| [ ] | 6.8 QC bằng người thật trên batch sau các vòng + Baseline (lấy thời gian/click) | 👤 | báo cáo |
+
 ## Ngày 6–8: ghép nối và thí nghiệm thật
 - [x] Báo backend các hàm đã chạy (ghi vào `pipeline/CHANGELOG.md`).
 - [ ] **Đặt lịch annotator cho ngày 7** (👤, làm sớm).
@@ -86,7 +99,7 @@ Việc mới từ SRS v2.0–2.3: **`make_splits` tách test vàng thành `gold_
 - [ ] Báo cáo cuối: Baseline vs Pilot + QC Đỏ/Vàng/Xanh + v0 vs v1.
 
 ## Hướng mở rộng (không làm trong 8 ngày)
-Grounding DINO song song YOLO-World (bất đồng → gắn cờ, thêm đặc trưng `disagree`) · fine-tune SAM2 (rider, bicycle) · lưu trữ R2 · tự chỉnh ngưỡng QC sau mỗi batch.
+Grounding DINO · fine-tune **encoder** SAM2 · lưu trữ R2 · tự chỉnh ngưỡng QC sau mỗi batch (theo sơ đồ 07/12; decoder SAM2 thì đã fine-tune).
 
 ## Việc 👤 anh nên làm ngay hôm nay
 1. Tải BDD100K 10K (Images + Instance Segmentation).

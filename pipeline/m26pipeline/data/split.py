@@ -1,9 +1,9 @@
 """Phần 1 – việc 1.3: chia dữ liệu cố định: thí nghiệm / test vàng / train (seed cố định).
 
 - experiment: ảnh cho thí nghiệm Baseline vs Pilot (người gán nhãn làm trên CVAT).
-- gold_calib : nửa đầu test vàng – train/chốt ngưỡng model chấm nhãn (Cổng C), oracle box.
-- gold_report: nửa sau test vàng – CHỈ để đánh giá (v0 vs v1, đường công sức). Cấm dùng để train.
-- train     : ảnh để fine-tune.
+- gold_calib + gold_report: test vàng (200) – từ sơ đồ 07/12 CHỈ để đánh giá (thẻ điểm v0, v1, v2…), cấm train và chỉnh ngưỡng.
+  (Giữ 2 file vì lịch sử 06/12, khi gold_calib còn dùng hiệu chỉnh QC.)
+- train     : seed – fine-tune v1 + khởi động QC. Pool cho các vòng do `p6_rounds.py prepare` tạo (`pool.txt`).
 
 Cùng đầu vào + cùng seed → luôn ra cùng kết quả (danh sách được sắp xếp trước khi xáo trộn).
 Bốn tập không bao giờ trùng ảnh.

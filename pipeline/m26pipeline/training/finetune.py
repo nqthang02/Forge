@@ -59,7 +59,7 @@ def coco_to_yolo(coco: dict, images_dir: str, out_dir: str, val_ratio: float = 0
 
 
 def finetune(train_coco_path: str, base_version: str, out_dir: str, images_dir: str | None = None,
-             epochs: int = 30, imgsz: int = 640, batch: int = 16) -> str:
+             epochs: int = 30, imgsz: int = 640, batch: int = 16, **train_kw) -> str:
     """Fine-tune YOLO-World từ base_version ("v0" …) trên COCO bbox → trả đường dẫn best.pt.
 
     images_dir: thư mục ảnh của COCO (mặc định ảnh train BDD100K 10K). Nên chạy trên GPU (runtime.device=cuda).
@@ -76,6 +76,6 @@ def finetune(train_coco_path: str, base_version: str, out_dir: str, images_dir: 
     model.set_classes(["person" if c == "pedestrian" else c for c in CLASSES])
     res = model.train(data=data_yaml, epochs=epochs, imgsz=imgsz, batch=batch,
                       device=load_config()["runtime"]["device"], project=str(Path(out_dir)), name="train",
-                      exist_ok=True, seed=42, verbose=False)
+                      exist_ok=True, seed=42, verbose=False, **train_kw)  # train_kw: optimizer, lr0… (học tiếp)
     best = Path(res.save_dir) / "weights" / "best.pt"
     return str(best)
