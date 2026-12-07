@@ -1,0 +1,271 @@
+"""Model Pydantic cho đầu vào/đầu ra API – hợp đồng H2 (SRS 6.3, file mẫu backend/api-examples/)."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, EmailStr, Field, PlainSerializer, SecretStr, field_validator, model_validator
+
+from m26pipeline import SPLITS
+
+Status = Literal["created", "validated", "ai_running", "ai_done", "in_cvat", "results_pulled", "measured", "failed"]
+Risk = Literal["red", "yellow", "green"]
+Kind = Literal["pilot_red", "pilot_yellow", "pilot_green", "baseline"]
+Branch = Literal["pilot", "baseline"]
+SplitName = Literal[SPLITS]  # experiment | gold_calib | gold_report | train
+
+# Thời gian luôn trả ISO 8601 UTC dạng 2026-12-08T09:00:00Z (SRS 6.3)
+UtcDatetime = Annotated[
+    datetime,
+    PlainSerializer(lambda d: d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), return_type=str),
+]
+
+KINDS: tuple[str, ...] = ("pilot_red", "pilot_yellow", "pilot_green", "baseline")
+STATUSES: tuple[str, ...] = Status.__args__
+
+
+# ---------- 1 ----------
+class Health(BaseModel):
+    status: str
+    contract_version: str
+    allow_signup: bool
+    cvat_allowed_hosts: list[str]
+
+
+# ---------- 2–5: batch ----------
+class BatchCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    image_dir: str | None = None
+    split: SplitName | None = None
+    # SRS 2.5: batch thí nghiệm – nửa baseline_half làm Baseline, nửa còn lại làm Pilot.
+    # None → mặc định bật khi split = experiment.
+    baseline: bool | None = None
+    baseline_half: Literal["H1", "H2"] = "H1"
+
+    @model_validator(mode="after")
+    def _one_source(self) -> "BatchCreate":
+        if (self.image_dir is None) == (self.split is None):
+            raise ValueError("Cần đúng một trong hai: image_dir hoặc split")
+        return self
+
+
+class Progress(BaseModel):
+    done: int
+    total: int
+
+
+class RiskCounts(BaseModel):
+    red: int = 0
+    yellow: int = 0
+    green: int = 0
+
+
+class SampleCounts(BaseModel):
+    yellow: int = 0
+    green: int = 0
+
+
+class CvatTaskOut(BaseModel):
+    kind: Kind
+    cvat_task_id: int
+    job_ids: list[int]
+    url: str
+    stage: str | None = None
+    state: str | None = None
+
+
+class BatchSummary(BaseModel):
+    id: int
+    name: str
+    status: Status
+    split: str | None
+    image_count: int
+    risk_counts: RiskCounts
+    created_at: UtcDatetime
+
+
+class BatchDetail(BaseModel):
+    id: int
+    name: str
+    status: Status
+    split: str | None
+    progress: Progress
+    image_count: int
+    invalid_count: int
+    risk_counts: RiskCounts
+    sample_counts: SampleCounts
+    model_version: str
+    qc_model: str | None
+    error: str | None
+    baseline: bool
+    baseline_half: Literal["H1", "H2"] | None
+    cvat_tasks: list[CvatTaskOut]
+    created_at: UtcDatetime
+
+
+class InvalidImage(BaseModel):
+    file_name: str
+    reason: str
+
+
+class StatusOut(BaseModel):
+    """Phản hồi của các nút hành động (6, 11–15)."""
+
+    batch_id: int
+    status: Status
+
+
+class UploadOut(StatusOut):
+    uploaded_kinds: list[Kind]
+
+
+# ---------- 7–9: ảnh ----------
+class ImageItem(BaseModel):
+    id: int
+    file_name: str
+    risk: Risk
+    qc_score: float
+    reasons: list[str]
+    object_count: int
+    night: bool
+    in_review_sample: bool
+    overlay_url: str
+
+
+class ImagePage(BaseModel):
+    total: int
+    page: int
+    size: int
+    items: list[ImageItem]
+
+
+class ObjectOut(BaseModel):
+    id: int
+    label: str
+    bbox: list[float]
+    score: float
+    flag: Literal["ok", "suspect"]
+    source: Literal["detected", "recovered"]
+    sam_score: float
+    box_mask_iou: float
+    p_wrong: float | None
+
+
+class ImageDetail(BaseModel):
+    id: int
+    batch_id: int
+    file_name: str
+    width: int
+    height: int
+    risk: Risk
+    qc_score: float
+    qc_mode: Literal["learned", "rule"]
+    objects: list[ObjectOut]
+
+
+# ---------- 10–14: CVAT ----------
+class CvatUrl(BaseModel):
+    url: str
+
+
+class ManualTask(BaseModel):
+    kind: Kind
+    cvat_task_id: int = Field(gt=0)
+
+
+# ---------- 16: so sánh ----------
+class BranchMetrics(BaseModel):
+    miou: float | None
+    clicks_per_object: float | None
+    seconds_per_object: float | None
+    objects: int
+    annotators: list[str]
+
+
+class RiskTime(BaseModel):
+    seconds_per_object: float | None
+
+
+class BaselineSource(BaseModel):
+    kind: Literal["this_batch", "reference"]
+    batch_id: int
+
+
+class AiFinalCounts(BaseModel):
+    objects_ai: int
+    kept: int
+    edited: int
+    deleted: int
+    added: int
+    edit_rate: float | None
+
+
+class AiVsFinal(BaseModel):
+    by_risk: dict[Risk, AiFinalCounts]
+    green_sample_images: int
+    green_sample_error_rate: float | None
+    green_alert: bool
+
+
+class Compare(BaseModel):
+    batch_id: int
+    model_version: str
+    qc_model: str | None
+    baseline_source: BaselineSource | None
+    branches: dict[Branch, BranchMetrics | None]
+    time_saved_pct: float | None
+    pilot_by_risk: dict[Risk, RiskTime]
+    per_class: dict[str, dict[Branch, float | None]]
+    ai_vs_final: AiVsFinal | None
+    measured_at: UtcDatetime
+
+
+# ---------- 18 ----------
+class ModelOut(BaseModel):
+    name: str
+    kind: Literal["detector", "qc"]
+    active: bool
+    metrics: dict
+
+
+# ---------- 19–25: tài khoản + kết nối CVAT (SRS 2.5) ----------
+class RegisterIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    display_name: str = Field(default="", max_length=60)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _norm_email(cls, v):
+        return v.strip().lower() if isinstance(v, str) else v
+
+
+class LoginIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _norm_email(cls, v):
+        return v.strip().lower() if isinstance(v, str) else v
+
+
+class CvatStatusOut(BaseModel):
+    connected: bool
+    url: str | None
+    cvat_username: str | None
+    token_last4: str | None
+    status: Literal["ok", "invalid"] | None
+    verified_at: UtcDatetime | None
+
+
+class UserOut(BaseModel):
+    id: int
+    email: str
+    display_name: str
+    cvat: CvatStatusOut
+
+
+class CvatConnectIn(BaseModel):
+    url: str = Field(min_length=8, max_length=200)
+    token: SecretStr = Field(min_length=10, max_length=300)

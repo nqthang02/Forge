@@ -39,3 +39,8 @@ rồi nhắn cho nhóm Backend.
 - `config.SPLIT_IMAGE_DIRS`: thư mục ảnh của từng split.
 - Chia tập: `experiment`, **`gold_calib`**, **`gold_report`**, `train` (bỏ `gold`).
 - Docstring đầy đủ cho `detect` (map "v0" → `yolov8s-worldv2-bdd8.pt`), `qc_boxes`, `segment`, `render_overlay`, `to_coco`, `parse_cvat_logs`.
+
+## Ghi chú SRS 2.4 – Ngày 2 (không đổi code Pipeline)
+- Backend được import thêm `m26pipeline.types` (kiểu, `to_dict`) và `m26pipeline.config` (đường dẫn) – SRS 6.2. Đổi tên/xóa các hằng đường dẫn trong `config.py` thì báo Backend.
+- Việc mới của Pipeline: khi chia tập thí nghiệm, ghi `data/splits/experiment_H1.txt`, `experiment_H2.txt` (SRS 9.2, cân số object).
+- `CONTRACT_VERSION` giữ 1.1.0.

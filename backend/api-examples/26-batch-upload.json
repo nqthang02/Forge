@@ -1,0 +1,42 @@
+{
+  "method": "POST",
+  "path": "/batches/upload",
+  "status_code": 201,
+  "request": {
+    "multipart/form-data": {
+      "name": "lo-tai-len",
+      "baseline": "false",
+      "baseline_half": "H1",
+      "files": "<nhiều file .jpg/.png, ≤ 15 MB/file, ≤ 200 file>"
+    }
+  },
+  "response": {
+    "id": 3,
+    "name": "lo-tai-len",
+    "status": "validated",
+    "split": null,
+    "progress": {
+      "done": 0,
+      "total": 50
+    },
+    "image_count": 50,
+    "invalid_count": 2,
+    "risk_counts": {
+      "red": 0,
+      "yellow": 0,
+      "green": 0
+    },
+    "sample_counts": {
+      "yellow": 0,
+      "green": 0
+    },
+    "model_version": "v0",
+    "qc_model": "qc-1",
+    "error": null,
+    "baseline": false,
+    "baseline_half": null,
+    "cvat_tasks": [],
+    "created_at": "2026-12-08T09:00:00Z"
+  },
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. P1. Kết quả như endpoint 2. File quá lớn → 413; quá 200 file hoặc không phải ảnh → 422."
+}

@@ -1,0 +1,94 @@
+"""Endpoint 2–7, 15, 26: batch (tạo, tải ảnh lên, danh sách, chi tiết, chạy AI, ảnh, đo)."""
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, BackgroundTasks, File, Form, Query, UploadFile
+
+from app.auth import CurrentUser
+from app.db import repo_batches, repo_images
+from app.db.session import Conn
+from app.errors import Invalid, TooLarge
+from app.schemas import BatchCreate, BatchDetail, BatchSummary, ImagePage, InvalidImage, StatusOut
+from app.services import batches, cvat_flow, measure, runner, states, uploads
+
+router = APIRouter(prefix="/batches", tags=["batches"])
+
+
+@router.post("", status_code=201, response_model=BatchDetail)
+def create(body: BatchCreate, user: CurrentUser, conn: Conn):
+    batch_id = batches.create_batch(conn, body, user["id"])
+    return repo_batches.get_detail(conn, batch_id, user["id"])
+
+
+@router.post("/upload", status_code=201, response_model=BatchDetail)
+def create_from_upload(
+    user: CurrentUser,
+    conn: Conn,
+    name: Annotated[str, Form(min_length=1, max_length=100)],
+    files: Annotated[list[UploadFile], File()],
+    baseline: Annotated[bool, Form()] = False,
+    baseline_half: Annotated[Literal["H1", "H2"], Form()] = "H1",
+):
+    """Endpoint 26 (P1): tải ảnh lên rồi tạo batch như endpoint 2."""
+    if len(files) > uploads.MAX_FILES:
+        raise Invalid(f"Tối đa {uploads.MAX_FILES} ảnh mỗi lần")
+    data = []
+    for f in files:
+        raw = f.file.read(uploads.MAX_FILE + 1)
+        if len(raw) > uploads.MAX_FILE:
+            raise TooLarge(f"Ảnh {f.filename} quá 15 MB")
+        data.append((f.filename or "", raw))
+    folder = uploads.save_uploads(user["id"], data)
+    body = BatchCreate(name=name, image_dir=str(folder), baseline=baseline, baseline_half=baseline_half)
+    batch_id = batches.create_batch(conn, body, user["id"])
+    return repo_batches.get_detail(conn, batch_id, user["id"])
+
+
+@router.get("", response_model=list[BatchSummary])
+def list_batches(user: CurrentUser, conn: Conn):
+    return repo_batches.list_summaries(conn, user["id"])
+
+
+@router.get("/{batch_id}", response_model=BatchDetail)
+def detail(batch_id: int, user: CurrentUser, conn: Conn):
+    cvat_flow.refresh_jobs(conn, repo_batches.get_owned(conn, batch_id, user["id"]), user["id"])
+    return repo_batches.get_detail(conn, batch_id, user["id"])
+
+
+@router.get("/{batch_id}/invalid", response_model=list[InvalidImage])
+def invalid(batch_id: int, user: CurrentUser, conn: Conn):
+    repo_batches.get_owned(conn, batch_id, user["id"])
+    return repo_images.list_invalid(conn, batch_id)
+
+
+@router.post("/{batch_id}/run", status_code=202, response_model=StatusOut)
+def run(batch_id: int, background: BackgroundTasks, user: CurrentUser, conn: Conn):
+    batch = repo_batches.get_owned(conn, batch_id, user["id"], for_update=True)
+    states.require(batch, "run")
+    states.set_status(conn, batch_id, "ai_running")
+    conn.commit()  # chốt ai_running trước khi chạy nền (bấm 2 lần → lần 2 nhận 409)
+    background.add_task(runner.run_batch, batch_id)
+    return {"batch_id": batch_id, "status": "ai_running"}
+
+
+@router.get("/{batch_id}/images", response_model=ImagePage)
+def images(
+    batch_id: int,
+    user: CurrentUser,
+    conn: Conn,
+    risk: Literal["red", "yellow", "green"] | None = None,
+    sample: bool | None = None,
+    page: int = Query(1, ge=1),
+    size: int = Query(24, ge=1, le=100),
+):
+    states.require(repo_batches.get_owned(conn, batch_id, user["id"]), "images")
+    total, items = repo_images.page(conn, batch_id, risk, sample, page, size)
+    return {"total": total, "page": page, "size": size, "items": items}
+
+
+@router.post("/{batch_id}/measure", response_model=StatusOut)
+def measure_batch(batch_id: int, user: CurrentUser, conn: Conn):
+    batch = repo_batches.get_owned(conn, batch_id, user["id"], for_update=True)
+    measure.run(conn, batch)
+    return {"batch_id": batch_id, "status": "measured"}

@@ -1,0 +1,22 @@
+{
+  "method": "POST",
+  "path": "/auth/login",
+  "request": {
+    "email": "an@vi.du",
+    "password": "matkhau-123"
+  },
+  "response": {
+    "id": 1,
+    "email": "an@vi.du",
+    "display_name": "An",
+    "cvat": {
+      "connected": true,
+      "url": "https://cvat.edufun.ai",
+      "cvat_username": "an.nguyen",
+      "token_last4": "wxyz",
+      "status": "ok",
+      "verified_at": "2026-12-08T09:05:00Z"
+    }
+  },
+  "note": "Công khai. Đặt cookie mới. Sai → 401 'Email hoặc mật khẩu không đúng' (luôn cùng câu); sai 5 lần/15 phút → 429."
+}

@@ -1,0 +1,24 @@
+{
+  "method": "POST",
+  "path": "/auth/register",
+  "status_code": 201,
+  "request": {
+    "email": "an@vi.du",
+    "password": "matkhau-123",
+    "display_name": "An"
+  },
+  "response": {
+    "id": 1,
+    "email": "an@vi.du",
+    "display_name": "An",
+    "cvat": {
+      "connected": false,
+      "url": null,
+      "cvat_username": null,
+      "token_last4": null,
+      "status": null,
+      "verified_at": null
+    }
+  },
+  "note": "Công khai. Đặt cookie m26_session (HttpOnly). password 8–128 ký tự; email tự chuyển chữ thường. 409 email đã dùng; 403 khi tắt đăng ký."
+}

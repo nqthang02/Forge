@@ -1,0 +1,94 @@
+"""So mask AI với nhãn cuối của người (SRS 2.5 mục 9.1 – khối `ai_vs_final`, không cần GT).
+
+Ưu tiên hàm Pipeline `m26pipeline.compare_ai_final` (H1 1.2.0, việc C-16). Khi Pipeline chưa có hàm:
+- M26_FAKE_PIPELINE=1 → tính xấp xỉ ở đây bằng IoU **box** (đủ để luồng web chạy, ghi rõ là xấp xỉ);
+- M26_FAKE_PIPELINE=0 → trả None (trang So sánh hiện "Chưa có số liệu").
+"""
+from __future__ import annotations
+
+import m26pipeline
+
+from app.config import get_settings
+from app.services import pipeline
+
+RISKS = ("red", "yellow", "green")
+
+
+def thresholds() -> tuple[float, float, float]:
+    cfg = pipeline.config()
+    fb = cfg.get("feedback", {}) or {}
+    return (float(fb.get("match_iou", 0.5)), float(fb.get("kept_iou", 0.95)),
+            float(cfg.get("review", {}).get("green_error_alert", 0.05)))
+
+
+def _by_image(coco: dict) -> dict[str, list[tuple[str, list[float]]]]:
+    names = {c["id"]: c["name"] for c in coco.get("categories", [])}
+    files = {im["id"]: im["file_name"].rsplit("/", 1)[-1] for im in coco.get("images", [])}
+    out: dict[str, list] = {f: [] for f in files.values()}
+    for a in coco.get("annotations", []):
+        f = files.get(a["image_id"])
+        if f is not None:
+            out[f].append((names.get(a["category_id"], str(a["category_id"])), [float(v) for v in a["bbox"]]))
+    return out
+
+
+def box_iou(a: list[float], b: list[float]) -> float:
+    ax2, ay2, bx2, by2 = a[0] + a[2], a[1] + a[3], b[0] + b[2], b[1] + b[3]
+    iw, ih = max(0.0, min(ax2, bx2) - max(a[0], b[0])), max(0.0, min(ay2, by2) - max(a[1], b[1]))
+    inter = iw * ih
+    union = a[2] * a[3] + b[2] * b[3] - inter
+    return inter / union if union > 0 else 0.0
+
+
+def match_image(ai: list, final: list, match_iou: float, kept_iou: float) -> dict[str, int]:
+    """Ghép tham lam theo IoU giảm dần, cùng lớp. Trả số kept/edited/deleted/added."""
+    pairs = sorted(((box_iou(a[1], f[1]), i, j) for i, a in enumerate(ai) for j, f in enumerate(final)
+                    if a[0] == f[0]), reverse=True)
+    used_a, used_f, kept, edited = set(), set(), 0, 0
+    for iou, i, j in pairs:
+        if iou < match_iou:
+            break
+        if i in used_a or j in used_f:
+            continue
+        used_a.add(i)
+        used_f.add(j)
+        if iou >= kept_iou:
+            kept += 1
+        else:
+            edited += 1
+    return {"kept": kept, "edited": edited, "deleted": len(ai) - len(used_a), "added": len(final) - len(used_f)}
+
+
+def summarize(per_image: dict[str, dict], ai_counts: dict[str, int], risk_of: dict[str, str],
+              sampled_green: set[str], alert_at: float) -> dict:
+    by_risk = {r: {"objects_ai": 0, "kept": 0, "edited": 0, "deleted": 0, "added": 0} for r in RISKS}
+    for f, c in per_image.items():
+        r = risk_of.get(f)
+        if r is None:
+            continue
+        by_risk[r]["objects_ai"] += ai_counts.get(f, 0)
+        for k in ("kept", "edited", "deleted", "added"):
+            by_risk[r][k] += c[k]
+    for r in RISKS:
+        n = by_risk[r]["objects_ai"]
+        by_risk[r]["edit_rate"] = round((by_risk[r]["edited"] + by_risk[r]["deleted"]) / n, 3) if n else None
+    sample = [f for f in sampled_green if f in per_image]
+    bad = sum(1 for f in sample if per_image[f]["edited"] + per_image[f]["deleted"] + per_image[f]["added"] > 0)
+    rate = round(bad / len(sample), 3) if sample else None
+    return {"by_risk": by_risk, "green_sample_images": len(sample), "green_sample_error_rate": rate,
+            "green_alert": bool(rate is not None and rate > alert_at)}
+
+
+def compute(ai_coco: dict, final_coco: dict, risk_of: dict[str, str], sampled_green: set[str]) -> dict | None:
+    fn = getattr(m26pipeline, "compare_ai_final", None)
+    if fn is not None:
+        try:
+            return fn(ai_coco, final_coco, sampled_green)
+        except NotImplementedError:
+            pass
+    if not get_settings().fake_pipeline:
+        return None
+    match_iou, kept_iou, alert = thresholds()
+    ai, final = _by_image(ai_coco), _by_image(final_coco)
+    per_image = {f: match_image(ai.get(f, []), final.get(f, []), match_iou, kept_iou) for f in set(ai) | set(final)}
+    return summarize(per_image, {f: len(v) for f, v in ai.items()}, risk_of, sampled_green, alert)
