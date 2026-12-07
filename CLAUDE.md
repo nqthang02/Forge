@@ -94,6 +94,13 @@ Rủi ro cần kiểm tra sớm: CVAT đã bật ghi log sự kiện chưa (cầ
   Chi tiết + việc còn chờ người: `docs/context/nhat-ky-phien-2026-12-06.md` mục 9.
 - ✅ 2026-12-07: **chốt sơ đồ mới "fine-tune ở 3 điểm"** (SRS 4.0, hợp đồng 1.2.0, CHANGELOG 0.7.0). `p6_rounds.py` chạy nhiều vòng
   trên Kaggle GPU (Kaggle CLI, token ở `~/.kaggle/access_token`), sao lưu mỗi giai đoạn. Xem `docs/context/nhat-ky-phien-2026-12-07.md`.
+- ✅ 2026-12-07 (tối): vòng 6–7 trên Colab (pool +3.864 ảnh, test lớp khó 160 ảnh, ảnh 960) → **v8 được nhận**: mIoU test vàng
+  0,658 (v0 0,529), lớp khó trên test lớp khó 0,202 → 0,244. **Bộ dùng cho test thật: v8 + sam_v8 + qc-8** (Drive `Vong7/`,
+  không commit model). Tổng kết: `experiments/results/rounds/TONG_KET.md`.
+- ✅ 2026-12-08: merge main (Backend 2.5 của Nam: tài khoản web, mỗi người nối CVAT, task `pilot_red/yellow/green` + `baseline`)
+  → **SRS 4.1**. Pipeline: `compare_ai_final` (C-16), ngưỡng Cổng C chốt từ seed, `p7_prepare_pilot.py` (`gold_v0_v1.json`
+  active v8, `experiment_H1/H2.txt`). 53 test qua. **Chờ Nam sửa 7 lỗi**: `docs/ban-giao/yeu-cau-sua-backend-2026-12-08.docx`
+  (chặn: `segment` thiếu `sam_version`, chọn model theo `gold_v0_v1.json`). Kế tiếp: thí nghiệm Baseline vs Pilot trên CVAT.
 
 ## 8. Tài liệu liên quan
 - `docs/SRS_M26.md`: **SRS chung v2.0** – yêu cầu, ranh giới file, hợp đồng H1–H3, **chia việc C/B/F/A theo ngày** (mục 11).
