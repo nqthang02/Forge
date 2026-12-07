@@ -1,0 +1,22 @@
+{
+  "method": "GET",
+  "path": "/models",
+  "request": null,
+  "response": [
+    {
+      "name": "v0",
+      "kind": "detector",
+      "active": true,
+      "metrics": {}
+    },
+    {
+      "name": "qc-1",
+      "kind": "qc",
+      "active": true,
+      "metrics": {
+        "auc": 0.81
+      }
+    }
+  ],
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web."
+}

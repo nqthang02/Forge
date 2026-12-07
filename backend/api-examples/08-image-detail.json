@@ -1,0 +1,34 @@
+{
+  "method": "GET",
+  "path": "/images/{id}",
+  "request": null,
+  "response": {
+    "id": 501,
+    "batch_id": 3,
+    "file_name": "b1c66a42-6f7d68ca.jpg",
+    "width": 1280,
+    "height": 720,
+    "risk": "red",
+    "qc_score": 0.31,
+    "qc_mode": "learned",
+    "objects": [
+      {
+        "id": 9001,
+        "label": "rider",
+        "bbox": [
+          412,
+          300,
+          38,
+          90
+        ],
+        "score": 0.42,
+        "flag": "suspect",
+        "source": "detected",
+        "sam_score": 0.88,
+        "box_mask_iou": 0.61,
+        "p_wrong": 0.69
+      }
+    ]
+  },
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web."
+}

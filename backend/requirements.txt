@@ -1,7 +1,14 @@
-fastapi>=0.110
+fastapi>=0.160  # cần Depends(..., scope="function")
 uvicorn[standard]>=0.29
-python-dotenv>=1.0
-python-multipart>=0.0.9      # upload file (#14)
-psycopg[binary]>=3.1         # PostgreSQL 16
-cvat-sdk==2.76.0             # PHẢI khớp phiên bản server cvat.edufun.ai (SRS 8.1)
-# Pipeline cài riêng:  pip install -e ../pipeline   (chạy AI thật: pip install -e "../pipeline[ai]")
+pydantic-settings>=2.2
+psycopg[binary,pool]>=3.1
+python-multipart>=0.0.9
+cvat-sdk==2.76.0
+pillow>=10
+argon2-cffi>=23
+cryptography>=42
+email-validator>=2
+httpx>=0.27
+pytest>=8
+respx>=0.21
+# Pipeline cài riêng:  pip install -e ../pipeline

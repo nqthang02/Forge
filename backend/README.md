@@ -1,44 +1,118 @@
-# Backend – API cho bản demo
+# Backend – API M26 (SRS 2.5)
 
-Phụ trách: **Backend**. Chỉ sửa trong thư mục này (và `docker-compose.yml` ở gốc repo).
+Phụ trách: **nhóm Backend**. Chỉ sửa trong thư mục này (và `docker-compose.yml` ở gốc repo).
+Yêu cầu: `docs/SRS_M26.md` **bản 2.5** – mục 6 (API, bảng), 8 (CVAT), 9.1 (chỉ số), **10.1 (bảo mật SEC-01…14)**.
+Kế hoạch: `docs/superpowers/plans/2026-12-06-backend-db.md` (phần 1) và `…-backend-db-phan2.md` (phần 2).
+Bàn giao: `docs/ban-giao-backend.md`.
 
-> **Yêu cầu đầy đủ nằm ở [`docs/SRS_M26.md`](../docs/SRS_M26.md) mục 6** (API, JSON mẫu, bảng DB, chế độ giả)
-> và mục 8 (CVAT). Chỗ nào file này khác SRS thì **làm theo SRS**. Việc của bạn: mã **B-01 … B-10** (SRS 11.2).
-
-## Tóm tắt
-- FastAPI + **PostgreSQL 16** (docker compose, service `db`). Bảng tạo bằng `app/db/schema.sql` khi khởi động, **không Alembic**.
-- Gọi Pipeline: **chỉ** `from m26pipeline import ...` (hợp đồng 1.1.0, xem `pipeline/CHANGELOG.md`).
-  Ngưỡng lấy bằng `load_config()`, không viết số cứng.
-- CVAT qua **`cvat-sdk==2.76.0`** (server `cvat.edufun.ai` 2.76.0). Luôn có đường làm tay (#12, #14).
-- 19 endpoint (SRS 6.3), JSON mẫu (SRS 6.4) → copy thành file trong `api-examples/` ngày 1 (việc B-02) để Frontend làm mock.
-- Hàm Pipeline chưa xong → `M26_FAKE_PIPELINE=1` dùng kết quả giả (SRS 6.6).
-- `.env` đặt ở **gốc repo**; app đọc `../.env`. Đường dẫn tương đối tính từ gốc repo.
+Backend là lớp **mỏng**: người dùng đăng nhập (email + mật khẩu), nối CVAT của mình bằng access token
+(lưu mã hóa), tạo batch → gọi `m26pipeline` chạy AI → đẩy task lên **CVAT của chính họ** → lấy kết quả → đo.
+PostgreSQL 16 (hoặc 17), không hàng đợi, không Alembic.
 
 ## Cấu trúc
+
 ```
 backend/
-├── app/main.py · app/config.py
-├── app/db/schema.sql · app/db/session.py
-├── app/routers/   batches.py · images.py · cvat.py · metrics.py · experiments.py · meta.py
-├── app/services/  pipeline.py · cvat_client.py · storage.py
-├── api-examples/  JSON mẫu (hợp đồng với Frontend)
-└── tests/         fixtures/ (tối đa 5 ảnh nhỏ)
+├── app/
+│   ├── main.py          tạo app, CORS, middleware bảo mật, khởi động (tạo/nâng cấp bảng, nạp model, khôi phục batch)
+│   ├── config.py        đọc .env ở gốc repo
+│   ├── errors.py        lỗi → {"detail": "..."}: 401 403 404 409 413 422 429 502
+│   ├── security.py      argon2id, token phiên, Fernet cho token CVAT, chống SSRF, giới hạn thư mục, lọc bí mật
+│   ├── auth.py          phiên cookie m26_session + dependency CurrentUser
+│   ├── middleware.py    chống CSRF (Origin / X-Requested-With) + header bảo mật
+│   ├── schemas.py       model Pydantic cho mọi đầu vào/đầu ra (khớp api-examples/)
+│   ├── db/              schema.sql · session.py · repo_*.py (SQL thuần, mọi truy vấn lọc theo chủ)
+│   ├── routers/         health · auth · me · batches · images · cvat · metrics · experiments
+│   └── services/        batches · runner (chạy AI nền) · pipeline (+ fake_pipeline) · storage · uploads
+│                        cvat_conn (kết nối CVAT) · cvat_client (cvat-sdk theo người dùng) · cvat_flow
+│                        measure · ai_final · models_seed · states
+├── api-examples/        00-error … 26-batch-upload.json  ← hợp đồng H2 cho Frontend
+├── scripts/             dev_db.py (tạo bảng, dữ liệu mẫu, tạo tài khoản) · check_cvat_events.py (việc A-03)
+├── postman/             collection Postman + CVAT giả để test tay (xem postman/README.md)
+└── tests/               223 test (xem docs/ban-giao-backend.md)
 ```
 
-## Chạy
+## API (26 endpoint)
+
+Công khai: **1, 19, 20**. Còn lại cần cookie phiên (thiếu → 401). Tài nguyên của người khác → 404.
+
+| # | Endpoint | # | Endpoint |
+|---|---|---|---|
+| 1 | `GET /health` | 14 | `POST /batches/{id}/cvat/upload` |
+| 2 | `POST /batches` | 15 | `POST /batches/{id}/measure` |
+| 3 | `GET /batches` | 16 | `GET /metrics/compare?batch_id=` |
+| 4 | `GET /batches/{id}` | 17 | `GET /experiments/{name}` |
+| 5 | `GET /batches/{id}/invalid` | 18 | `GET /models` |
+| 6 | `POST /batches/{id}/run` | 19 | `POST /auth/register` |
+| 7 | `GET /batches/{id}/images?risk=&sample=&page=&size=` | 20 | `POST /auth/login` |
+| 8 | `GET /images/{id}` | 21 | `POST /auth/logout` |
+| 9 | `GET /images/{id}/overlay` | 22 | `GET /auth/me` |
+| 10 | `GET /images/{id}/cvat-url?branch=pilot\|baseline` | 23 | `PUT /me/cvat` |
+| 11 | `POST /batches/{id}/cvat/push` | 24 | `GET /me/cvat` |
+| 12 | `PUT /batches/{id}/cvat/tasks` | 25 | `DELETE /me/cvat` |
+| 13 | `POST /batches/{id}/cvat/pull` | 26 | `POST /batches/upload` (P1) |
+
+JSON mẫu từng endpoint: `api-examples/` (Frontend copy sang `frontend/src/mocks/`). Tài liệu tự sinh: `/docs`.
+
+**Frontend cần biết** (đầy đủ: `docs/ban-giao-frontend.md`): gọi API với `credentials: "include"`; mọi request ghi gửi kèm header
+`X-Requested-With: m26-web` (hoặc chạy đúng origin trong `CORS_ORIGINS`); 401 → trang Đăng nhập;
+409 có chữ "Kết nối CVAT" → dẫn sang trang Kết nối CVAT.
+
+## Chạy (Windows, Git Bash, trong thư mục `backend`)
+
 ```bash
-# ở gốc repo
-copy .env.example .env               # điền CVAT_TOKEN, CVAT_PROJECT_ID (KHÔNG commit .env)
-docker compose up -d db
-
-cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-pip install -e ../pipeline            # từ việc B-08 (chạy AI thật): pip install -e "../pipeline[ai]"
-uvicorn app.main:app --reload --port 8000
-# Tài liệu API tự sinh: http://localhost:8000/docs
+# 1. PostgreSQL: docker compose up -d db (ở gốc repo) HOẶC PostgreSQL cài sẵn (xem DATABASE_URL)
+# 2. Môi trường (1 lần)
+py -3.12 -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt -e ../pipeline
+# 3. Kiểm tra
+.venv/Scripts/python -m pytest -q                       # 223 passed
+# 4. Chạy API → http://localhost:8000/docs
+.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
 ```
 
-## Ghi chú cần bổ sung khi làm
-- Cách gọi API log sự kiện của CVAT 2.76 (xác minh cùng admin ở việc A-03, SRS 8.5).
+Thiếu `CVAT_TOKEN_KEY` trong `.env` → backend **dừng ngay khi khởi động** kèm lệnh tạo khóa (SEC-06).
+
+## Biến `.env` (copy `.env.example` ở gốc repo → `.env`)
+
+| Biến | Dùng cho |
+|---|---|
+| `DATABASE_URL`, `TEST_DATABASE_URL` | PostgreSQL chính / cho pytest (pytest tự tạo DB test) |
+| `CVAT_TOKEN_KEY` | **Bắt buộc.** Khóa Fernet mã hóa token CVAT của người dùng. Mất/đổi → mọi người nối lại CVAT |
+| `CVAT_ALLOWED_HOSTS` | Server CVAT được phép nối (mặc định `cvat.edufun.ai,app.cvat.ai`) |
+| `ALLOW_INSECURE_CVAT` | `1` = cho phép `http://localhost` (CVAT cài trên máy, chỉ dev) |
+| `SESSION_COOKIE_SECURE` | `1` khi chạy HTTPS (deploy) |
+| `ALLOW_SIGNUP` | `0` = tắt tự đăng ký (tạo tài khoản bằng `scripts.dev_db --create-user`) |
+| `M26_IMPORT_ROOT` | Gốc duy nhất cho `image_dir` và ảnh tải lên (mặc định `data/import`) |
+| `CORS_ORIGINS` | Domain web demo (phân cách dấu phẩy) |
+| `M26_FAKE_PIPELINE` | `1` = hàm Pipeline chưa xong thì dùng kết quả giả; `0` khi Pipeline báo xong |
+| `CVAT_URL`, `CVAT_TOKEN` | Chỉ cho `scripts/check_cvat_events.py` (A-03). API không dùng |
+
+## Dữ liệu và tài khoản
+
+```bash
+.venv/Scripts/python -m scripts.dev_db                       # tạo/nâng cấp bảng (an toàn, chạy lại được)
+.venv/Scripts/python -m scripts.dev_db --seed                # 4 batch mẫu demo-… của demo@m26.vn (mật khẩu in 1 lần)
+.venv/Scripts/python -m scripts.dev_db --clear-demo          # xóa dữ liệu mẫu, giữ dữ liệu thật
+.venv/Scripts/python -m scripts.dev_db --create-user a@b.vn  # tạo tài khoản (mật khẩu ngẫu nhiên in 1 lần)
+.venv/Scripts/python -m scripts.check_cvat_events            # A-03: token có tải được log sự kiện CVAT không
+```
+
+Xem/sửa dữ liệu bằng pgAdmin: database `m26`, user `m26`. Bảng `cvat_connections.token_enc` là bản mã –
+token gốc không bao giờ nằm trong DB.
+
+## Quy tắc
+
+- Chỉ `from m26pipeline import ...`; ngoại lệ `m26pipeline.types`, `m26pipeline.config` (SRS 6.2).
+- Mọi truy vấn batch/ảnh/task/chỉ số dùng `get_owned(…, user_id)`; `get_any` chỉ cho việc chạy nền.
+- Endpoint dùng DB qua `conn: Conn` (commit trước khi trả phản hồi) và người dùng qua `user: CurrentUser`.
+- Đổi bảng → sửa `app/db/schema.sql` (thêm cột bằng `ADD COLUMN IF NOT EXISTS`) **và** SRS 6.4.
+- Không log/trả mật khẩu, cookie, token. Lỗi từ CVAT đi qua `redact`.
+
+## Deploy demo (HTTPS bắt buộc – NFR-11)
+
+1. Máy demo: Python 3.12, PostgreSQL, repo + `.env` riêng (tự điền, không gửi qua chat); sao lưu `CVAT_TOKEN_KEY` an toàn.
+2. Copy `data/outputs/`, `data/splits/`, `data/processed/gt_coco_*.json`, `models/` nếu cần.
+3. `.env`: `SESSION_COOKIE_SECURE=1`, `CORS_ORIGINS=https://<web demo>`, `ALLOW_SIGNUP=0` nếu demo công khai.
+4. Chạy `uvicorn app.main:app --host 127.0.0.1 --port 8000` sau một reverse proxy HTTPS (Caddy, hoặc Cloudflare Tunnel cho domain demo).
+5. Kiểm tra từ máy khác: `GET https://<api>/health` → 200; đăng nhập → cookie có `Secure`.

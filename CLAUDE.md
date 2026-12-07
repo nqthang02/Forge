@@ -44,7 +44,7 @@ Ba điểm phải làm tốt nhất:
 | Thư mục | Phụ trách | Ghi chú |
 |---|---|---|
 | `pipeline/` (package `m26pipeline`) | **Người làm Pipeline** (chủ của phiên Claude này) | AI pipeline, QC, metrics, fine-tune |
-| `backend/` | Nhóm Backend | FastAPI + PostgreSQL, 18 API theo SRS 6.3, gọi `m26pipeline` |
+| `backend/` | Nhóm Backend | FastAPI + PostgreSQL, 26 API theo SRS 6.3 (có tài khoản web, SRS 2.5/4.1), gọi `m26pipeline` |
 | `frontend/` | Nhóm Frontend | React + Vite, 3–4 trang: Batch, Phân loại, So sánh (+ Tổng quan) |
 | `cvat/`, `experiments/` | Pipeline | Nhãn CVAT, hướng dẫn annotator, kết quả thí nghiệm |
 
@@ -53,7 +53,7 @@ Ba điểm phải làm tốt nhất:
 - Backend chỉ import từ `m26pipeline` (11 hàm + tiện ích trong `pipeline/m26pipeline/__init__.py`, hợp đồng 1.1.0).
 - **SRS chung của nhóm: `docs/SRS_M26.md`** (API, bảng DB, quy ước CVAT, chỉ số). Làm khác SRS thì sửa SRS trước, báo nhóm.
 - Backend/frontend **giữ đơn giản**: không Alembic, không R2, không hàng đợi. Database: **PostgreSQL 16** (docker compose, `DATABASE_URL` trong `.env`), chỉ Backend ghi DB; Pipeline không đụng DB.
-- CVAT server `cvat.edufun.ai` = **v2.76.0** (2026-12-06) → `cvat-sdk==2.76.0`. Backend tự động qua `cvat-sdk` (mỗi batch: pilot_h1/h2 (Đỏ+Vàng), baseline_h1/h2, review_green; ảnh Xanh tự nhận – SRS 8.2), luôn có đường làm tay dự phòng.
+- CVAT server `cvat.edufun.ai` = **v2.76.0** (2026-12-06) → `cvat-sdk==2.76.0`. Mỗi người dùng web tự nối CVAT của mình (token mã hóa trong DB); Backend tạo task qua `cvat-sdk` trong tài khoản đó: `pilot_red/yellow/green` + `baseline` (chỉ batch thí nghiệm, nửa `baseline_half`) – SRS 4.1 mục 8.2; luôn có đường làm tay dự phòng.
 - Frontend **không làm công cụ vẽ mask**; sửa nhãn làm trong CVAT, web chỉ mở link.
 
 ## 4. Quy ước dữ liệu (đã chốt)

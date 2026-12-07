@@ -1,0 +1,8 @@
+{
+  "method": "DELETE",
+  "path": "/me/cvat",
+  "status_code": 204,
+  "request": null,
+  "response": null,
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Xóa kết nối (xóa token đã mã hóa). Nên nhắc người dùng thu hồi token trên CVAT nếu không dùng nữa."
+}

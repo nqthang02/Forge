@@ -1,0 +1,60 @@
+"""CvatClient theo người dùng (SRS 2.5 FR-B17)."""
+import pytest
+
+from app.errors import BadGateway, Conflict
+from app.services import cvat_client
+from app.services.cvat_client import CvatAuthError, SdkCvatClient, parse_events
+
+
+def test_for_user_requires_connection(client, db, fake_cvat):
+    with pytest.raises(Conflict, match="Kết nối CVAT"):
+        cvat_client.for_user(db, client.user["id"])
+
+
+def test_for_user_uses_own_token(two_users, db, fake_cvat, connect_cvat):
+    a, b = two_users
+    ta, tb = connect_cvat(a), connect_cvat(b)
+    ca, cb = cvat_client.for_user(db, a.user["id"]), cvat_client.for_user(db, b.user["id"])
+    assert (ca.token, cb.token) == (ta, tb) and ca.url == "https://cvat.edufun.ai"
+
+
+def test_fake_project_created_once(fake_cvat):
+    c = fake_cvat.factory("https://cvat.edufun.ai", "t1")
+    assert c.ensure_project("M26", []) == c.ensure_project("M26", [])
+    assert fake_cvat.factory("https://cvat.edufun.ai", "t2").ensure_project("M26", []) != 0
+
+
+def test_fake_other_owner_cannot_read(fake_cvat):
+    from app.errors import Invalid
+
+    tid = fake_cvat.factory("u", "t1").create_task("x", 1, ["a.jpg"])
+    with pytest.raises(Invalid):
+        fake_cvat.factory("u", "t2").get_jobs(tid)
+
+
+class _Boom(Exception):
+    def __init__(self, status, msg):
+        super().__init__(msg)
+        self.status = status
+
+
+def test_sdk_errors_mapped_and_redacted(caplog):
+    c = SdkCvatClient("https://cvat.edufun.ai", "SIEU-BI-MAT-123456")
+    with pytest.raises(CvatAuthError):
+        c._call("x", lambda: (_ for _ in ()).throw(_Boom(401, "unauthorized")))
+    with pytest.raises(BadGateway) as e:
+        c._call("tạo task", lambda: (_ for _ in ()).throw(_Boom(500, "lỗi với token SIEU-BI-MAT-123456")))
+    assert "SIEU-BI-MAT-123456" not in str(e.value) and "SIEU-BI-MAT-123456" not in caplog.text
+
+
+def test_parse_events_formats():
+    assert parse_events(b'[{"a": 1}]') == [{"a": 1}]
+    assert parse_events(b'{"a": 1}\n{"a": 2}\n') == [{"a": 1}, {"a": 2}]
+    assert parse_events(b"scope,timestamp\nclick:element,2026-12-06T10:00:00Z\n") == [
+        {"scope": "click:element", "timestamp": "2026-12-06T10:00:00Z"}]
+    assert parse_events(b"") == []
+
+
+def test_labels_file():
+    names = [l["name"] for l in cvat_client.labels()]
+    assert names == ["pedestrian", "rider", "car", "truck", "bus", "train", "motorcycle", "bicycle"]

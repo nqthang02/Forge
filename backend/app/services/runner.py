@@ -1,0 +1,77 @@
+"""Chạy AI ở nền cho một batch (SRS FR-B02, NFR-04).
+
+- Mỗi ảnh một transaction: xóa predictions cũ → ghi mới → cập nhật ảnh + tiến độ. Tắt server giữa chừng
+  không làm hỏng DB; chạy lại chỉ chạy ảnh chưa có kết quả (không nhân đôi predictions).
+- Lỗi 1 ảnh: ghi images.error, chạy tiếp. Mọi ảnh lỗi hoặc lỗi chung → batch failed.
+- Khởi động server: batch còn ai_running (bị cắt ngang) → failed, error = "server_restarted".
+"""
+from __future__ import annotations
+
+import logging
+
+from app.config import get_settings
+from app.db import repo_batches, repo_images
+from app.db.session import connect
+from app.services import pipeline, states, storage
+
+log = logging.getLogger("m26.runner")
+
+RESTARTED = "server_restarted"
+
+
+def _progress(conn, batch_id: int) -> None:
+    conn.execute(
+        "update batches set progress_done = %s, updated_at = now() where id = %s",
+        (repo_images.count_done(conn, batch_id), batch_id),
+    )
+
+
+def run_batch(batch_id: int) -> None:
+    with connect(get_settings().database_url) as conn:
+        try:
+            batch = repo_batches.get_any(conn, batch_id)
+            # Chạy lại: xóa lỗi cũ để ảnh lỗi được thử lại
+            conn.execute("update images set error = null where batch_id = %s and risk is null", (batch_id,))
+            _progress(conn, batch_id)
+            conn.commit()
+            todo = repo_images.pending(conn, batch_id)
+        except Exception as e:  # lỗi chung trước khi chạy ảnh nào
+            conn.rollback()
+            log.exception("Batch %s: lỗi khi chuẩn bị chạy AI", batch_id)
+            states.set_status(conn, batch_id, "failed", f"Lỗi chuẩn bị: {e}"[:500])
+            conn.commit()
+            return
+
+        for img in todo:
+            try:
+                overlay = storage.overlay_path(batch_id, img["file_name"])
+                qc, size = pipeline.process_image(
+                    img["path"], batch["model_version"], batch["qc_model"], batch["thresholds"], overlay
+                )
+                repo_images.save_result(conn, img["id"], qc, size, overlay)
+            except Exception as e:  # noqa: BLE001 – lỗi 1 ảnh: ghi lại, chạy tiếp
+                conn.rollback()
+                log.warning("Batch %s, ảnh %s lỗi: %s", batch_id, img["file_name"], e)
+                repo_images.save_error(conn, img["id"], f"{type(e).__name__}: {e}")
+            _progress(conn, batch_id)
+            conn.commit()
+
+        ok = conn.execute(
+            "select count(*) n from images where batch_id = %s and valid and risk is not null", (batch_id,)
+        ).fetchone()["n"]
+        if ok == 0 and batch["progress_total"] > 0:
+            states.set_status(conn, batch_id, "failed", "Mọi ảnh đều lỗi khi chạy AI – xem images.error")
+        else:
+            states.set_status(conn, batch_id, "ai_done")
+        conn.commit()
+
+
+def recover_interrupted(conn) -> int:
+    """Batch còn ai_running khi server khởi động → failed (cho phép Chạy AI lại)."""
+    rows = conn.execute(
+        "update batches set status = 'failed', error = %s, updated_at = now() where status = 'ai_running' returning id",
+        (RESTARTED,),
+    ).fetchall()
+    if not conn.autocommit:
+        conn.commit()
+    return len(rows)

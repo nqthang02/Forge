@@ -1,0 +1,27 @@
+{
+  "method": "GET",
+  "path": "/batches/{id}/images?risk=red&sample=true&page=1&size=24",
+  "request": null,
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Sắp qc_score tăng dần. risk, sample tùy chọn; page mặc định 1; size mặc định 24, tối đa 100. Cần status >= ai_done",
+  "response": {
+    "total": 12,
+    "page": 1,
+    "size": 24,
+    "items": [
+      {
+        "id": 501,
+        "file_name": "b1c66a42-6f7d68ca.jpg",
+        "risk": "red",
+        "qc_score": 0.31,
+        "reasons": [
+          "suspect_box",
+          "low_box_mask_iou"
+        ],
+        "object_count": 9,
+        "night": false,
+        "in_review_sample": true,
+        "overlay_url": "/images/501/overlay"
+      }
+    ]
+  }
+}

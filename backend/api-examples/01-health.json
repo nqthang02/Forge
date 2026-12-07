@@ -1,0 +1,15 @@
+{
+  "method": "GET",
+  "path": "/health",
+  "request": null,
+  "response": {
+    "status": "ok",
+    "contract_version": "1.1.0",
+    "allow_signup": true,
+    "cvat_allowed_hosts": [
+      "cvat.edufun.ai",
+      "app.cvat.ai"
+    ]
+  },
+  "note": "Công khai (không cần đăng nhập). allow_signup=false → ẩn nút Đăng ký. cvat_allowed_hosts → danh sách chọn ở trang Kết nối CVAT."
+}

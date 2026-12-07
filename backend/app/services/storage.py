@@ -1,0 +1,87 @@
+"""Đường dẫn và file trong data/ (SRS 6.2, 9.2). Mọi đường dẫn tính từ Settings.data_dir."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from m26pipeline import config as pcfg
+from app.config import get_settings
+from app.errors import Invalid, NotFound
+
+IMAGE_EXTS = {".jpg", ".jpeg", ".png"}
+
+
+def data_dir() -> Path:
+    return get_settings().data_dir
+
+
+def _read_lines(path: Path) -> list[str]:
+    return [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+
+def split_files(split: str) -> list[str]:
+    """Đường dẫn tuyệt đối các ảnh của một split (data/splits/<split>.txt + thư mục ảnh của split)."""
+    txt = data_dir() / "splits" / f"{split}.txt"
+    if not txt.is_file():
+        raise NotFound(f"Chưa có danh sách split {split} ({txt.name}) – chạy p1_prepare_data.py của Pipeline")
+    image_dir = Path(pcfg.SPLIT_IMAGE_DIRS[split])
+    return [str(image_dir / name) for name in _read_lines(txt)]
+
+
+def split_image_dir(split: str) -> str:
+    return str(pcfg.SPLIT_IMAGE_DIRS[split])
+
+
+def dir_files(image_dir: str) -> list[str]:
+    """Ảnh .jpg/.jpeg/.png trong thư mục (không đệ quy), sắp theo tên."""
+    d = Path(image_dir)
+    # SEC-08: thông báo lỗi chỉ nêu tên thư mục, không lộ đường dẫn tuyệt đối trên server
+    if not d.is_dir():
+        raise Invalid(f"Không có thư mục ảnh: {d.name}")
+    files = sorted(str(p) for p in d.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
+    if not files:
+        raise Invalid(f"Thư mục không có ảnh .jpg/.png: {d.name}")
+    return files
+
+
+def gold_names() -> set[str]:
+    """Tên ảnh test vàng (gold_calib + gold_report) – cấm dùng trong batch thường (lý do test_leak)."""
+    names: set[str] = set()
+    for split in ("gold_calib", "gold_report"):
+        txt = data_dir() / "splits" / f"{split}.txt"
+        if txt.is_file():
+            names |= set(_read_lines(txt))
+    return names
+
+
+def halves() -> dict[str, str] | None:
+    """Tên ảnh → 'H1'/'H2' từ data/splits/experiment_H1.txt, experiment_H2.txt (SRS 9.2). Thiếu file → None."""
+    files = {h: data_dir() / "splits" / f"experiment_{h}.txt" for h in ("H1", "H2")}
+    if not all(p.is_file() for p in files.values()):
+        return None
+    return {name: h for h, p in files.items() for name in _read_lines(p)}
+
+
+def gt_coco_path(split: str | None) -> Path | None:
+    """GT COCO của split (data/processed/gt_coco_<split>.json); batch từ thư mục ảnh → None."""
+    if not split:
+        return None
+    p = data_dir() / "processed" / f"gt_coco_{split}.json"
+    return p if p.is_file() else None
+
+
+def overlay_path(batch_id: int, file_name: str) -> Path:
+    p = data_dir() / "outputs" / str(batch_id) / "overlay" / f"{Path(file_name).stem}.png"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def coco_path(batch_id: int, kind: str) -> Path:
+    p = data_dir() / "outputs" / str(batch_id) / f"coco_{kind}.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def export_paths(batch_id: int, kind: str) -> tuple[Path, Path]:
+    d = data_dir() / "cvat_exports" / str(batch_id)
+    d.mkdir(parents=True, exist_ok=True)
+    return d / f"{kind}_annotations.json", d / f"{kind}_events.json"

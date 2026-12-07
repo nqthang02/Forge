@@ -1,0 +1,47 @@
+{
+  "method": null,
+  "path": null,
+  "request": null,
+  "response": {
+    "401": {
+      "detail": "Chưa đăng nhập"
+    },
+    "403": {
+      "detail": "Nguồn gửi không hợp lệ"
+    },
+    "403_header": {
+      "detail": "Thiếu header X-Requested-With"
+    },
+    "403_signup": {
+      "detail": "Đăng ký đang tắt – liên hệ người quản lý để được cấp tài khoản"
+    },
+    "404": {
+      "detail": "Không có batch 999"
+    },
+    "409": {
+      "detail": "Batch 3 đang ở trạng thái ai_running, cần failed hoặc validated"
+    },
+    "409_cvat": {
+      "detail": "Chưa kết nối CVAT hoặc token đã hỏng – vào trang Kết nối CVAT"
+    },
+    "409_email": {
+      "detail": "Email đã được dùng"
+    },
+    "413": {
+      "detail": "File quá 50 MB"
+    },
+    "413_image": {
+      "detail": "Ảnh a.jpg quá 15 MB"
+    },
+    "422": {
+      "detail": "Dữ liệu không hợp lệ – split: Input should be 'experiment', 'gold_calib', 'gold_report' or 'train'"
+    },
+    "429": {
+      "detail": "Đăng nhập sai quá nhiều lần – thử lại sau 15 phút"
+    },
+    "502": {
+      "detail": "Không kết nối được CVAT – kiểm tra URL hoặc thử lại sau"
+    }
+  },
+  "note": "Mọi lỗi có dạng {\"detail\": \"...\"}. 401 → chuyển trang Đăng nhập. 404 cũng dùng cho tài nguyên của người khác. 409_cvat → khóa nút Đẩy, dẫn sang trang Kết nối CVAT. 502 → gợi ý đường làm tay. Frontend rẽ nhánh theo MÃ HTTP; chỉ dùng detail để hiển thị. Riêng 409 cần phân biệt: detail chứa 'Kết nối CVAT' → dẫn sang trang Kết nối CVAT, còn lại là sai trạng thái batch (tải lại batch). Danh sách mã lỗi theo từng endpoint: docs/ban-giao-frontend.md mục 5."
+}
