@@ -7,20 +7,18 @@ Pipeline quản lý thư mục này.
 | `labels.json` | Danh sách nhãn dán vào ô *Labels → Raw* khi tạo task trên CVAT (Pilot và Baseline dùng chung) |
 | `huong-dan-annotator.md` | Hướng dẫn cho người gán nhãn khi làm thí nghiệm |
 
-## Task mỗi batch (chi tiết: `docs/SRS_M26.md` mục 8.2)
-Ảnh hợp lệ chia 2 nửa H1/H2 (xen kẽ theo `qc_score`) để chia chéo 2 annotator.
+## Task mỗi batch (SRS 4.1 mục 8.2 – mô hình người dùng cá nhân, Backend 2.5)
+Mỗi người dùng web tự nối CVAT của mình; Backend tạo task **trong tài khoản CVAT của chủ batch**, mỗi task 1 job.
 
-| Task | Ảnh | Nhãn gợi ý | Người làm |
+| Task | Ảnh | Nhãn gợi ý | Ai làm |
 |---|---|---|---|
-| `<batch>_pilot_h1` / `_pilot_h2` | Ảnh **Đỏ + Vàng** của nửa đó, rủi ro nhất trước | Có (COCO từ `m26pipeline.to_coco`) | B / A – **sửa** mask |
-| `<batch>_baseline_h1` / `_baseline_h2` | **Mọi** ảnh của nửa đó | Không | A / B – **vẽ tay**, không dùng AI |
-| `<batch>_review_green` | Ảnh Xanh thuộc mẫu duyệt | Có | Người duyệt |
+| `<batch>_pilot_red` / `_pilot_yellow` / `_pilot_green` | Ảnh Đỏ / Vàng / Xanh (batch thí nghiệm: chỉ nửa Pilot), rủi ro nhất trước | Có (`m26pipeline.to_coco`) | Chủ batch – **sửa** mask; Xanh chỉ xem ảnh mẫu duyệt |
+| `<batch>_baseline` | **Chỉ batch thí nghiệm**: nửa `baseline_half` (H1 hoặc H2, file `data/splits/experiment_H1/H2.txt`) | Không | Chủ batch – **vẽ tay**, không dùng AI |
 
-- Ảnh Xanh còn lại được **tự nhận** (không ai sửa).
-- Task rỗng thì không tạo. Mỗi task 1 job.
-- Khi tạo task tay: **Advanced → Sorting method = Predefined**, upload ảnh đúng thứ tự trong `data/outputs/scripts/p3/<batch>/tasks/<kind>.txt`.
-- Trước khi làm thật: import thử 1 file `<kind>_coco.json` (COCO 1.0) xem CVAT có nhận các khóa thừa `score`, `p_wrong` không.
-- Nhãn kiểu `any` để task Pilot nhận mask và task Baseline vẽ được polygon.
-- Project `M26` trên CVAT dùng `labels.json`; id project ghi vào `CVAT_PROJECT_ID` trong `.env`.
+- Thí nghiệm: người A tạo batch `experiment` với `baseline_half = H1`, người B với `H2` → mỗi ảnh có cả Baseline lẫn
+  Pilot, không ai làm một ảnh hai lần. Hướng dẫn cho người làm: `huong-dan-annotator.md`.
+- Cổng D: chủ batch **tự duyệt** (mọi ảnh Đỏ + ảnh mẫu duyệt; toàn bộ Xanh nếu mẫu Xanh lỗi > 5%).
+- Màu không có ảnh thì không tạo task. Đường làm tay: tạo task theo đúng tên trên rồi nhập id task trên web (#12).
+- Nhãn `labels.json` kiểu `any` để task Pilot nhận mask và task Baseline vẽ được polygon.
 
 Import/export dùng định dạng **COCO 1.0**.
