@@ -22,6 +22,14 @@ TEST_DB_URL = (
     or (dotenv_values(_REPO_ENV).get("TEST_DATABASE_URL") if _REPO_ENV.is_file() else None)
     or "postgresql://m26:m26@localhost:5432/m26_test"
 )
+# Test TRUNCATE mọi bảng → chặn trỏ nhầm vào DB thật (nhất là DB cloud dùng chung cả nhóm)
+_REAL_DB_URL = os.getenv("DATABASE_URL") or (dotenv_values(_REPO_ENV).get("DATABASE_URL") if _REPO_ENV.is_file() else None)
+if _REAL_DB_URL and TEST_DB_URL.split("?")[0] == _REAL_DB_URL.split("?")[0]:
+    raise RuntimeError("TEST_DATABASE_URL trùng DATABASE_URL – test sẽ XÓA dữ liệu thật. Đặt DB test riêng trong .env")
+_TEST_HOST = (__import__("urllib.parse", fromlist=["urlsplit"]).urlsplit(TEST_DB_URL).hostname or "").lower()
+if _TEST_HOST not in ("localhost", "127.0.0.1", "::1") and os.getenv("M26_ALLOW_REMOTE_TEST_DB") != "1":
+    raise RuntimeError(f"TEST_DATABASE_URL trỏ tới máy khác ({_TEST_HOST}) – test sẽ XÓA dữ liệu ở đó. "
+                       "Dùng PostgreSQL trên máy mình (hoặc đặt M26_ALLOW_REMOTE_TEST_DB=1 nếu chắc chắn)")
 os.environ["DATABASE_URL"] = TEST_DB_URL
 os.environ.setdefault("M26_FAKE_PIPELINE", "1")
 os.environ["CVAT_URL"] = "http://cvat.invalid"  # test không gọi CVAT thật
