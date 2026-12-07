@@ -105,12 +105,13 @@ def _branch_metrics(ev: dict | None, sums: list[dict]) -> dict | None:
     clicks = sum(int(s["clicks"] or 0) for s in sums)
     n = ev["objects"]
     annotators = sorted({a for s in sums for a in (s["annotators"] or []) if a})
+    has_log = bool(sums)  # không có dòng log nào → chưa đo được (null), không phải 0 giây/0 click
     return {
         "miou": round(ev["miou"], 3) if ev["miou"] is not None else None,
-        "clicks_per_object": round(clicks / n, 1) if n else None,
-        "seconds_per_object": round(secs / n, 1) if n else None,
+        "clicks_per_object": round(clicks / n, 1) if n and has_log else None,
+        "seconds_per_object": round(secs / n, 1) if n and has_log else None,
         "objects": n, "annotators": annotators,
-        "_spo": secs / n if n else None,  # chưa làm tròn, để tính time saved
+        "_spo": secs / n if n and has_log else None,  # chưa làm tròn, để tính time saved
     }
 
 
@@ -149,9 +150,10 @@ def compare(conn, batch: dict) -> dict:
     by_risk = {}
     for r in ("red", "yellow", "green"):
         k = f"pilot_{r}"
-        secs = sum(float(s["seconds"] or 0) for s in sums if s["kind"] == k)
+        rows = [s for s in sums if s["kind"] == k]
+        secs = sum(float(s["seconds"] or 0) for s in rows)
         n = kind_objs.get(k, 0)
-        by_risk[r] = {"seconds_per_object": round(secs / n, 1) if n else None}
+        by_risk[r] = {"seconds_per_object": round(secs / n, 1) if n and rows else None}
 
     per_class: dict[str, dict] = {}
     for branch, ev in (("pilot", evs.get("pilot")), ("baseline", evs.get("baseline") if source and source["kind"] == "this_batch" else None)):

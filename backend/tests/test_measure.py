@@ -105,6 +105,21 @@ def test_zero_objects_no_division_error(ready, db, make_split):
     assert r["branches"]["pilot"]["seconds_per_object"] is None and r["time_saved_pct"] is None
 
 
+def test_no_event_log_gives_null_not_zero(ready, db, make_split):
+    """Log sự kiện rỗng → clicks/giây/object = null (chưa đo được), không phải 0; time saved = null."""
+    bid = _pushed(ready, make_split)
+    for t in ready.get(f"/batches/{bid}").json()["cvat_tasks"]:
+        r = ready.post(f"/batches/{bid}/cvat/upload", data={"kind": t["kind"]},
+                       files={"annotations": ("a.json", _coco([], 0)), "events": ("e.json", b"[]")})
+        assert r.status_code == 200, r.text
+    ready.post(f"/batches/{bid}/measure")
+    r = ready.get(f"/metrics/compare?batch_id={bid}").json()
+    for br in ("baseline", "pilot"):
+        assert r["branches"][br]["clicks_per_object"] is None and r["branches"][br]["seconds_per_object"] is None
+    assert r["time_saved_pct"] is None
+    assert all(v["seconds_per_object"] is None for v in r["pilot_by_risk"].values())
+
+
 def test_compare_and_measure_state_409(ready, db, make_split):
     bid = _pushed(ready, make_split)
     assert ready.get(f"/metrics/compare?batch_id={bid}").status_code == 409
