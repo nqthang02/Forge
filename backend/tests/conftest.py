@@ -2,7 +2,8 @@
 
 - Database test: TEST_DATABASE_URL (mặc định postgresql://m26:m26@localhost:5432/m26_test), tự tạo nếu chưa có.
 - Mỗi test bắt đầu với bảng trống (TRUNCATE ... RESTART IDENTITY).
-- `tmp_data_dir`: thư mục data/ tạm, đặt vào M26_DATA_DIR.
+- `tmp_data_dir`: thư mục data/ tạm, đặt vào M26_DATA_DIR – **tự bật cho mọi test** (DB test đánh lại id từ 1,
+  nếu ghi vào data/ thật sẽ đè data/outputs/<id>/ của batch thật).
 """
 from __future__ import annotations
 
@@ -78,7 +79,7 @@ def _fresh_settings():
     get_settings.cache_clear()
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def tmp_data_dir(tmp_path: Path, monkeypatch) -> Path:
     data = tmp_path / "data"
     data.mkdir()
