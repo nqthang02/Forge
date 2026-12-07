@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-12-05T21:39:12+00:00",
+  "model_version": "v0",
+  "split": "gold_calib",
+  "pipeline_miou": 0.535,
+  "oracle_miou": 0.8222,
+  "per_class": {
+    "pedestrian": {
+      "pipeline": 0.365,
+      "oracle": 0.7803
+    },
+    "rider": {
+      "pipeline": 0.1553,
+      "oracle": 0.6116
+    },
+    "car": {
+      "pipeline": 0.7334,
+      "oracle": 0.8321
+    },
+    "truck": {
+      "pipeline": 0.1591,
+      "oracle": 0.8436
+    },
+    "bus": {
+      "pipeline": 0.3973,
+      "oracle": 0.9049
+    },
+    "train": {
+      "pipeline": 0.0,
+      "oracle": 0.3822
+    },
+    "motorcycle": {
+      "pipeline": 0.3688,
+      "oracle": 0.8506
+    },
+    "bicycle": {
+      "pipeline": 0.0,
+      "oracle": 0.7311
+    }
+  },
+  "note": "Box GT = vùng liền nhau cùng lớp khi dùng nhãn semantic (xấp xỉ khi hai vật chạm nhau)."
+}

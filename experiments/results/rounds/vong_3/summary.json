@@ -1,0 +1,243 @@
+{
+  "generated_at": "2026-12-07T05:37:33+00:00",
+  "process": "sơ đồ chốt 07/12 (fine-tune 3 điểm)",
+  "rounds_done": 3,
+  "active_model": "v4",
+  "active_qc": "qc-4",
+  "thresholds_from_seed": {
+    "learned_red_below": 0.3729,
+    "learned_green_from": 0.5076
+  },
+  "v0_card": {
+    "miou": 0.5286,
+    "hard_miou": 0.125,
+    "classes_found": 7,
+    "sam_oracle_miou": 0.8218,
+    "per_class": {
+      "bicycle": 0.0104,
+      "bus": 0.3645,
+      "car": 0.74,
+      "motorcycle": 0.318,
+      "pedestrian": 0.3581,
+      "rider": 0.1035,
+      "train": 0.0,
+      "truck": 0.193
+    }
+  },
+  "table": [
+    {
+      "round": 0,
+      "model": "v1",
+      "qc": "qc-1",
+      "candidate": "v1",
+      "candidate_miou": 0.6141,
+      "candidate_hard_miou": 0.1524,
+      "candidate_sam_oracle": 0.871,
+      "accepted": true,
+      "test_risk": {
+        "images": 200,
+        "truly_bad_pct": 43.5,
+        "red": {
+          "images": 39,
+          "pct": 19.5,
+          "miou": 0.5127
+        },
+        "yellow": {
+          "images": 72,
+          "pct": 36.0,
+          "miou": 0.6171
+        },
+        "green": {
+          "images": 89,
+          "pct": 44.5,
+          "miou": 0.6562
+        },
+        "need_human_pct": 55.5
+      },
+      "batch": null,
+      "gd3": null
+    },
+    {
+      "round": 1,
+      "model": "v2",
+      "qc": "qc-2",
+      "candidate": "v2",
+      "candidate_miou": 0.6288,
+      "candidate_hard_miou": 0.1316,
+      "candidate_sam_oracle": 0.8693,
+      "accepted": true,
+      "test_risk": {
+        "images": 200,
+        "truly_bad_pct": 40.0,
+        "red": {
+          "images": 44,
+          "pct": 22.0,
+          "miou": 0.5083
+        },
+        "yellow": {
+          "images": 65,
+          "pct": 32.5,
+          "miou": 0.6337
+        },
+        "green": {
+          "images": 91,
+          "pct": 45.5,
+          "miou": 0.6835
+        },
+        "need_human_pct": 54.5
+      },
+      "batch": {
+        "images": 300,
+        "truly_bad_pct": 51.2,
+        "red": {
+          "images": 94,
+          "pct": 31.3,
+          "miou": 0.3903
+        },
+        "yellow": {
+          "images": 117,
+          "pct": 39.0,
+          "miou": 0.5735
+        },
+        "green": {
+          "images": 89,
+          "pct": 29.7,
+          "miou": 0.646
+        },
+        "need_human_pct": 70.3,
+        "objects": 4495
+      },
+      "gd3": {
+        "images_confirmed": 216,
+        "images_auto_accepted": 84,
+        "ai_objects_wrong_fixed": 2707,
+        "gate_d_green_sample_error_pct": 62.5,
+        "green_leak_error_pct": 59.9,
+        "note": "Mô phỏng: người sửa = nhãn GT BDD100K; không có thời gian/click",
+        "gate_d_alert": true
+      }
+    },
+    {
+      "round": 2,
+      "model": "v3",
+      "qc": "qc-3",
+      "candidate": "v3",
+      "candidate_miou": 0.6163,
+      "candidate_hard_miou": 0.1569,
+      "candidate_sam_oracle": 0.8694,
+      "accepted": true,
+      "test_risk": {
+        "images": 200,
+        "truly_bad_pct": 42.0,
+        "red": {
+          "images": 34,
+          "pct": 17.0,
+          "miou": 0.4885
+        },
+        "yellow": {
+          "images": 81,
+          "pct": 40.5,
+          "miou": 0.6183
+        },
+        "green": {
+          "images": 85,
+          "pct": 42.5,
+          "miou": 0.6654
+        },
+        "need_human_pct": 57.5
+      },
+      "batch": {
+        "images": 300,
+        "truly_bad_pct": 67.6,
+        "red": {
+          "images": 282,
+          "pct": 94.0,
+          "miou": 0.4196
+        },
+        "yellow": {
+          "images": 18,
+          "pct": 6.0,
+          "miou": 0.4335
+        },
+        "green": {
+          "images": 0,
+          "pct": 0.0,
+          "miou": null
+        },
+        "need_human_pct": 100.0,
+        "objects": 6049
+      },
+      "gd3": {
+        "images_confirmed": 300,
+        "images_auto_accepted": 0,
+        "ai_objects_wrong_fixed": 4845,
+        "gate_d_green_sample_error_pct": 0.0,
+        "green_leak_error_pct": 0.0,
+        "note": "Mô phỏng: người sửa = nhãn GT BDD100K; không có thời gian/click",
+        "gate_d_alert": false,
+        "gate_d_escalated_all_green": false
+      }
+    },
+    {
+      "round": 3,
+      "model": "v4",
+      "qc": "qc-4",
+      "candidate": "v4",
+      "candidate_miou": 0.6455,
+      "candidate_hard_miou": 0.1887,
+      "candidate_sam_oracle": 0.8743,
+      "accepted": true,
+      "test_risk": {
+        "images": 200,
+        "truly_bad_pct": 39.0,
+        "red": {
+          "images": 23,
+          "pct": 11.5,
+          "miou": 0.4995
+        },
+        "yellow": {
+          "images": 68,
+          "pct": 34.0,
+          "miou": 0.6043
+        },
+        "green": {
+          "images": 109,
+          "pct": 54.5,
+          "miou": 0.702
+        },
+        "need_human_pct": 45.5
+      },
+      "batch": {
+        "images": 300,
+        "truly_bad_pct": 55.0,
+        "red": {
+          "images": 121,
+          "pct": 40.3,
+          "miou": 0.5122
+        },
+        "yellow": {
+          "images": 179,
+          "pct": 59.7,
+          "miou": 0.5261
+        },
+        "green": {
+          "images": 0,
+          "pct": 0.0,
+          "miou": null
+        },
+        "need_human_pct": 100.0,
+        "objects": 5595
+      },
+      "gd3": {
+        "images_confirmed": 300,
+        "images_auto_accepted": 0,
+        "ai_objects_wrong_fixed": 4230,
+        "gate_d_green_sample_error_pct": 0.0,
+        "green_leak_error_pct": 0.0,
+        "note": "Mô phỏng: người sửa = nhãn GT BDD100K; không có thời gian/click",
+        "gate_d_alert": false,
+        "gate_d_escalated_all_green": false
+      }
+    }
+  ]
+}

@@ -21,6 +21,8 @@ ai = [
     "ultralytics>=8.3",     # dùng cho CẢ YOLO-World và SAM2 (dễ cài trên Windows và Kaggle)
     "pycocotools",
     "opencv-python",
+    "scikit-learn",          # model chấm nhãn Cổng C (Phần 5)
+    "joblib",
 ]
 dev = ["pytest>=8.0"]
 

@@ -84,6 +84,8 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+# File khóa tạm của Word/Excel khi đang mở tài liệu
+~$*
 
 # Cache cài đặt (pip, file tạm) đặt trên ổ D
 .cache/

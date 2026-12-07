@@ -1,0 +1,30 @@
+{
+  "v0": {
+    "miou": 0.5222,
+    "per_class": {
+      "bicycle": 0.0311,
+      "bus": 0.3459,
+      "car": 0.7467,
+      "motorcycle": 0.1993,
+      "pedestrian": 0.3498,
+      "rider": 0.0,
+      "train": 0.0,
+      "truck": 0.221
+    }
+  },
+  "v1cpu": {
+    "miou": 0.5504,
+    "per_class": {
+      "bicycle": 0.0,
+      "bus": 0.3683,
+      "car": 0.8158,
+      "motorcycle": 0.0,
+      "pedestrian": 0.3156,
+      "rider": 0.0,
+      "train": 0.0,
+      "truck": 0.1794
+    }
+  },
+  "note": "Bản THỬ trên CPU (300 ảnh, 3 epoch) để kiểm tra trọn vòng; v1 chính thức chạy trên Kaggle (1.500 ảnh, 30 epoch).",
+  "active": "v1cpu"
+}

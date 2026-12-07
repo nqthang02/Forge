@@ -1,0 +1,81 @@
+{
+  "round": 0,
+  "model": "v1",
+  "qc_model": "qc-1",
+  "qc_auc_cv": 0.8729,
+  "qc_wrong_rate_seed": 0.6948,
+  "thresholds_from_seed": {
+    "learned_red_below": 0.3729,
+    "learned_green_from": 0.5076
+  },
+  "v1_card": {
+    "miou": 0.6141,
+    "hard_miou": 0.1524,
+    "classes_found": 7,
+    "sam_oracle_miou": 0.871,
+    "per_class": {
+      "bicycle": 0.1043,
+      "bus": 0.4278,
+      "car": 0.8352,
+      "motorcycle": 0.2356,
+      "pedestrian": 0.3943,
+      "rider": 0.1445,
+      "train": 0.0,
+      "truck": 0.2776
+    }
+  },
+  "v1_accepted": true,
+  "reason": "mIoU tổng tăng",
+  "card": {
+    "miou": 0.6141,
+    "hard_miou": 0.1524,
+    "classes_found": 7,
+    "sam_oracle_miou": 0.871,
+    "per_class": {
+      "bicycle": 0.1043,
+      "bus": 0.4278,
+      "car": 0.8352,
+      "motorcycle": 0.2356,
+      "pedestrian": 0.3943,
+      "rider": 0.1445,
+      "train": 0.0,
+      "truck": 0.2776
+    }
+  },
+  "v0_card": {
+    "miou": 0.5286,
+    "hard_miou": 0.125,
+    "classes_found": 7,
+    "sam_oracle_miou": 0.8218,
+    "per_class": {
+      "bicycle": 0.0104,
+      "bus": 0.3645,
+      "car": 0.74,
+      "motorcycle": 0.318,
+      "pedestrian": 0.3581,
+      "rider": 0.1035,
+      "train": 0.0,
+      "truck": 0.193
+    }
+  },
+  "test_risk": {
+    "images": 200,
+    "truly_bad_pct": 43.5,
+    "red": {
+      "images": 39,
+      "pct": 19.5,
+      "miou": 0.5127
+    },
+    "yellow": {
+      "images": 72,
+      "pct": 36.0,
+      "miou": 0.6171
+    },
+    "green": {
+      "images": 89,
+      "pct": 44.5,
+      "miou": 0.6562
+    },
+    "need_human_pct": 55.5
+  }
+}

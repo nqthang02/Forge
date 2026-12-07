@@ -30,17 +30,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from m26pipeline import validate_images  # noqa: E402
 from m26pipeline.config import PROCESSED_DIR, RAW_BDD_DIR, REPO_ROOT, SPLITS_DIR  # noqa: E402
 from m26pipeline.data.bdd100k import bdd100k_to_coco, subset_coco  # noqa: E402
+from m26pipeline.data.seg_maps import det100k_to_coco, seg_maps_to_coco  # noqa: E402
 from m26pipeline.data.split import SPLIT_NAMES, make_splits  # noqa: E402
 from m26pipeline.types import CLASSES  # noqa: E402
 
 CONFIG = REPO_ROOT / "pipeline" / "configs" / "default.yaml"
 
 
-def find_labels(raw: Path, part: str) -> Path:
-    """Tìm ins_seg_<part>.json; ưu tiên bản RLE (chính xác hơn polygon)."""
+def find_labels(raw: Path, part: str) -> Path | None:
+    """Tìm ins_seg_<part>.json; ưu tiên bản RLE. Không có → None (dùng seg_maps dự phòng)."""
     hits = sorted(raw.rglob(f"ins_seg_{part}.json"))
     if not hits:
-        sys.exit(f"[LỖI] Không thấy ins_seg_{part}.json trong {raw}. Đã giải nén nhãn Instance Segmentation chưa?")
+        return None
     for key in ("rles", "polygons"):
         for h in hits:
             if key in h.parts:
@@ -58,17 +59,25 @@ def find_images(raw: Path, part: str) -> Path:
 def convert_and_validate(part: str, raw: Path, cfg: dict) -> tuple[dict, list[str]]:
     labels = find_labels(raw, part)
     images = find_images(raw, part)
-    print(f"\n== {part}: nhãn {labels.relative_to(raw)} | ảnh {images.relative_to(raw)}")
-
     t = time.time()
     out = PROCESSED_DIR / f"bdd_ins_seg_{part}_coco.json"
-    bdd100k_to_coco(str(labels), str(images), str(out))
+    if labels is not None:
+        print(f"\n== {part}: nhãn ins_seg {labels.relative_to(raw)} | ảnh {images.relative_to(raw)}")
+        bdd100k_to_coco(str(labels), str(images), str(out))
+    else:
+        seg_dir = next(iter(sorted(p for p in raw.rglob(part) if p.is_dir() and p.parent.name == "labels"
+                                   and any(p.glob("*_train_id.png")))), None)
+        if seg_dir is None:
+            sys.exit(f"[LỖI] Không thấy ins_seg_{part}.json lẫn seg_maps labels/{part}/*_train_id.png trong {raw}")
+        print(f"\n== {part}: KHÔNG có ins_seg → dùng semantic {seg_dir.relative_to(raw)} (vùng liền nhau = object)"
+              f" | ảnh {images.relative_to(raw)}")
+        seg_maps_to_coco(str(seg_dir), str(images), str(out))
     coco = json.loads(out.read_text(encoding="utf-8"))
     info = coco["info"]
     print(f"   COCO: {len(coco['images'])} ảnh, {len(coco['annotations'])} object ({time.time() - t:.1f}s)")
-    if info["missing_images"]:
+    if info.get("missing_images"):
         print(f"   [CHÚ Ý] {info['missing_images']} ảnh có nhãn nhưng không thấy file ảnh")
-    if info["skipped_labels"]:
+    if info.get("skipped_labels"):
         print(f"   Bỏ qua nhãn: {info['skipped_labels']}")
 
     t = time.time()
@@ -106,6 +115,17 @@ def main() -> None:
 
     coco_val, cand_val = convert_and_validate("val", raw, cfg)
     coco_train, cand_train = convert_and_validate("train", raw, cfg)
+
+    # Box bộ 100K (fine-tune YOLO-World): chỉ ảnh train có box mới vào tập train
+    det_dir = next(iter(sorted(p for p in raw.rglob("train") if p.is_dir() and p.parent.name == "100k")), None)
+    if det_dir is not None:
+        det_out = PROCESSED_DIR / "det_100k_train_coco.json"
+        det100k_to_coco(str(det_dir), str(find_images(raw, "train")), str(det_out))
+        det = json.loads(det_out.read_text(encoding="utf-8"))
+        with_box = {im["file_name"] for im in det["images"]}
+        cand_train = [n for n in cand_train if n in with_box]
+        print(f"   Box 100K: {len(det['images'])} ảnh train có box, {len(det['annotations'])} box"
+              f" → ứng viên train {len(cand_train)}")
 
     print("\n== Chia dữ liệu")
     splits = make_splits(
