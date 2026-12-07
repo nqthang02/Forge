@@ -3,7 +3,7 @@ import m26pipeline
 
 EXPECTED = [
     "validate_images", "detect", "qc_boxes", "segment", "qc_masks", "to_coco",
-    "render_overlay", "compute_miou", "parse_cvat_logs", "finetune", "evaluate_gold",
+    "render_overlay", "compute_miou", "parse_cvat_logs", "finetune", "evaluate_gold", "compare_ai_final",
 ]
 
 

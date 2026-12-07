@@ -287,9 +287,11 @@ Mọi file có `generated_at` (ISO 8601) và `model_version`. Tên hợp lệ ch
  "per_class":{"car":{"pipeline":0.70,"oracle":0.90},"rider":{"pipeline":0.35,"oracle":0.62}}}
 ```
 ```json
-// gold_v0_v1.json – trên gold_report; "v1" = null khi chưa fine-tune
-{"generated_at":"…","model_version":"v1","split":"gold_report",
- "v0":{"miou":0.58,"per_class":{"car":0.71}},"v1":{"miou":0.63,"per_class":{"car":0.75}},"active":"v1"}
+// gold_v0_v1.json – (4.1, 08/12) scripts/p7_prepare_pilot.py ghi từ kết quả các vòng; khóa = tên model (v0 + model đang dùng)
+{"generated_at":"…","model_version":"v8","split":"gold_calib+gold_report (test vàng 200 ảnh, chỉ chấm)",
+ "v0":{"miou":0.529,"hard_miou":0.125,"sam_oracle_miou":0.822,"per_class":{"car":0.74}},
+ "v8":{"miou":0.658,"hard_miou":0.213,"sam_oracle_miou":0.875,"per_class":{"car":0.854},"hard_set":{"hard_miou":0.244}},
+ "active":"v8","active_sam":"sam_v8","active_qc":"qc-8","thresholds":{"learned_red_below":0.3729,"learned_green_from":0.5076}}
 ```
 ```json
 // qc_calibration.json
@@ -659,7 +661,7 @@ Mỗi việc có **một chủ duy nhất**. "Cần trước" = việc phải xo
 | C-13 | Kho phản hồi | thí nghiệm ngày 7 | `feedback_*.jsonl` | 7–8 | C17 |
 | C-14 | Báo cáo cuối + slide | tất cả | `docs/report/` | 8 | – |
 | C-15 | Tìm lại vật bị bỏ sót | C-05 | `source=recovered` | nếu kịp | C20 |
-| C-16 | **2.5:** hàm `compare_ai_final` (H1 1.2.0) + ngưỡng `feedback.*` trong `default.yaml`; file `experiment_H1/H2.txt` | C-02 | hàm cho Backend | 3–4 | C17 |
+| C-16 | ✅ 08/12 **2.5:** hàm `compare_ai_final` (H1 1.2.0) + ngưỡng `feedback.*` trong `default.yaml`; file `experiment_H1/H2.txt` | C-02 | hàm cho Backend | 3–4 | C17 |
 
 ### 11.2 Backend
 

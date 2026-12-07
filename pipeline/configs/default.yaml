@@ -37,9 +37,10 @@ qc_masks:                 # Cổng C (SRS FR-C06): điểm ảnh = 1 − TRUNG B
   # vào summary.json – cập nhật ở đây sau khi chạy xong các vòng. Test vàng không dùng để chỉnh ngưỡng)
   red_below: 0.803
   green_from: 0.86
-  # Chế độ learned (model chấm nhãn qc-K), cùng cách hiệu chỉnh
-  learned_red_below: 0.524
-  learned_green_from: 0.643
+  # Chế độ learned (model chấm nhãn qc-K): ngưỡng CHỐT từ seed (phân vị 30/70, p6_rounds GĐ0, 07/12), giữ cố định qua
+  # mọi vòng; KHÔNG chỉnh trên test vàng. Số cũ 06/12 (gold_calib): 0.524 / 0.643
+  learned_red_below: 0.3729
+  learned_green_from: 0.5076
   sample_yellow: 0.20     # tỉ lệ ảnh Vàng vào mẫu duyệt Cổng D
   sample_green: 0.05      # tỉ lệ ảnh Xanh vào mẫu duyệt Cổng D
   wrong_iou: 0.70         # object có IoU < mức này với GT coi là "sai" (sơ đồ chốt 07/12: khởi động QC từ seed, IoU < 0,7)
@@ -52,6 +53,10 @@ qc_masks:                 # Cổng C (SRS FR-C06): điểm ảnh = 1 − TRUNG B
   rule_add_small: 0.15
   rule_add_night: 0.10
   rule_add_recovered: 0.15
+
+feedback:                 # C-16 compare_ai_final: AI so với nhãn cuối (SRS 9.1)
+  match_iou: 0.50         # ghép object AI ↔ nhãn cuối cùng lớp khi IoU mask ≥ mức này
+  kept_iou: 0.95          # ghép được và IoU ≥ mức này → "kept" (người giữ nguyên), thấp hơn → "edited"
 
 review:                   # Cổng D (SRS 8.3)
   pass_iou: 0.90

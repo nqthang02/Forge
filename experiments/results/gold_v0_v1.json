@@ -1,33 +1,57 @@
 {
+  "generated_at": "2026-12-07T17:06:48+00:00",
+  "model_version": "v8",
+  "split": "gold_calib+gold_report (test vàng 200 ảnh, chỉ chấm)",
   "v0": {
-    "miou": 0.5222,
+    "miou": 0.5286,
+    "hard_miou": 0.125,
+    "classes_found": 7,
+    "sam_oracle_miou": 0.8218,
     "per_class": {
-      "bicycle": 0.0311,
-      "bus": 0.3459,
-      "car": 0.7467,
-      "motorcycle": 0.1993,
-      "pedestrian": 0.3498,
-      "rider": 0.0,
+      "bicycle": 0.0104,
+      "bus": 0.3645,
+      "car": 0.74,
+      "motorcycle": 0.318,
+      "pedestrian": 0.3581,
+      "rider": 0.1035,
       "train": 0.0,
-      "truck": 0.221
+      "truck": 0.193
     }
   },
-  "v1": {
-    "miou": 0.6137,
+  "v8": {
+    "miou": 0.6578,
+    "hard_miou": 0.2125,
+    "classes_found": 7,
+    "sam_oracle_miou": 0.8751,
     "per_class": {
-      "bicycle": 0.0,
-      "bus": 0.3773,
-      "car": 0.8268,
-      "motorcycle": 0.2633,
-      "pedestrian": 0.3934,
-      "rider": 0.1531,
+      "bicycle": 0.1205,
+      "bus": 0.4089,
+      "car": 0.854,
+      "motorcycle": 0.4505,
+      "pedestrian": 0.4546,
+      "rider": 0.1522,
       "train": 0.0,
-      "truck": 0.2555
+      "truck": 0.3394
+    },
+    "hard_set": {
+      "images": 160,
+      "hard_miou": 0.2438,
+      "miou": 0.4659,
+      "per_class": {
+        "bicycle": 0.3867,
+        "motorcycle": 0.1752,
+        "rider": 0.327,
+        "train": 0.0,
+        "truck": 0.3299
+      }
     }
   },
-  "note": "Fine-tune trên CPU local: 1500 ảnh train, 10 epoch, imgsz 640",
-  "active": "v1",
-  "generated_at": "2026-12-06T07:14:40",
-  "split": "gold_report",
-  "model_version": "v1"
+  "active": "v8",
+  "active_sam": "sam_v8",
+  "active_qc": "qc-8",
+  "thresholds": {
+    "learned_red_below": 0.3729,
+    "learned_green_from": 0.5076
+  },
+  "note": "Bộ model = v8.pt + sam_v8/sam2.1_t.pt + qc-8.joblib (p6_rounds, 7 vòng). Backend: detect(model_version=active), segment(sam_version=active), qc_masks(qc_model=active_qc)."
 }

@@ -182,3 +182,18 @@ Không đổi hợp đồng (`types.py`, 11 hàm giữ nguyên).
 - Vòng ≥ 2: chấm sơ bộ tối đa `SCAN_MAX` = 1.200 ảnh pool (mẫu ngẫu nhiên cố định theo vòng) để chọn batch khó.
 - **Ảnh 960**: `colab_1_vong.ipynb` truyền `--imgsz 960`. `detect()` không cần sửa: ultralytics tự dự đoán ở imgsz lúc
   train lưu trong `.pt` (v0–v6 = 640, model mới = 960). Notebook mặc định `ROUNDS = 7`.
+
+## 0.8.0 – 08/12 (chuẩn bị thí nghiệm thật; gộp main có Backend 2.5)
+Hợp đồng vẫn `1.2.0`, chỉ THÊM (gọi như cũ vẫn chạy):
+- ✅ **`compare_ai_final(ai_coco, final_coco, sampled_green, risk_of=None)`** (C-16, SRS 9.1): ghép object AI ↔ nhãn cuối
+  cùng lớp theo IoU **mask** (bản tạm của Backend dùng IoU box); trả `by_risk` (khi có `risk_of`), `all`,
+  `green_sample_error_rate`, `green_alert`, `per_image`. Ngưỡng mới `feedback.match_iou` 0.50, `feedback.kept_iou` 0.95.
+  **Backend nên truyền `risk_of`** (tên ảnh → màu), không thì không có `by_risk`.
+- `default.yaml`: ngưỡng Cổng C chế độ learned = ngưỡng chốt từ seed của quy trình 07/12 (`learned_red_below` 0.3729,
+  `learned_green_from` 0.5076; số cũ 0.524/0.643). Chế độ rule giữ nguyên.
+- `scripts/p7_prepare_pilot.py`: ghi `experiments/results/gold_v0_v1.json` (active **v8**, `active_sam` sam_v8,
+  `active_qc` qc-8, thẻ điểm v0 và v8 trên test vàng) + `data/splits/experiment_H1.txt`, `experiment_H2.txt` (25/25 ảnh,
+  164/164 object) + kiểm tra đủ bộ 3 file model.
+- Backend cần sửa để dùng đúng bộ model: `segment(..., sam_version=model_version)`, `qc_masks(..., image_path=path)`,
+  chọn model theo `gold_v0_v1.json` – chi tiết `docs/ban-giao/yeu-cau-sua-backend-2026-12-08.docx`.
+
