@@ -28,9 +28,9 @@ backend/
 │                        measure · ai_final · models_seed · states
 ├── api-examples/        00-error … 26-batch-upload.json  ← hợp đồng H2 cho Frontend
 ├── scripts/             dev_db.py (tạo bảng, tạo tài khoản) · seed_demo.py (dữ liệu mẫu đầy đủ cho FE)
-│                        check_cvat_events.py (việc A-03) · push_merge_main.sh (push/merge)
+│                        smoke_pipeline.py (Pipeline thật qua API) · check_cvat_events.py (A-03) · push_merge_main.sh
 ├── postman/             collection Postman + CVAT giả để test tay (xem postman/README.md)
-└── tests/               226 test (xem docs/ban-giao-backend.md)
+└── tests/               230 test (xem docs/ban-giao-backend.md)
 ```
 
 ## API (26 endpoint)
@@ -67,10 +67,31 @@ JSON mẫu từng endpoint: `api-examples/` (Frontend copy sang `frontend/src/mo
 py -3.12 -m venv .venv
 .venv/Scripts/python -m pip install -r requirements.txt -e ../pipeline
 # 3. Kiểm tra
-.venv/Scripts/python -m pytest -q                       # 226 passed
+.venv/Scripts/python -m pytest -q                       # 230 passed (không cần model AI)
 # 4. Chạy API → http://localhost:8000/docs
 .venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
 ```
+
+### Chạy với Pipeline THẬT (máy thí nghiệm/demo)
+
+1. `.venv/Scripts/python -m pip install -e "../pipeline[ai]"` (torch, ultralytics, pycocotools…; CPU chạy được).
+2. Bộ model (leader Pipeline gửi, không có trong repo), đi **cùng nhau**:
+   `models/finetuned/v8.pt` · `models/finetuned/sam_v8/sam2.1_t.pt` · `models/qc/qc-8.joblib`;
+   v0 (dự phòng): `cd ../pipeline && ../backend/.venv/Scripts/python scripts/p1_download_models.py`.
+3. `.env`: `M26_FAKE_PIPELINE=0`. Khởi động lại API → log không có dòng "thiếu file …" và `GET /models` thấy
+   `v8` + `qc-8` là `active` (lấy theo `experiments/results/gold_v0_v1.json`: `active`, `active_qc`).
+4. Kiểm tra cả chuỗi Backend ↔ Pipeline **qua API** (YOLO-World → Cổng B → SAM2 → Cổng C → overlay → COCO →
+   đo `compute_miou` / `parse_cvat_logs` / `compare_ai_final`), CVAT giả trong script:
+   ```bash
+   .venv/Scripts/python -m scripts.smoke_pipeline --split experiment -n 5    # có GT → có mIoU
+   .venv/Scripts/python -m scripts.smoke_pipeline --image-dir lo-thu         # ảnh trong data/import/lo-thu/
+   ```
+   In bảng PASS/FAIL theo yêu cầu Pipeline 08/12 (model active, mask thật, ảnh đêm, overlay, `ai_vs_final` đủ 3 màu
+   theo mask, `confirmed_images.txt`, gold_hard bị chặn), thoát mã 1 nếu có FAIL. Batch `smoke-…` của tài khoản
+   `smoke@m26.vn` / `SmokeTest@2026` giữ lại để xem trên web (`localhost:5173`).
+5. Thử tay trên web/Postman: tạo batch split `experiment` → Chạy AI (CPU vài giây/ảnh, `progress` tăng dần) →
+   Phân loại: overlay có mask, ảnh đêm có lý do `night` → Đẩy CVAT thật → sửa → Lấy kết quả → Đo → So sánh
+   (`ai_vs_final.approx = false`).
 
 Thiếu `CVAT_TOKEN_KEY` trong `.env` → backend **dừng ngay khi khởi động** kèm lệnh tạo khóa (SEC-06).
 
@@ -86,7 +107,7 @@ Thiếu `CVAT_TOKEN_KEY` trong `.env` → backend **dừng ngay khi khởi độ
 | `ALLOW_SIGNUP` | `0` = tắt tự đăng ký (tạo tài khoản bằng `scripts.dev_db --create-user`) |
 | `M26_IMPORT_ROOT` | Gốc duy nhất cho `image_dir` và ảnh tải lên (mặc định `data/import`) |
 | `CORS_ORIGINS` | Domain web demo (phân cách dấu phẩy) |
-| `M26_FAKE_PIPELINE` | `1` = hàm Pipeline chưa xong thì dùng kết quả giả; `0` khi Pipeline báo xong |
+| `M26_FAKE_PIPELINE` | `1` = **luôn** Pipeline giả (máy FE/dev, dữ liệu mẫu); `0` = **luôn** Pipeline thật (thí nghiệm/demo – thiếu thư viện/model thì báo lỗi, không lặng lẽ dùng số giả) |
 | `CVAT_URL`, `CVAT_TOKEN` | Chỉ cho `scripts/check_cvat_events.py` (A-03). API không dùng |
 | `M26_DEMO_PASSWORD` | Mật khẩu tài khoản `demo@m26.vn` do `scripts.seed_demo` tạo (≥ 8 ký tự) |
 

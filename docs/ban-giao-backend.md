@@ -1,6 +1,6 @@
 # Bàn giao Backend + DB – M26 (SRS 2.5)
 
-Ngày: 2026-12-06 (cập nhật 2026-12-07) · Nhánh: `nam` · Trạng thái: **hoàn thiện GĐ0–GĐ6**, 226 test tự động PASS,
+Ngày: 2026-12-06 (cập nhật 2026-12-07) · Nhánh: `nam` · Trạng thái: **hoàn thiện GĐ0–GĐ6 + yêu cầu Pipeline 08/12**, 230 test tự động PASS,
 540 kiểm tra Postman PASS (`backend/postman/`). **Frontend đọc `docs/ban-giao-frontend.md`.**
 Còn lại: các bước **phải chạy trên máy thật** (mục 4) và GĐ7 (Pipeline thật, deploy HTTPS).
 
@@ -67,7 +67,7 @@ Còn lại: các bước **phải chạy trên máy thật** (mục 4) và GĐ7 
 | # | Việc | Lệnh / cách làm | Đạt khi |
 |---|---|---|---|
 | 1 | Cài thư viện mới | `.venv/Scripts/python -m pip install -r requirements.txt -e ../pipeline` | Không lỗi |
-| 2 | Test trên máy | `.venv/Scripts/python -m pytest -q` | `226 passed` |
+| 2 | Test trên máy | `.venv/Scripts/python -m pytest -q` | `230 passed` |
 | 3 | Nâng cấp DB `m26` | `.venv/Scripts/python -m scripts.dev_db` (hoặc bật API) | pgAdmin thấy bảng `users`, `sessions`, `cvat_connections`, `login_attempts` |
 | 4 | Nối CVAT thật | `/docs` → `POST /auth/register` → `PUT /me/cvat` với token `cvat.edufun.ai` của bạn | `connected: true`; `token_enc` trong DB không chứa token |
 | 5 | **A-03** – log sự kiện | điền `CVAT_TOKEN` trong `.env`, `python -m scripts.check_cvat_events` | KẾT LUẬN: ĐẠT (nếu không: ghi lại, đo bằng dự phòng FR-C11) |
@@ -97,6 +97,21 @@ Còn lại: các bước **phải chạy trên máy thật** (mục 4) và GĐ7 
 | pytest có thể xóa nhầm DB thật nếu `TEST_DATABASE_URL` trỏ cloud/trùng `DATABASE_URL` | `tests/conftest.py`: từ chối chạy | – |
 | Thiếu dữ liệu mẫu có file thật cho Frontend | `scripts/seed_demo.py`: 6 batch mọi trạng thái qua API; máy khác `seed_demo` tạo lại file y hệt | `test_seed_then_rebuild_on_other_machine` |
 
+## 6b. Sửa theo yêu cầu Pipeline 08/12 (`docs/ban-giao/yeu-cau-sua-backend-2026-12-08.docx`, hợp đồng H1 1.2.0)
+
+| # | Việc | Sửa | Test |
+|---|---|---|---|
+| 1 | SAM2 dùng decoder cùng bộ với detector | `pipeline.process_image`: `segment(..., sam_version=model_version)` | `test_fake_off_uses_real_pipeline_with_model_set` |
+| 2 | Cổng C biết ảnh đêm | `qc_masks(..., image_path=path)` | như trên; `smoke_pipeline` thật: 1/3 ảnh đêm |
+| 3 | Model active theo `gold_v0_v1.json` | `models_seed`: detector = `active` nếu đủ `vN.pt` + `sam_vN/`; QC = `active_qc`; tắt active dòng cũ không hợp lệ | `test_models_follow_gold_active_set` |
+| 4 | Cổng A chặn `gold_hard` | `storage.GOLD_SPLITS` + split `gold_hard` (ảnh ở `10k/train`) | `test_gold_hard_is_test_leak_but_allowed_in_own_split` |
+| 5 | `compare_ai_final(..., risk_of=)` | `ai_final.compute`; bỏ `per_image`/`all`; `approx` cho chế độ giả | `test_ai_vs_final_real_pipeline_gets_risk_of_and_escalates` |
+| 6 | Báo động Xanh → duyệt toàn bộ Xanh | `escalated_all_green` trong `ai_vs_final` + `BatchDetail`; lọc `sample=true` gồm mọi Xanh | `test_confirmed_images_and_green_escalation` |
+| 7 | Ảnh người xác nhận để học lại | Đo ghi `data/cvat_exports/<id>/confirmed_images.txt` | như trên |
+
+Kèm: `M26_FAKE_PIPELINE` đổi nghĩa (1 = luôn giả, 0 = luôn thật); `EXPECTED_CONTRACT = 1.2.0`;
+`scripts/smoke_pipeline.py` kiểm chuỗi Backend ↔ Pipeline thật qua API (backend/README.md mục "Pipeline THẬT").
+
 Dọn tay trên máy: `data/outputs/1/` hiện chỉ chứa file do test cũ sinh ra (`overlay/t0.png`…`t4.png`) – xóa được nếu
 DB `m26` không có batch 1 thật.
 
@@ -104,5 +119,5 @@ DB `m26` không có batch 1 thật.
 
 - Thêm endpoint mới có `{id}` → thêm dòng vào `OWNED` trong `tests/test_ownership.py`.
 - Đổi định dạng JSON → sửa `app/schemas.py` **và** `api-examples/` (test hợp đồng sẽ báo nếu lệch).
-- `M26_FAKE_PIPELINE=0` khi Pipeline ghi "xong" trong `pipeline/CHANGELOG.md`; chạy `pytest -m real` (GĐ7).
+- Máy thí nghiệm/demo: `M26_FAKE_PIPELINE=0` + bộ model → `python -m scripts.smoke_pipeline` phải PASS hết.
 - Đổi `CVAT_TOKEN_KEY` = mọi người dùng phải nối lại CVAT (token cũ không giải mã được).

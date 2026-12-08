@@ -187,12 +187,16 @@ type BatchDetail = {
 type BatchSummary = Pick<BatchDetail, "id"|"name"|"status"|"split"|"image_count"|"risk_counts"|"created_at">;
 ```
 
-- Danh sách `split` cố định cho form: `experiment` (50 ảnh thí nghiệm), `gold_calib`, `gold_report`, `train`.
+- Danh sách `split` cố định cho form: `experiment` (50 ảnh thí nghiệm), `gold_calib`, `gold_report`, `gold_hard`
+  (test lớp khó – chỉ để chấm điểm), `train`.
 - `image_dir`: tên thư mục **tương đối** trong `data/import/` của server (ví dụ `lo-12-08`).
 - `image_count` = số ảnh **hợp lệ**; `invalid_count` = số bị Cổng A loại. Sau khi tạo, nếu `invalid_count > 0` gọi 5 để hiện bảng lý do.
 - Lý do loại ảnh (`reason`): `not_found` Không tìm thấy · `corrupt` Ảnh hỏng · `wrong_format` Sai định dạng ·
-  `wrong_size` Ảnh quá nhỏ (< 640×360) · `blurry` Ảnh mờ/đơn sắc · `test_leak` Ảnh thuộc tập test vàng.
+  `wrong_size` Ảnh quá nhỏ (< 640×360) · `blurry` Ảnh mờ/đơn sắc · `test_leak` Ảnh thuộc tập test (vàng hoặc lớp khó).
 - `sample_counts`: số ảnh Vàng/Xanh rơi vào mẫu duyệt Cổng D (Vàng 20 %, Xanh 5 %; Đỏ luôn duyệt 100 % nên không đếm).
+- `escalated_all_green` (sau khi Đo): lỗi mẫu Xanh > 5 % → **mọi ảnh Xanh phải duyệt**. Trang Phân loại hiện banner
+  "Mẫu Xanh lỗi quá 5% – duyệt toàn bộ ảnh Xanh"; lúc này `sample=true` trả cả mọi ảnh Xanh, `in_review_sample = true`
+  với mọi ảnh Xanh, `sample_counts.green = risk_counts.green`.
 - `stage/state` của job: Backend đọc lại từ CVAT **tối đa 30 giây một lần**; CVAT lỗi thì giữ giá trị cũ (trang không hỏng).
   Dịch theo SRS 8.4:
 
@@ -327,7 +331,7 @@ Pipeline thật chạy CPU khoảng vài giây/ảnh → batch 50 ảnh mất v�
 | Pilot theo màu | `pilot_by_risk.*.seconds_per_object` | "–" (màu không có task hoặc chưa có log) |
 | mIoU theo lớp | `per_class` (8 lớp, giá trị 0..1) | ô trống |
 | AI so với nhãn cuối | `ai_vs_final.by_risk` – cột stacked giữ/sửa/xóa/thêm; `edit_rate` | Khối "Chưa có số liệu" |
-| Cảnh báo Xanh | `ai_vs_final.green_alert = true` → banner "Lỗi trong mẫu Xanh `green_sample_error_rate`% > 5% – đề xuất siết ngưỡng Xanh" | – |
+| Cảnh báo Xanh (Cổng D) | `ai_vs_final.escalated_all_green = true` → banner "Mẫu Xanh lỗi `green_sample_error_rate`% > 5% – duyệt toàn bộ ảnh Xanh" | – |
 | mIoU mask AI theo màu (F09) | `GET /experiments/qc_by_risk` | "Chưa có số liệu" |
 | Đường công sức, v0/v1, oracle (F10) | `GET /experiments/effort_curve` / `gold_v0_v1` / `oracle_box` | "Chưa có số liệu" |
 
@@ -368,7 +372,7 @@ Hình dạng file thí nghiệm (Pipeline viết, SRS 5.4 – mới có mẫu đ
 | Điểm | Ảnh hưởng tới giao diện |
 |---|---|
 | `M26_FAKE_PIPELINE=1`: box/mask/rủi ro là số giả | Dựng giao diện bình thường; số không có ý nghĩa |
-| `ai_vs_final` đang tính **xấp xỉ bằng IoU box** khi Pipeline chưa có `compare_ai_final` | Có thể ghi chú nhỏ "số xấp xỉ" khi `model_version`/`qc_model` cho thấy chưa chạy thật (`qc_model = null`) |
+| `ai_vs_final.approx = true` khi Backend chạy Pipeline giả (so box, không so mask) | Ghi chú nhỏ "số xấp xỉ" cạnh khối AI so với nhãn cuối |
 | `qc_model = null` khi chưa train model chấm nhãn | Hiện "QC theo luật" |
 | `experiments/results/*.json` chưa có | 17 trả 404 → "Chưa có số liệu" |
 | Log sự kiện CVAT (việc A-03) chưa xác nhận | clicks/giây có thể `null` |
