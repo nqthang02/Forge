@@ -4,7 +4,7 @@
   "request": null,
   "response": {
     "status": "ok",
-    "contract_version": "1.1.0",
+    "contract_version": "1.2.0",
     "allow_signup": true,
     "cvat_allowed_hosts": [
       "cvat.edufun.ai",
