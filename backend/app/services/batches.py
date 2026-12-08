@@ -8,7 +8,7 @@ from app.schemas import BatchCreate
 from app.security import safe_import_dir
 from app.services import pipeline, storage
 
-GOLD_SPLITS = ("gold_calib", "gold_report")
+GOLD_SPLITS = storage.GOLD_SPLITS  # batch tạo từ chính split test được phép dùng ảnh test
 
 
 def create_batch(conn, body: BatchCreate, user_id: int) -> int:

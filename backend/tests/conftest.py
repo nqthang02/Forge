@@ -180,6 +180,9 @@ def make_split(tmp_data_dir, tmp_path, monkeypatch):
     for s in dirs:
         dirs[s] = img_dir
     monkeypatch.setattr(pcfg, "SPLIT_IMAGE_DIRS", dirs)
+    from app.services import storage
+
+    monkeypatch.setattr(storage, "_EXTRA_SPLIT_DIRS", {s: img_dir for s in storage._EXTRA_SPLIT_DIRS})
 
     def _make(split: str, names: list[str], small: set[str] = frozenset(), create: bool = True) -> list[str]:
         if create:

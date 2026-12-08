@@ -88,6 +88,20 @@ def test_create_rejects_gold_in_non_gold_batch(client, make_split, import_root, 
     assert client.get(f"/batches/{b['id']}/invalid").json() == [{"file_name": "vang.jpg", "reason": "test_leak"}]
 
 
+def test_gold_hard_is_test_leak_but_allowed_in_own_split(client, make_split, import_root, fake_on):
+    """Yêu cầu Pipeline 08/12 việc 4: test lớp khó gold_hard chỉ để chấm điểm."""
+    from tests.conftest import make_jpg
+
+    make_split("gold_hard", ["kho1.jpg", "kho2.jpg"])
+    make_jpg(import_root / "lo" / "kho1.jpg")
+    make_jpg(import_root / "lo" / "thuong.jpg", seed=3)
+    b = client.post("/batches", json={"name": "x", "image_dir": "lo"}).json()
+    assert b["image_count"] == 1
+    assert client.get(f"/batches/{b['id']}/invalid").json() == [{"file_name": "kho1.jpg", "reason": "test_leak"}]
+    g = client.post("/batches", json={"name": "cham-diem", "split": "gold_hard"}).json()
+    assert g["invalid_count"] == 0 and g["image_count"] == 2 and g["split"] == "gold_hard"
+
+
 def test_gold_batch_allows_gold(client, make_split, fake_on):
     make_split("gold_report", ["g1.jpg", "g2.jpg"])
     b = client.post("/batches", json={"name": "g", "split": "gold_report"}).json()

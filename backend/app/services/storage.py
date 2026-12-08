@@ -23,12 +23,17 @@ def split_files(split: str) -> list[str]:
     txt = data_dir() / "splits" / f"{split}.txt"
     if not txt.is_file():
         raise NotFound(f"Chưa có danh sách split {split} ({txt.name}) – chạy p1_prepare_data.py của Pipeline")
-    image_dir = Path(pcfg.SPLIT_IMAGE_DIRS[split])
+    image_dir = Path(split_image_dir(split))
     return [str(image_dir / name) for name in _read_lines(txt)]
 
 
+GOLD_SPLITS = ("gold_calib", "gold_report", "gold_hard")
+# Thư mục ảnh của split chưa khai trong m26pipeline.config (gold_hard lấy từ bộ train – yêu cầu Pipeline 08/12)
+_EXTRA_SPLIT_DIRS = {"gold_hard": pcfg.RAW_BDD_DIR / "images" / "10k" / "train"}
+
+
 def split_image_dir(split: str) -> str:
-    return str(pcfg.SPLIT_IMAGE_DIRS[split])
+    return str(pcfg.SPLIT_IMAGE_DIRS.get(split) or _EXTRA_SPLIT_DIRS[split])
 
 
 def dir_files(image_dir: str) -> list[str]:
@@ -44,9 +49,10 @@ def dir_files(image_dir: str) -> list[str]:
 
 
 def gold_names() -> set[str]:
-    """Tên ảnh test vàng (gold_calib + gold_report) – cấm dùng trong batch thường (lý do test_leak)."""
+    """Tên ảnh test (gold_calib + gold_report + gold_hard) – cấm dùng trong batch làm việc (lý do test_leak).
+    gold_hard = test lớp khó (rider/xe máy/xe đạp/tàu, từ 07/12): chỉ để chấm điểm."""
     names: set[str] = set()
-    for split in ("gold_calib", "gold_report"):
+    for split in GOLD_SPLITS:
         txt = data_dir() / "splits" / f"{split}.txt"
         if txt.is_file():
             names |= set(_read_lines(txt))
