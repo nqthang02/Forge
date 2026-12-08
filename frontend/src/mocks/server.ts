@@ -1,0 +1,495 @@
+// Bộ giả lập Backend trong bộ nhớ (VITE_USE_MOCK=1). Hình dạng JSON giống backend/api-examples/;
+// các hành động ghi đổi trạng thái batch y như Backend (SRS 4.2) để chạy trọn luồng không cần server.
+import { ApiError, type Method } from "../api/client";
+import type {
+  BatchDetail,
+  BatchSummary,
+  Compare,
+  CvatStatus,
+  ImageDetail,
+  ImageItem,
+  ImageObject,
+  Kind,
+  Risk,
+  Status,
+  User,
+} from "../api/types";
+import { reached } from "../labels";
+
+const CVAT = "https://cvat.edufun.ai";
+const LABELS = ["car", "truck", "bus", "pedestrian", "rider", "motorcycle", "bicycle", "train"];
+const RISK_COLOR: Record<Risk, string> = { red: "#e5484d", yellow: "#e2a21b", green: "#2c9f68" };
+const AI_MS_PER_IMAGE = 250;
+
+// ---------- Số giả cố định theo hạt giống ----------
+function rand(seed: number) {
+  let s = seed % 2147483647 || 1;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+
+interface MockImage extends ImageItem {
+  batch_id: number;
+  objects: ImageObject[];
+  half: "H1" | "H2";
+}
+
+function makeImages(batchId: number, count: number): MockImage[] {
+  const r = rand(batchId * 7919);
+  return Array.from({ length: count }, (_, i) => {
+    const id = batchId * 1000 + i;
+    const qc = Math.round(r() * 100) / 100;
+    const risk: Risk = qc < 0.37 ? "red" : qc < 0.6 ? "yellow" : "green";
+    const objects: ImageObject[] = Array.from({ length: 2 + Math.floor(r() * 6) }, (_, k) => {
+      const w = 60 + r() * 220;
+      const h = 40 + r() * 140;
+      const pWrong = Math.round((1 - qc) * r() * 100) / 100;
+      return {
+        id: id * 10 + k,
+        label: LABELS[Math.floor(r() * (k === 0 ? 3 : LABELS.length))],
+        bbox: [Math.round(r() * (1280 - w)), Math.round(300 + r() * (380 - h)), Math.round(w), Math.round(h)],
+        score: Math.round((0.3 + r() * 0.7) * 100) / 100,
+        flag: pWrong > 0.5 ? "suspect" : "ok",
+        source: r() > 0.9 ? "recovered" : "detected",
+        sam_score: Math.round((0.5 + r() * 0.5) * 100) / 100,
+        box_mask_iou: Math.round((0.3 + qc * 0.7) * 100) / 100,
+        p_wrong: pWrong,
+      };
+    });
+    const reasons = [
+      ...(objects.some((o) => o.flag === "suspect") ? ["suspect_box"] : []),
+      ...(objects.some((o) => o.box_mask_iou < 0.5) ? ["low_box_mask_iou"] : []),
+    ];
+    const name = `${(0xb1c66a42 + id * 977).toString(16).slice(-8)}-${(0x6f7d68ca + id * 131).toString(16).slice(-8)}.jpg`;
+    return {
+      id,
+      batch_id: batchId,
+      file_name: name,
+      risk,
+      qc_score: qc,
+      reasons,
+      object_count: objects.length,
+      night: r() > 0.7,
+      in_review_sample: risk === "red" || r() < (risk === "yellow" ? 0.2 : 0.05),
+      overlay_url: `/images/${id}/overlay`,
+      objects,
+      half: i % 2 ? "H2" : "H1",
+    };
+  });
+}
+
+/** Ảnh overlay giả: cảnh đường phố tối + box/mask theo màu rủi ro. */
+function overlay(risk: Risk, objects: ImageObject[]): string {
+  const shapes = objects
+    .map(({ bbox: [x, y, w, h], label, flag }) => {
+      const c = flag === "suspect" ? RISK_COLOR.red : RISK_COLOR[risk === "red" ? "yellow" : "green"];
+      return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="${c}" opacity=".85"/>
+        <rect x="${x - 4}" y="${y - 4}" width="${w + 8}" height="${h + 8}" fill="none" stroke="#fff" stroke-dasharray="6 5" stroke-width="2"/>
+        <rect x="${x - 4}" y="${y - 30}" width="${label.length * 13 + 16}" height="24" fill="${c}"/>
+        <text x="${x + 4}" y="${y - 12}" font-family="monospace" font-size="18" fill="#fff">${label}</text>`;
+    })
+    .join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><rect width="1280" height="720" fill="#151b2b"/>
+    <rect y="330" width="1280" height="390" fill="#0d1220"/><path d="M640 300 L1280 720 L0 720Z" fill="#2a303c"/>${shapes}</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+// ---------- Trạng thái ----------
+interface MockBatch extends Omit<BatchDetail, "progress" | "risk_counts" | "sample_counts" | "image_count"> {
+  images: MockImage[];
+  runStartedAt: number | null;
+  uploaded: Set<Kind>;
+}
+
+let loggedIn = true;
+let cvat: CvatStatus = {
+  connected: true,
+  url: CVAT,
+  cvat_username: "an.nguyen",
+  token_last4: "wxyz",
+  status: "ok",
+  verified_at: "2026-12-08T09:05:00Z",
+};
+const user = { id: 1, email: "an@vi.du", display_name: "An" };
+let nextId = 5;
+
+function makeBatch(id: number, name: string, status: Status, count: number, split: string | null, baseline: boolean): MockBatch {
+  const b: MockBatch = {
+    id,
+    name,
+    status,
+    split,
+    invalid_count: id % 3,
+    model_version: "v8",
+    qc_model: "qc-8",
+    error: null,
+    baseline,
+    baseline_half: baseline ? "H1" : null,
+    cvat_tasks: [],
+    created_at: new Date(Date.UTC(2026, 11, 4 + id, 9)).toISOString().replace(".000", ""),
+    images: makeImages(id, count),
+    runStartedAt: null,
+    uploaded: new Set(),
+  };
+  if (reached(status, "in_cvat")) b.cvat_tasks = makeTasks(b);
+  return b;
+}
+
+const batches: MockBatch[] = [
+  makeBatch(4, "lo-12-08", "validated", 40, null, false),
+  makeBatch(3, "exp01", "measured", 50, "experiment", true),
+  makeBatch(2, "lo-12-06", "in_cvat", 30, null, false),
+  makeBatch(1, "thu-nghiem", "failed", 12, null, false),
+];
+batches[3].error = "Backend khởi động lại giữa chừng";
+
+function requiredKinds(b: MockBatch): Kind[] {
+  const kinds = (["red", "yellow", "green"] as Risk[])
+    .filter((r) => b.images.some((i) => i.risk === r))
+    .map((r) => `pilot_${r}` as Kind);
+  return b.baseline ? [...kinds, "baseline"] : kinds;
+}
+
+function makeTasks(b: MockBatch, ids?: Partial<Record<Kind, number>>) {
+  return requiredKinds(b).map((kind, i) => {
+    const task = ids?.[kind] ?? 140 + b.id * 10 + i;
+    return {
+      kind,
+      cvat_task_id: task,
+      job_ids: [task * 2],
+      url: `${CVAT}/tasks/${task}`,
+      stage: i === 0 ? "validation" : "annotation",
+      state: i === 0 ? "new" : "in progress",
+    };
+  });
+}
+
+/** Tiến độ chạy AI theo thời gian thực: ảnh xong dần, hết thì sang ai_done. */
+function tick(b: MockBatch): number {
+  if (b.status === "validated" || b.status === "failed") return 0;
+  if (b.status !== "ai_running" || b.runStartedAt === null) return b.images.length;
+  const done = Math.min(b.images.length, Math.floor((Date.now() - b.runStartedAt) / AI_MS_PER_IMAGE));
+  if (done === b.images.length) b.status = "ai_done";
+  return done;
+}
+
+function aiImages(b: MockBatch, done = tick(b)) {
+  return reached(b.status, "ai_done") ? b.images : b.images.slice(0, done);
+}
+
+function summary(b: MockBatch): BatchSummary {
+  const done = tick(b);
+  const count = (risk: Risk, sampleOnly = false) =>
+    aiImages(b, done).filter((i) => i.risk === risk && (!sampleOnly || i.in_review_sample)).length;
+  return {
+    id: b.id,
+    name: b.name,
+    status: b.status,
+    split: b.split,
+    image_count: b.images.length,
+    risk_counts: { red: count("red"), yellow: count("yellow"), green: count("green") },
+    created_at: b.created_at,
+  };
+}
+
+function detail(b: MockBatch): BatchDetail {
+  const { images, runStartedAt, uploaded, ...rest } = b;
+  const done = tick(b);
+  const sample = (risk: Risk) => aiImages(b, done).filter((i) => i.risk === risk && i.in_review_sample).length;
+  return {
+    ...rest,
+    ...summary(b),
+    progress: { done, total: images.length },
+    sample_counts: { yellow: sample("yellow"), green: sample("green") },
+  };
+}
+
+function compare(b: MockBatch): Compare {
+  const ref = batches.find((x) => x.baseline && x.status === "measured");
+  return {
+    batch_id: b.id,
+    model_version: b.model_version,
+    qc_model: b.qc_model,
+    baseline_source: ref ? { kind: ref.id === b.id ? "this_batch" : "reference", batch_id: ref.id } : null,
+    branches: {
+      baseline: { miou: 0.71, clicks_per_object: 24.5, seconds_per_object: 41.2, objects: 380, annotators: ["A", "B"] },
+      pilot: { miou: 0.74, clicks_per_object: 6.1, seconds_per_object: 14.8, objects: 392, annotators: ["A", "B"] },
+    },
+    time_saved_pct: 64.1,
+    pilot_by_risk: { red: { seconds_per_object: 22 }, yellow: { seconds_per_object: 9.5 }, green: { seconds_per_object: 3.1 } },
+    per_class: {
+      car: { baseline: 0.8, pilot: 0.82 },
+      truck: { baseline: 0.66, pilot: 0.71 },
+      bus: { baseline: 0.74, pilot: 0.77 },
+      pedestrian: { baseline: 0.62, pilot: 0.6 },
+      rider: { baseline: 0.41, pilot: 0.48 },
+      bicycle: { baseline: 0.38, pilot: null },
+    },
+    ai_vs_final: {
+      by_risk: {
+        red: { objects_ai: 96, kept: 31, edited: 42, deleted: 23, added: 18, edit_rate: 0.68 },
+        yellow: { objects_ai: 160, kept: 121, edited: 30, deleted: 9, added: 7, edit_rate: 0.24 },
+        green: { objects_ai: 128, kept: 124, edited: 3, deleted: 1, added: 1, edit_rate: 0.03 },
+      },
+      green_sample_images: 4,
+      green_sample_error_rate: 0,
+      green_alert: false,
+    },
+    measured_at: "2026-12-11T15:00:00Z",
+  };
+}
+
+const EXPERIMENTS: Record<string, unknown> = {
+  qc_by_risk: {
+    generated_at: "2026-12-08T08:00:00Z",
+    model_version: "v8",
+    qc_model: "qc-8",
+    red: { miou: 0.52, images: 12 },
+    yellow: { miou: 0.71, images: 20 },
+    green: { miou: 0.86, images: 16 },
+  },
+  effort_curve: {
+    generated_at: "2026-12-08T08:00:00Z",
+    model_version: "v8",
+    rule: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((p) => ({ review_pct: p, leak_pct: +(31 * (1 - p / 100) ** 1.2).toFixed(1) })),
+    learned: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((p) => ({ review_pct: p, leak_pct: +(31 * (1 - p / 100) ** 2.4).toFixed(1) })),
+  },
+  oracle_box: {
+    generated_at: "2026-12-08T08:00:00Z",
+    model_version: "v8",
+    pipeline_miou: 0.658,
+    oracle_miou: 0.875,
+    per_class: { car: { pipeline: 0.85, oracle: 0.92 }, rider: { pipeline: 0.35, oracle: 0.62 }, bus: { pipeline: 0.7, oracle: 0.88 } },
+  },
+  gold_v0_v1: {
+    generated_at: "2026-12-08T08:00:00Z",
+    model_version: "v8",
+    split: "gold_calib+gold_report (test vàng 200 ảnh, chỉ chấm)",
+    v0: { miou: 0.529, hard_miou: 0.125, sam_oracle_miou: 0.822 },
+    v8: { miou: 0.658, hard_miou: 0.213, sam_oracle_miou: 0.875 },
+    active: "v8",
+    active_sam: "sam_v8",
+    active_qc: "qc-8",
+    thresholds: { learned_red_below: 0.3729, learned_green_from: 0.5076 },
+  },
+  qc_calibration: {
+    generated_at: "2026-12-08T08:00:00Z",
+    model_version: "v8",
+    qc_model: "qc-8",
+    split: "seed",
+    objects: 812,
+    auc_cv: 0.79,
+    red_below: 0.3729,
+    green_from: 0.5076,
+    features: ["box_mask_iou", "sam_score", "log_area", "suspect"],
+  },
+};
+
+// ---------- Định tuyến ----------
+const fail = (status: number, detail: string): never => {
+  throw new ApiError(status, detail);
+};
+
+function findBatch(id: string | number): MockBatch {
+  return batches.find((b) => b.id === Number(id)) ?? fail(404, `Không có batch ${id}`);
+}
+
+function findImage(id: string): MockImage {
+  for (const b of batches) {
+    const img = b.images.find((i) => i.id === Number(id));
+    if (img && reached(b.status, "ai_done")) return img;
+  }
+  return fail(404, `Không có ảnh ${id}`);
+}
+
+function requireStatus(b: MockBatch, allowed: Status[]) {
+  if (!allowed.includes(b.status)) fail(409, `Batch ${b.id} đang ở trạng thái ${b.status}, cần ${allowed.join(" hoặc ")}`);
+}
+
+function requireCvat() {
+  if (!cvat.connected || cvat.status !== "ok") fail(409, "Chưa kết nối CVAT hoặc token đã hỏng – vào trang Kết nối CVAT");
+}
+
+const toItem = ({ batch_id, objects, half, ...item }: MockImage): ImageItem => item;
+
+type Body = Record<string, unknown> | unknown[] | FormData | undefined;
+type Route = [Method, RegExp, (m: string[], body: Body, q: URLSearchParams) => unknown];
+
+const routes: Route[] = [
+  ["GET", /^\/health$/, () => ({ status: "ok", contract_version: "1.2.0", allow_signup: true, cvat_allowed_hosts: ["cvat.edufun.ai", "app.cvat.ai"] })],
+  ["POST", /^\/auth\/(login|register)$/, () => ((loggedIn = true), { ...user, cvat } satisfies User)],
+  ["POST", /^\/auth\/logout$/, () => void (loggedIn = false)],
+  ["GET", /^\/auth\/me$/, () => ({ ...user, cvat })],
+  ["GET", /^\/me\/cvat$/, () => cvat],
+  [
+    "PUT",
+    /^\/me\/cvat$/,
+    (_, body) => {
+      const { url, token } = body as { url: string; token: string };
+      if (token.length < 10) fail(422, "CVAT từ chối token – kiểm tra lại access token");
+      cvat = { connected: true, url, cvat_username: "an.nguyen", token_last4: token.slice(-4), status: "ok", verified_at: new Date().toISOString() };
+      return cvat;
+    },
+  ],
+  ["DELETE", /^\/me\/cvat$/, () => void (cvat = { connected: false, url: null, cvat_username: null, token_last4: null, status: null, verified_at: null })],
+  ["GET", /^\/batches$/, () => batches.map(summary)],
+  [
+    "POST",
+    /^\/batches(\/upload)?$/,
+    (_, body) => {
+      const form = body instanceof FormData ? body : null;
+      const json = (form ? {} : body) as { name: string; split?: string; baseline?: boolean };
+      const name = form ? String(form.get("name")) : json.name;
+      const count = form ? form.getAll("files").length : json.split === "experiment" ? 50 : 24;
+      const baseline = form ? form.get("baseline") === "true" : (json.baseline ?? json.split === "experiment");
+      const b = makeBatch(nextId++, name, "validated", count, json.split ?? null, baseline);
+      b.created_at = new Date().toISOString();
+      batches.unshift(b);
+      return detail(b);
+    },
+  ],
+  ["GET", /^\/batches\/(\d+)$/, ([id]) => detail(findBatch(id))],
+  [
+    "GET",
+    /^\/batches\/(\d+)\/invalid$/,
+    ([id]) =>
+      Array.from({ length: findBatch(id).invalid_count }, (_, i) => ({
+        file_name: `c0a1e7f3-77de${i}.${i ? "bmp" : "jpg"}`,
+        reason: ["blurry", "wrong_format", "test_leak"][i % 3],
+      })),
+  ],
+  [
+    "POST",
+    /^\/batches\/(\d+)\/run$/,
+    ([id]) => {
+      const b = findBatch(id);
+      requireStatus(b, ["validated", "failed"]);
+      Object.assign(b, { status: "ai_running", runStartedAt: Date.now(), error: null });
+      return { batch_id: b.id, status: b.status };
+    },
+  ],
+  [
+    "GET",
+    /^\/batches\/(\d+)\/images$/,
+    ([id], _, q) => {
+      const b = findBatch(id);
+      if (!reached(b.status, "ai_done")) fail(409, `Batch ${b.id} chưa chạy AI xong`);
+      const page = Number(q.get("page") ?? 1);
+      const size = Number(q.get("size") ?? 24);
+      const list = b.images
+        .filter((i) => (!q.get("risk") || i.risk === q.get("risk")) && (!q.get("sample") || i.in_review_sample))
+        .sort((x, y) => x.qc_score - y.qc_score);
+      return { total: list.length, page, size, items: list.slice((page - 1) * size, page * size).map(toItem) };
+    },
+  ],
+  ["GET", /^\/images\/(\d+)$/, ([id]) => {
+    const { batch_id, risk, qc_score, file_name, objects } = findImage(id);
+    return { id: Number(id), batch_id, file_name, width: 1280, height: 720, risk, qc_score, qc_mode: "learned", objects } satisfies ImageDetail;
+  }],
+  ["GET", /^\/images\/(\d+)\/overlay$/, ([id]) => {
+    const img = findImage(id);
+    return overlay(img.risk, img.objects);
+  }],
+  [
+    "GET",
+    /^\/images\/(\d+)\/cvat-url$/,
+    ([id], _, q) => {
+      const img = findImage(id);
+      const b = findBatch(img.batch_id);
+      if (!reached(b.status, "in_cvat")) fail(409, `Batch ${b.id} chưa lên CVAT`);
+      const branch = q.get("branch") ?? "pilot";
+      const onBaseline = b.baseline && img.half === b.baseline_half;
+      if ((branch === "baseline") !== onBaseline) fail(404, `Ảnh không có trong task ${branch}`);
+      const task = b.cvat_tasks.find((t) => t.kind === (branch === "baseline" ? "baseline" : `pilot_${img.risk}`));
+      return { url: `${CVAT}/tasks/${task?.cvat_task_id}/jobs/${task?.job_ids[0]}?frame=${img.id % 1000}` };
+    },
+  ],
+  [
+    "POST",
+    /^\/batches\/(\d+)\/cvat\/push$/,
+    ([id]) => {
+      const b = findBatch(id);
+      requireStatus(b, ["ai_done"]);
+      requireCvat();
+      Object.assign(b, { status: "in_cvat", cvat_tasks: makeTasks(b) });
+      return { batch_id: b.id, status: b.status };
+    },
+  ],
+  [
+    "PUT",
+    /^\/batches\/(\d+)\/cvat\/tasks$/,
+    ([id], body) => {
+      const b = findBatch(id);
+      requireStatus(b, ["ai_done"]);
+      requireCvat();
+      const items = body as { kind: Kind; cvat_task_id: number }[];
+      const ids = Object.fromEntries(items.map((i) => [i.kind, i.cvat_task_id]));
+      const missing = requiredKinds(b).filter((k) => !(k in ids));
+      if (missing.length) fail(422, `Thiếu task cho: ${missing.join(", ")}`);
+      Object.assign(b, { status: "in_cvat", cvat_tasks: makeTasks(b, ids) });
+      return { batch_id: b.id, status: b.status };
+    },
+  ],
+  [
+    "POST",
+    /^\/batches\/(\d+)\/cvat\/pull$/,
+    ([id]) => {
+      const b = findBatch(id);
+      requireStatus(b, ["in_cvat", "results_pulled", "measured"]);
+      if (b.status === "in_cvat") b.status = "results_pulled";
+      return { batch_id: b.id, status: b.status };
+    },
+  ],
+  [
+    "POST",
+    /^\/batches\/(\d+)\/cvat\/upload$/,
+    ([id], body) => {
+      const b = findBatch(id);
+      requireStatus(b, ["in_cvat", "results_pulled", "measured"]);
+      b.uploaded.add((body as FormData).get("kind") as Kind);
+      if (b.status === "in_cvat" && requiredKinds(b).every((k) => b.uploaded.has(k))) b.status = "results_pulled";
+      return { batch_id: b.id, status: b.status, uploaded_kinds: [...b.uploaded] };
+    },
+  ],
+  [
+    "POST",
+    /^\/batches\/(\d+)\/measure$/,
+    ([id]) => {
+      const b = findBatch(id);
+      requireStatus(b, ["results_pulled", "measured"]);
+      b.status = "measured";
+      return { batch_id: b.id, status: b.status };
+    },
+  ],
+  [
+    "GET",
+    /^\/metrics\/compare$/,
+    (_, __, q) => {
+      const b = findBatch(q.get("batch_id") ?? 0);
+      if (b.status !== "measured") fail(409, `Batch ${b.id} chưa đo`);
+      return compare(b);
+    },
+  ],
+  ["GET", /^\/experiments\/(\w+)$/, ([name]) => EXPERIMENTS[name] ?? fail(404, `Chưa có ${name}`)],
+  [
+    "GET",
+    /^\/models$/,
+    () => [
+      { name: "v0", kind: "detector", active: false, metrics: { miou: 0.529 } },
+      { name: "v8", kind: "detector", active: true, metrics: { miou: 0.658 } },
+      { name: "qc-8", kind: "qc", active: true, metrics: { auc: 0.79 } },
+    ],
+  ],
+];
+
+const PUBLIC = new Set(["/health", "/auth/login", "/auth/register"]);
+
+export async function handle<T>(method: Method, url: string, body: unknown): Promise<T> {
+  await new Promise((r) => setTimeout(r, 120));
+  const [path, query = ""] = url.split("?");
+  if (!loggedIn && !PUBLIC.has(path)) fail(401, "Chưa đăng nhập");
+  for (const [m, re, fn] of routes) {
+    const match = m === method ? re.exec(path) : null;
+    if (match) return structuredClone(fn(match.slice(1), body as Body, new URLSearchParams(query))) as T;
+  }
+  return fail(404, `Mock chưa có ${method} ${path}`);
+}
