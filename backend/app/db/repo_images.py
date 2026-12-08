@@ -53,7 +53,7 @@ def count_done(conn, batch_id: int) -> int:
     ).fetchone()["n"]
 
 
-def save_result(conn, image_id: int, qc: ImageQC, size: tuple[int, int], overlay: Path) -> None:
+def save_result(conn, image_id: int, qc: ImageQC, size: tuple[int, int], overlay: str | Path) -> None:
     """Ghi kết quả AI của 1 ảnh. Gọi trong 1 transaction: xóa predictions cũ rồi ghi lại (chạy lại không nhân đôi)."""
     conn.execute("delete from predictions where image_id = %s", (image_id,))
     with conn.cursor() as cur:
@@ -77,19 +77,22 @@ def save_error(conn, image_id: int, msg: str) -> None:
     conn.execute("update images set error = %s where id = %s", (msg[:500], image_id))
 
 
-def page(conn, batch_id: int, risk: str | None, sample: bool | None, page_no: int, size: int) -> tuple[int, list[dict]]:
+def page(conn, batch_id: int, risk: str | None, sample: bool | None, page_no: int, size: int,
+         escalated: bool = False) -> tuple[int, list[dict]]:
+    """escalated (Cổng D báo động Xanh): mọi ảnh Xanh tính là "cần duyệt" (in_review_sample = true)."""
+    review = "(i.in_review_sample or i.risk = 'green')" if escalated else "i.in_review_sample"
     where = ["i.batch_id = %s", "i.valid", "i.risk is not null"]
     params: list = [batch_id]
     if risk:
         where.append("i.risk = %s")
         params.append(risk)
     if sample is not None:
-        where.append("i.in_review_sample = %s")
+        where.append(f"{review} = %s")
         params.append(sample)
     w = " and ".join(where)
     total = conn.execute(f"select count(*) n from images i where {w}", params).fetchone()["n"]
     rows = conn.execute(
-        f"""select i.id, i.file_name, i.risk, i.qc_score, i.reasons, i.night, i.in_review_sample,
+        f"""select i.id, i.file_name, i.risk, i.qc_score, i.reasons, i.night, {review} as in_review_sample,
                    (select count(*) from predictions p where p.image_id = i.id) as object_count
             from images i where {w}
             order by i.qc_score asc, i.id asc limit %s offset %s""",

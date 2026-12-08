@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from app.db import repo_cvat
+from app.db import repo_cvat, repo_metrics
 from app.errors import NotFound
 
 
@@ -59,14 +59,15 @@ _ZERO = {"image_count": 0, "invalid_count": 0, "red": 0, "yellow": 0, "green": 0
 def get_detail(conn, batch_id: int, user_id: int) -> dict:
     b = get_owned(conn, batch_id, user_id)
     c = _counts(conn, [batch_id]).get(batch_id, _ZERO)
+    esc = repo_metrics.escalated(conn, batch_id)
     return {
         "id": b["id"], "name": b["name"], "status": b["status"], "split": b["split"],
         "progress": {"done": b["progress_done"], "total": b["progress_total"]},
         "image_count": c["image_count"], "invalid_count": c["invalid_count"],
         "risk_counts": {"red": c["red"], "yellow": c["yellow"], "green": c["green"]},
-        "sample_counts": {"yellow": c["s_yellow"], "green": c["s_green"]},
+        "sample_counts": {"yellow": c["s_yellow"], "green": c["green"] if esc else c["s_green"]},
         "model_version": b["model_version"], "qc_model": b["qc_model"], "error": b["error"],
-        "baseline": b["baseline"], "baseline_half": b["baseline_half"],
+        "baseline": b["baseline"], "baseline_half": b["baseline_half"], "escalated_all_green": esc,
         "cvat_tasks": [repo_cvat.to_out(t) for t in repo_cvat.list_for_batch(conn, batch_id)],
         "created_at": b["created_at"],
     }

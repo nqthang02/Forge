@@ -11,7 +11,7 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Phiên bản hợp đồng H1 (pipeline/m26pipeline/types.py) mà Backend được viết theo.
-EXPECTED_CONTRACT = "1.1.0"
+EXPECTED_CONTRACT = "1.2.0"
 
 
 class Settings(BaseSettings):

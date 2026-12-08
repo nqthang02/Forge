@@ -1,8 +1,9 @@
-"""So mask AI với nhãn cuối của người (SRS 2.5 mục 9.1 – khối `ai_vs_final`, không cần GT).
+"""So mask AI với nhãn cuối của người (SRS 9.1 – khối `ai_vs_final`, không cần GT) + Cổng D báo động Xanh.
 
-Ưu tiên hàm Pipeline `m26pipeline.compare_ai_final` (H1 1.2.0, việc C-16). Khi Pipeline chưa có hàm:
-- M26_FAKE_PIPELINE=1 → tính xấp xỉ ở đây bằng IoU **box** (đủ để luồng web chạy, ghi rõ là xấp xỉ);
-- M26_FAKE_PIPELINE=0 → trả None (trang So sánh hiện "Chưa có số liệu").
+- M26_FAKE_PIPELINE=0 → hàm Pipeline `m26pipeline.compare_ai_final(..., risk_of=)` (so MASK, H1 1.2.0, C-16).
+- M26_FAKE_PIPELINE=1 → tính xấp xỉ ở đây bằng IoU **box** (đủ để luồng web chạy; `approx = true`).
+Kết quả luôn có `escalated_all_green` (= green_alert): lỗi mẫu Xanh vượt ngưỡng → người duyệt TOÀN BỘ ảnh Xanh
+(yêu cầu Pipeline 08/12, việc 6). `per_image` của Pipeline (có thể lớn) không lưu.
 """
 from __future__ import annotations
 
@@ -80,15 +81,23 @@ def summarize(per_image: dict[str, dict], ai_counts: dict[str, int], risk_of: di
 
 
 def compute(ai_coco: dict, final_coco: dict, risk_of: dict[str, str], sampled_green: set[str]) -> dict | None:
-    fn = getattr(m26pipeline, "compare_ai_final", None)
-    if fn is not None:
-        try:
-            return fn(ai_coco, final_coco, sampled_green)
-        except NotImplementedError:
-            pass
     if not get_settings().fake_pipeline:
-        return None
-    match_iou, kept_iou, alert = thresholds()
-    ai, final = _by_image(ai_coco), _by_image(final_coco)
-    per_image = {f: match_image(ai.get(f, []), final.get(f, []), match_iou, kept_iou) for f in set(ai) | set(final)}
-    return summarize(per_image, {f: len(v) for f, v in ai.items()}, risk_of, sampled_green, alert)
+        fn = getattr(m26pipeline, "compare_ai_final", None)
+        if fn is None:
+            return None
+        res = fn(ai_coco, final_coco, sampled_green, risk_of=risk_of)
+        out = {k: res[k] for k in ("by_risk", "green_sample_images", "green_sample_error_rate", "green_alert")}
+        out["by_risk"] = {r: out["by_risk"].get(r) or _empty() for r in RISKS}
+        out["approx"] = False
+    else:
+        match_iou, kept_iou, alert = thresholds()
+        ai, final = _by_image(ai_coco), _by_image(final_coco)
+        per_image = {f: match_image(ai.get(f, []), final.get(f, []), match_iou, kept_iou) for f in set(ai) | set(final)}
+        out = summarize(per_image, {f: len(v) for f, v in ai.items()}, risk_of, sampled_green, alert)
+        out["approx"] = True
+    out["escalated_all_green"] = bool(out["green_alert"])
+    return out
+
+
+def _empty() -> dict:
+    return {"objects_ai": 0, "kept": 0, "edited": 0, "deleted": 0, "added": 0, "edit_rate": None}

@@ -2,7 +2,7 @@
   "method": "GET",
   "path": "/metrics/compare?batch_id=3",
   "request": null,
-  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Cần status measured. baseline_source: this_batch (batch thí nghiệm) | reference (lấy mốc từ batch thí nghiệm gần nhất của chính người dùng) | null. miou null khi không có GT. ai_vs_final null khi Pipeline chưa có hàm compare_ai_final. green_alert=true → hiện cảnh báo 'đề xuất siết ngưỡng Xanh'.",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Cần status measured. baseline_source: this_batch (batch thí nghiệm) | reference (lấy mốc từ batch thí nghiệm gần nhất của chính người dùng) | null. miou null khi không có GT. ai_vs_final null khi Pipeline không có hàm compare_ai_final (chạy thật). approx=true: Pipeline giả, đếm theo IoU box (ghi 'số xấp xỉ'); false: so mask thật. green_alert/escalated_all_green=true → lỗi mẫu Xanh > 5%: hiện 'Mẫu Xanh lỗi quá 5% – duyệt toàn bộ ảnh Xanh' (ảnh Xanh có lỗi không được tự nhận vào dataset).",
   "response": {
     "batch_id": 3,
     "model_version": "v0",
@@ -80,7 +80,9 @@
       },
       "green_sample_images": 4,
       "green_sample_error_rate": 0.0,
-      "green_alert": false
+      "green_alert": false,
+      "escalated_all_green": false,
+      "approx": false
     },
     "measured_at": "2026-12-11T15:00:00Z"
   },

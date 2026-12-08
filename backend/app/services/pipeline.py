@@ -1,5 +1,9 @@
-"""Adapter gọi m26pipeline (hợp đồng H1). Hàm Pipeline chưa xong (NotImplementedError) → kết quả giả
-khi M26_FAKE_PIPELINE=1 (SRS 6.6); ngược lại ném lỗi lên.
+"""Adapter gọi m26pipeline (hợp đồng H1 1.2.0).
+
+M26_FAKE_PIPELINE=1 → LUÔN dùng kết quả giả (fake_pipeline, xác định theo tên ảnh): cho máy Frontend/dev không cài
+`pipeline[ai]` + model, và cho dữ liệu mẫu. M26_FAKE_PIPELINE=0 → LUÔN chạy Pipeline thật; thiếu thư viện/model thì
+lỗi hiện ra (không lặng lẽ thay bằng số giả). Máy chạy thí nghiệm/demo phải đặt 0.
+Cổng A (validate_images) luôn chạy thật (chỉ cần Pillow).
 """
 from __future__ import annotations
 
@@ -38,44 +42,36 @@ def validate(paths: list[str], forbidden: set[str]) -> ValidationResult:
 def process_image(
     path: str, model_version: str, qc_model: str | None, thresholds: dict, overlay_out: Path
 ) -> tuple[ImageQC, tuple[int, int]]:
-    """detect → qc_boxes → segment → qc_masks → render_overlay cho 1 ảnh. Trả (ImageQC, (height, width))."""
-    try:
-        with Image.open(path) as im:
-            w, h = im.size
-        boxes = m26pipeline.detect(path, model_version, list(m26pipeline.CLASSES))
-        kept = m26pipeline.qc_boxes(boxes, (h, w))
-        masks = m26pipeline.segment(path, kept)
-        qc = m26pipeline.qc_masks(Path(path).name, masks, kept, thresholds, qc_model)
-        m26pipeline.render_overlay(path, {"pred": qc.objects}, str(overlay_out))
-        return qc, (h, w)
-    except NotImplementedError:
-        if not _fake_on():
-            raise
+    """detect → qc_boxes → segment → qc_masks → render_overlay cho 1 ảnh. Trả (ImageQC, (height, width)).
+
+    Bộ model đi cùng nhau (yêu cầu Pipeline 08/12): YOLO-World `model_version` + decoder SAM2 cùng tên
+    (`sam_version=model_version`; v0 = SAM2 gốc) + model chấm rủi ro `qc_model`.
+    """
+    if _fake_on():
         return fake_pipeline.process_image(path, thresholds, overlay_out)
+    with Image.open(path) as im:
+        w, h = im.size
+    boxes = m26pipeline.detect(path, model_version, list(m26pipeline.CLASSES))
+    kept = m26pipeline.qc_boxes(boxes, (h, w))
+    masks = m26pipeline.segment(path, kept, sam_version=model_version)
+    qc = m26pipeline.qc_masks(Path(path).name, masks, kept, thresholds, qc_model, image_path=path)
+    m26pipeline.render_overlay(path, {"pred": qc.objects}, str(overlay_out))
+    return qc, (h, w)
 
 
 def build_coco(results: list[ImageQC], image_files: dict[str, str]) -> dict:
-    try:
-        return m26pipeline.to_coco(results, image_files, list(m26pipeline.CLASSES))
-    except NotImplementedError:
-        if not _fake_on():
-            raise
+    if _fake_on():
         return fake_pipeline.build_coco(results, image_files)
+    return m26pipeline.to_coco(results, image_files, list(m26pipeline.CLASSES))
 
 
 def miou(pred: dict, gt: dict) -> EvalResult:
-    try:
-        return m26pipeline.compute_miou(pred, gt)
-    except NotImplementedError:
-        if not _fake_on():
-            raise
+    if _fake_on():
         return fake_pipeline.miou(pred, gt)
+    return m26pipeline.compute_miou(pred, gt)
 
 
 def parse_logs(events: list[dict]) -> list[AnnotStats]:
-    try:
-        return m26pipeline.parse_cvat_logs(events)
-    except NotImplementedError:
-        if not _fake_on():
-            raise
+    if _fake_on():
         return fake_pipeline.parse_logs(events, float(config()["metrics"]["idle_gap_s"]))
+    return m26pipeline.parse_cvat_logs(events)

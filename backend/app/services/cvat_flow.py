@@ -75,7 +75,7 @@ def push(conn, batch: dict, user_id: int) -> None:
         for kind, imgs in plan.items():
             if repo_cvat.get(conn, batch["id"], kind):
                 continue  # đã tạo ở lần trước
-            tid = client.create_task(f"{batch['name']}_{kind}", project_id, [i["path"] for i in imgs])
+            tid = client.create_task(f"{batch['name']}_{kind}", project_id, [str(storage.from_db(i["path"])) for i in imgs])
             repo_cvat.upsert(conn, batch["id"], kind, tid, [], client.task_url(tid))
             _set_frames(conn, kind, imgs)
             conn.commit()  # chốt task đã tạo → lần bấm sau không tạo trùng
@@ -161,7 +161,7 @@ def pull(conn, batch: dict, user_id: int) -> None:
             ann, ev = storage.export_paths(batch["id"], t["kind"])
             client.export_coco(t["cvat_task_id"], str(ann))
             client.export_events(t["cvat_task_id"], str(ev))
-            repo_cvat.set_export(conn, batch["id"], t["kind"], str(ann), str(ev))
+            repo_cvat.set_export(conn, batch["id"], t["kind"], storage.to_db(ann), storage.to_db(ev))
             conn.commit()
     except CvatAuthError:
         raise _auth_failed(conn, user_id) from None
@@ -204,7 +204,7 @@ def store_upload(conn, batch: dict, kind: str, annotations: bytes, events: bytes
     ann_p, ev_p = storage.export_paths(batch["id"], kind)
     ann_p.write_text(json.dumps(coco), encoding="utf-8")
     ev_p.write_text(json.dumps(ev), encoding="utf-8")
-    repo_cvat.set_export(conn, batch["id"], kind, str(ann_p), str(ev_p))
+    repo_cvat.set_export(conn, batch["id"], kind, storage.to_db(ann_p), storage.to_db(ev_p))
     return _finish_if_complete(conn, batch)
 
 

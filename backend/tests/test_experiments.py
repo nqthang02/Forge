@@ -56,8 +56,39 @@ def test_models_seeded(client, db, tmp_path, monkeypatch):
     (tmp_path / "QC_MODELS_DIR" / "qc-2.joblib").write_bytes(b"x")
     seed_models(db)
     m = {x["name"]: x for x in client.get("/models").json()}
-    assert m["v0"]["active"] and not m["v1"]["active"] and m["v1"]["kind"] == "detector"
-    assert m["qc-2"]["active"] and not m["qc-1"]["active"]
+    assert m["v0"]["active"] and "v1" not in m  # v1.pt thiếu decoder sam_v1 → không hợp lệ
+    assert not m["qc-1"]["active"] and not m["qc-2"]["active"]  # không có active_qc → không lấy "số lớn nhất"
+
+
+def test_models_follow_gold_active_set(client, db, tmp_path, monkeypatch):
+    """Yêu cầu Pipeline 08/12 việc 3: bộ v8 = v8.pt + sam_v8/ + qc-8 theo gold_v0_v1.json."""
+    from m26pipeline import config as pcfg
+
+    from app.services import models_seed
+
+    for d in ("PRETRAINED_DIR", "FINETUNED_DIR", "QC_MODELS_DIR"):
+        (tmp_path / d).mkdir()
+        monkeypatch.setattr(pcfg, d, tmp_path / d)
+    fin = tmp_path / "FINETUNED_DIR"
+    for v in ("v8", "v1cpu", "smoke_a"):
+        (fin / f"{v}.pt").write_bytes(b"x")
+    (fin / "sam_v8").mkdir()
+    (fin / "sam_v8" / "sam2.1_t.pt").write_bytes(b"x")
+    for q in ("qc-8", "qc-9"):
+        (tmp_path / "QC_MODELS_DIR" / f"{q}.joblib").write_bytes(b"x")
+    gold = {"active": "v8", "active_sam": "sam_v8", "active_qc": "qc-8", "v8": {"miou": 0.658}}
+    monkeypatch.setattr(models_seed, "_gold", lambda: gold)
+    db.execute("insert into model_versions (name, kind, path, metrics, active) values ('v1cpu','detector','x','{}',true)")
+    models_seed.seed_models(db)
+    m = {x["name"]: x for x in client.get("/models").json()}
+    assert m["v8"]["active"] and m["v8"]["metrics"] == {"miou": 0.658} and not m["v0"]["active"]
+    assert m["qc-8"]["active"] and not m["qc-9"]["active"]
+    assert "smoke_a" not in m and not m["v1cpu"]["active"]  # dòng cũ không hợp lệ bị tắt active
+
+    monkeypatch.setattr(models_seed, "_gold", lambda: {**gold, "active": "v9", "active_qc": "qc-7"})
+    models_seed.seed_models(db)  # chọn model thiếu file → v0, QC theo luật
+    m = {x["name"]: x for x in client.get("/models").json()}
+    assert m["v0"]["active"] and not m["v8"]["active"] and not any(x["active"] for x in m.values() if x["kind"] == "qc")
 
 
 def test_models_default_v0(client):

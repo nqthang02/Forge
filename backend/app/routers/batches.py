@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, BackgroundTasks, File, Form, Query, UploadFile
 
 from app.auth import CurrentUser
-from app.db import repo_batches, repo_images
+from app.db import repo_batches, repo_images, repo_metrics
 from app.db.session import Conn
 from app.errors import Invalid, TooLarge
 from app.schemas import BatchCreate, BatchDetail, BatchSummary, ImagePage, InvalidImage, StatusOut
@@ -83,7 +83,7 @@ def images(
     size: int = Query(24, ge=1, le=100),
 ):
     states.require(repo_batches.get_owned(conn, batch_id, user["id"]), "images")
-    total, items = repo_images.page(conn, batch_id, risk, sample, page, size)
+    total, items = repo_images.page(conn, batch_id, risk, sample, page, size, repo_metrics.escalated(conn, batch_id))
     return {"total": total, "page": page, "size": size, "items": items}
 
 

@@ -38,6 +38,17 @@ def test_dir_files(tmp_path, sample_jpg):
         storage.dir_files(str(tmp_path / "rong"))
 
 
+def test_db_paths_relative_inside_data(tmp_data_dir, tmp_path):
+    """Đường dẫn lưu DB tương đối theo data/ → máy khác (data/ ở chỗ khác) vẫn tìm được file."""
+    inside = tmp_data_dir / "outputs" / "3" / "overlay" / "a.png"
+    assert storage.to_db(inside) == "outputs/3/overlay/a.png"
+    assert storage.from_db("outputs/3/overlay/a.png") == tmp_data_dir / "outputs" / "3" / "overlay" / "a.png"
+    outside = tmp_path / "khac" / "b.jpg"
+    assert storage.to_db(outside) == str(outside.resolve())          # ngoài data/ → tuyệt đối
+    assert storage.from_db(str(outside.resolve())) == outside.resolve()  # dữ liệu cũ tuyệt đối vẫn đọc được
+    assert storage.from_db(None) is None and storage.from_db("") is None
+
+
 def test_output_paths(tmp_data_dir):
     p = storage.overlay_path(3, "abc.jpg")
     assert p == tmp_data_dir / "outputs" / "3" / "overlay" / "abc.png" and p.parent.is_dir()

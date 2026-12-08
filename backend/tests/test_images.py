@@ -1,3 +1,4 @@
+from app.services import storage
 from tests.helpers import assert_matches_example
 
 
@@ -56,9 +57,7 @@ def test_overlay_png(client, new_batch):
 
 def test_overlay_missing_404(client, new_batch, db):
     new_batch(1, run=True)
-    from pathlib import Path
-
-    Path(db.execute("select overlay_path from images where id = 1").fetchone()["overlay_path"]).unlink()
+    storage.from_db(db.execute("select overlay_path from images where id = 1").fetchone()["overlay_path"]).unlink()
     r = client.get("/images/1/overlay")
     assert r.status_code == 404 and r.json() == {"detail": "Chưa có overlay cho ảnh 1"}
 
@@ -74,3 +73,30 @@ def test_image_without_objects_detail(client, new_batch, db):
     new_batch(1, run=True)
     db.execute("delete from predictions")
     assert client.get("/images/1").json()["objects"] == []
+
+
+def test_shared_db_other_machine_finds_files(client, db, tmp_data_dir, tmp_path, monkeypatch, fake_on,
+                                              pipeline_not_ready):
+    """DB dùng chung (cloud): ảnh/overlay lưu đường dẫn tương đối theo data/ → máy khác có cùng data/
+    (ở thư mục khác) vẫn mở được overlay."""
+    import shutil
+
+    from app.config import get_settings
+    from tests.conftest import make_jpg
+
+    monkeypatch.setenv("M26_IMPORT_ROOT", str(tmp_data_dir / "import"))
+    get_settings.cache_clear()
+    make_jpg(tmp_data_dir / "import" / "lo" / "a.jpg")
+    bid = client.post("/batches", json={"name": "chung", "image_dir": "lo"}).json()["id"]
+    client.post(f"/batches/{bid}/run")
+    row = db.execute("select id, path, overlay_path from images where batch_id = %s", (bid,)).fetchone()
+    assert row["path"] == "import/lo/a.jpg" and row["overlay_path"] == f"outputs/{bid}/overlay/a.png"
+    assert db.execute("select image_dir from batches where id = %s", (bid,)).fetchone()["image_dir"] == "import/lo"
+
+    other = tmp_path / "may-khac" / "data"  # "máy khác": data/ nằm ở chỗ khác, DB giữ nguyên
+    shutil.copytree(tmp_data_dir, other)
+    shutil.rmtree(tmp_data_dir)
+    monkeypatch.setenv("M26_DATA_DIR", str(other))
+    get_settings.cache_clear()
+    r = client.get(f"/images/{row['id']}/overlay")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"

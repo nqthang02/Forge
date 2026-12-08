@@ -12,7 +12,7 @@
     "name": "lo-thuong",
     "image_dir": "lo-12-2026"
   },
-  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Gửi đúng MỘT trong split | image_dir (image_dir là thư mục con trong M26_IMPORT_ROOT trên server). baseline bỏ trống → tự bật khi split=experiment. Batch thí nghiệm: nửa baseline_half làm Baseline, nửa còn lại làm Pilot.",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Gửi đúng MỘT trong split | image_dir (image_dir là thư mục con trong M26_IMPORT_ROOT trên server). baseline bỏ trống → tự bật khi split=experiment. Batch thí nghiệm: nửa baseline_half làm Baseline, nửa còn lại làm Pilot. escalated_all_green=true (sau khi Đo, lỗi mẫu Xanh > 5%) → trang Phân loại hiện 'Mẫu Xanh lỗi quá 5% – duyệt toàn bộ ảnh Xanh'; lọc sample=true khi đó gồm MỌI ảnh Xanh; sample_counts.green = risk_counts.green.",
   "response": {
     "id": 3,
     "name": "exp01",
@@ -38,6 +38,7 @@
     "error": null,
     "baseline": true,
     "baseline_half": "H1",
+    "escalated_all_green": false,
     "cvat_tasks": [],
     "created_at": "2026-12-08T09:00:00Z"
   }
