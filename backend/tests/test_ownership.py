@@ -3,10 +3,10 @@ import pytest
 
 # Mọi endpoint có {id}. Endpoint chưa làm (GĐ4–6) trả 404 vì chưa có route – test vẫn giữ nguyên đến cuối
 OWNED = [
-    "get /batches/{b}", "get /batches/{b}/invalid", "post /batches/{b}/run", "get /batches/{b}/images",
-    "get /images/{i}", "get /images/{i}/overlay", "get /images/{i}/cvat-url", "post /batches/{b}/cvat/push",
-    "put /batches/{b}/cvat/tasks", "post /batches/{b}/cvat/pull", "post /batches/{b}/cvat/upload",
-    "post /batches/{b}/measure", "get /metrics/compare?batch_id={b}",
+    "get /batches/{b}", "get /batches/{b}/invalid", "get /batches/{b}/gates", "post /batches/{b}/run",
+    "get /batches/{b}/images", "get /images/{i}", "get /images/{i}/overlay", "get /images/{i}/cvat-url",
+    "post /batches/{b}/cvat/push", "put /batches/{b}/cvat/tasks", "post /batches/{b}/cvat/pull",
+    "post /batches/{b}/cvat/upload", "post /batches/{b}/measure", "get /metrics/compare?batch_id={b}",
 ]
 
 PROTECTED = [

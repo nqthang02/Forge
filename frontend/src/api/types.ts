@@ -105,6 +105,7 @@ export interface ImageItem {
   object_count: number;
   night: boolean;
   in_review_sample: boolean;
+  changed: boolean | null;
   overlay_url: string;
 }
 
@@ -127,6 +128,14 @@ export interface ImageObject {
   p_wrong: number | null;
 }
 
+export interface ImageAiFinal {
+  kept: number;
+  edited: number;
+  deleted: number;
+  added: number;
+  changed: boolean;
+}
+
 export interface ImageDetail {
   id: number;
   batch_id: number;
@@ -137,6 +146,55 @@ export interface ImageDetail {
   qc_score: number;
   qc_mode: "learned" | "rule";
   objects: ImageObject[];
+  ai_vs_final: ImageAiFinal | null;
+}
+
+// ---- Cổng kiểm tra (GET /batches/{id}/gates, UX-03) ----
+export type GateStatus = "pending" | "running" | "done" | "failed";
+
+export interface GateA {
+  status: GateStatus;
+  valid: number;
+  invalid: number;
+  by_reason: Record<string, number>;
+}
+
+export interface GateB {
+  status: GateStatus;
+  boxes_detected: number | null;
+  boxes_kept: number | null;
+  boxes_suspect: number | null;
+  dropped: number | null;
+  dropped_by_reason: Record<string, number> | null;
+  rules: Record<string, number>;
+}
+
+export interface GateC {
+  status: GateStatus;
+  qc_mode: "learned" | "rule" | null;
+  qc_model: string | null;
+  thresholds: Record<string, number>;
+  counts: RiskCounts;
+  sample: RiskCounts;
+  errors: number;
+}
+
+export interface GateD {
+  status: GateStatus;
+  required_images: number;
+  jobs: { total: number; in_validation: number; accepted: number };
+  measured: boolean;
+  green_sample_images: number | null;
+  green_sample_error_rate: number | null;
+  green_alert: boolean;
+  escalated_all_green: boolean;
+  edit_rate_by_risk: Record<Risk, number | null> | null;
+}
+
+export interface GatesOut {
+  batch_id: number;
+  batch_status: Status;
+  gates: { A: GateA; B: GateB; C: GateC; D: GateD };
 }
 
 export interface BranchMetrics {

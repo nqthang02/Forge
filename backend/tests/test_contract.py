@@ -3,8 +3,8 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from app.schemas import (
-    BatchCreate, BatchDetail, BatchSummary, Compare, CvatConnectIn, CvatStatusOut, CvatUrl, Health, ImageDetail,
-    ImagePage, InvalidImage, LoginIn, ManualTask, ModelOut, RegisterIn, StatusOut, UploadOut, UserOut,
+    BatchCreate, BatchDetail, BatchSummary, Compare, CvatConnectIn, CvatStatusOut, CvatUrl, GatesOut, Health,
+    ImageDetail, ImagePage, InvalidImage, LoginIn, ManualTask, ModelOut, RegisterIn, StatusOut, UploadOut, UserOut,
 )
 from tests.helpers import EXAMPLES_DIR, assert_matches_example, keys_tree, load_example, load_file
 
@@ -31,6 +31,7 @@ SCHEMA_OF = {
     "23-me-cvat-put": CvatStatusOut,
     "24-me-cvat-get": CvatStatusOut,
     "26-batch-upload": BatchDetail,
+    "27-batch-gates": GatesOut,
 }
 
 
@@ -39,9 +40,9 @@ def test_example_validates(name, model):
     TypeAdapter(model).validate_python(load_example(name))
 
 
-def test_27_files_exist():
+def test_28_files_exist():
     names = sorted(p.stem for p in EXAMPLES_DIR.glob("*.json"))
-    assert len(names) == 27 and names[0] == "00-error" and names[-1] == "26-batch-upload"
+    assert len(names) == 28 and names[0] == "00-error" and names[-1] == "27-batch-gates"
 
 
 def test_every_file_has_method_path_request_response():

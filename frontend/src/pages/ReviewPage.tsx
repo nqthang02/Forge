@@ -1,12 +1,13 @@
-// Phân loại QC (FR-F06): 3 tab Đỏ/Vàng/Xanh + tab mẫu duyệt Cổng D, lưới overlay 24 ảnh/trang, sắp điểm QC thấp → cao.
+// Phân loại (Cổng C) (FR-F06, UX-08, UX-10): 3 tab Đỏ/Vàng/Xanh + tab mẫu duyệt Cổng D, lọc ảnh có sửa, lazy loading + skeleton.
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { PAGE_SIZE, useBatch, useImages, useOverlaySrc } from "../api/hooks";
+import { PAGE_SIZE, useBatch, useBatchGates, useImages, useOverlaySrc } from "../api/hooks";
 import { RISKS, type BatchDetail, type ImageItem, type Risk } from "../api/types";
 import { BatchPicker, OpenCvatButton, RiskChip } from "../components/domain";
+import { InfoTip } from "../components/InfoTip";
 import { Page } from "../components/Layout";
-import { EmptyPanel, LoadingPanel, QueryState } from "../components/StatePanel";
-import { Button, ButtonLink, Chip, Meter, TONE_BG } from "../components/ui";
+import { EmptyPanel, QueryState } from "../components/StatePanel";
+import { Button, ButtonLink, Chip, Meter, Skeleton, SkeletonCard, SkeletonGrid, TONE_BG } from "../components/ui";
 import { QC_REASON, RISK_HINT, RISK_LABEL, reached } from "../labels";
 import { fmtNum } from "../lib/format";
 import { useSelectedBatch } from "../lib/useSelectedBatch";
@@ -20,7 +21,7 @@ export function ReviewPage() {
     <QueryState query={query}>
       {() =>
         !selected ? (
-          <Page crumbs={[{ label: "Phân loại QC" }]} title="Phân loại QC">
+          <Page crumbs={[{ label: "Phân loại (Cổng C)" }]} title="Phân loại (Cổng C)" helpAnchor="cong-c">
             <EmptyPanel
               title="Chưa có batch nào chạy AI xong"
               text="Tạo batch và bấm Chạy AI; khi xong, ảnh được chia Đỏ / Vàng / Xanh ở đây."
@@ -29,8 +30,9 @@ export function ReviewPage() {
           </Page>
         ) : (
           <Page
-            crumbs={[{ label: selected.name, to: `/batches/${selected.id}` }, { label: "Phân loại QC" }]}
-            title="Phân loại QC"
+            crumbs={[{ label: selected.name, to: `/batches/${selected.id}` }, { label: "Phân loại (Cổng C)" }]}
+            title="Phân loại (Cổng C)"
+            helpAnchor="cong-c"
             subtitle={`${selected.name} · ${selected.image_count} ảnh · sửa Đỏ trước, rồi tới Vàng`}
             actions={
               <>
@@ -39,7 +41,7 @@ export function ReviewPage() {
               </>
             }
           >
-            {batch.data ? <ReviewBoard key={selected.id} batch={batch.data} /> : <LoadingPanel />}
+            {batch.data ? <ReviewBoard key={selected.id} batch={batch.data} /> : <SkeletonCard rows={4} />}
           </Page>
         )
       }
@@ -62,11 +64,20 @@ function ReviewBoard({ batch }: { batch: BatchDetail }) {
   const [params, setParams] = useSearchParams();
   const raw = params.get("tab");
   const tab: Tab = raw === "sample" || RISKS.includes(raw as Risk) ? (raw as Tab) : "red";
+  const [onlyChanged, setOnlyChanged] = useState(false);
   const [page, setPage] = useState(1);
+
+  const gates = useBatchGates(batch.id, batch.status).data?.gates;
+  const redBelow = gates?.C.thresholds.red_below;
+  const greenFrom = gates?.C.thresholds.green_from;
 
   const total = RISKS.reduce((s, r) => s + batch.risk_counts[r], 0);
   const sampleCount = batch.risk_counts.red + batch.sample_counts.yellow + batch.sample_counts.green;
-  const filter = tab === "sample" ? { sample: true, page } : { risk: tab, page };
+  const filter = {
+    ...(tab === "sample" ? { sample: true } : { risk: tab }),
+    ...(batch.status === "measured" && onlyChanged ? { changed: true } : {}),
+    page,
+  };
   const images = useImages(batch.id, filter, true);
 
   const choose = (next: Tab) => {
@@ -76,33 +87,62 @@ function ReviewBoard({ batch }: { batch: BatchDetail }) {
 
   return (
     <>
-      <div className="grid grid-cols-[repeat(3,minmax(0,1fr))_220px] gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_220px]">
         {RISKS.map((r) => (
           <TabCard key={r} active={tab === r} tone={r} title={`${RISK_LABEL[r]} · ${RISK_HINT[r]}`} count={batch.risk_counts[r]} share={total ? batch.risk_counts[r] / total : 0} onClick={() => choose(r)} />
         ))}
         <TabCard active={tab === "sample"} tone="accent" title="Mẫu duyệt Cổng D" count={sampleCount} share={total ? sampleCount / total : 0} onClick={() => choose("sample")} />
       </div>
 
-      <p className="t-small text-ink-3">
-        {tab === "sample" ? "Ảnh người duyệt phải xem lần cuối (Đỏ 100%, Vàng 20%, Xanh 5%)" : `Ảnh ${RISK_LABEL[tab]}`} · sắp điểm QC thấp → cao (đáng ngờ trước)
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="t-small text-ink-3">
+          {tab === "sample" ? "Ảnh người duyệt phải xem lần cuối (Đỏ 100%, Vàng 20%, Xanh 5%)" : `Ảnh ${RISK_LABEL[tab]}`} · sắp điểm QC thấp → cao
+          {redBelow !== undefined && greenFrom !== undefined && (
+            <> · ngưỡng Đỏ &lt; {redBelow.toFixed(2)}, Xanh ≥ {greenFrom.toFixed(2)}</>
+          )}
+        </p>
+        {batch.status === "measured" && (
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 t-label text-ink hover:border-line-strong">
+            <input
+              type="checkbox"
+              checked={onlyChanged}
+              onChange={(e) => {
+                setPage(1);
+                setOnlyChanged(e.target.checked);
+              }}
+              className="accent-accent"
+            />
+            Chỉ ảnh có sửa
+          </label>
+        )}
+      </div>
 
-      <QueryState query={images}>
-        {(data) =>
-          data.items.length === 0 ? (
-            <EmptyPanel title="Không có ảnh trong nhóm này" />
-          ) : (
-            <>
-              <div className={`grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4 transition-opacity ${images.isPlaceholderData ? "opacity-60" : ""}`}>
-                {data.items.map((img) => (
-                  <ImageTile key={img.id} image={img} inCvat={reached(batch.status, "in_cvat")} />
-                ))}
-              </div>
-              <Pager page={data.page} pages={Math.ceil(data.total / PAGE_SIZE)} total={data.total} onPage={setPage} />
-            </>
-          )
-        }
-      </QueryState>
+      {images.isPending ? (
+        <SkeletonGrid count={6} />
+      ) : (
+        <QueryState query={images}>
+          {(data) =>
+            data.items.length === 0 ? (
+              <EmptyPanel title="Không có ảnh trong nhóm này" />
+            ) : (
+              <>
+                <div className={`grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4 transition-opacity duration-200 ${images.isPlaceholderData ? "opacity-60" : ""}`}>
+                  {data.items.map((img) => (
+                    <ImageTile
+                      key={img.id}
+                      image={img}
+                      inCvat={reached(batch.status, "in_cvat")}
+                      redBelow={redBelow}
+                      greenFrom={greenFrom}
+                    />
+                  ))}
+                </div>
+                <Pager page={data.page} pages={Math.ceil(data.total / PAGE_SIZE)} total={data.total} onPage={setPage} />
+              </>
+            )
+          }
+        </QueryState>
+      )}
     </>
   );
 }
@@ -115,7 +155,7 @@ function TabCard({ active, tone, title, count, share, onClick }: { active: boole
     accent: "border-accent bg-accent-soft",
   };
   return (
-    <button type="button" onClick={onClick} className={`flex flex-col gap-2 rounded-xl border px-4 py-3 text-left transition ${active ? ring[tone] : "border-line bg-surface hover:border-line-strong"}`}>
+    <button type="button" onClick={onClick} className={`card-hover flex flex-col gap-2 rounded-xl border px-4 py-3 text-left ${active ? ring[tone] : "border-line bg-surface hover:border-line-strong"}`}>
       <span className="flex items-center gap-2 t-label">
         <span className={`size-1.5 rounded-full ${TONE_BG[tone]}`} />
         <span className="flex-1">{title}</span>
@@ -127,13 +167,32 @@ function TabCard({ active, tone, title, count, share, onClick }: { active: boole
   );
 }
 
-function ImageTile({ image, inCvat }: { image: ImageItem; inCvat: boolean }) {
+function ImageTile({
+  image,
+  inCvat,
+  redBelow,
+  greenFrom,
+}: {
+  image: ImageItem;
+  inCvat: boolean;
+  redBelow?: number;
+  greenFrom?: number;
+}) {
   const src = useOverlaySrc(image.overlay_url);
+  const [loaded, setLoaded] = useState(false);
   return (
-    <article className="group overflow-hidden rounded-xl border border-line bg-surface transition hover:border-line-strong hover:shadow-md">
+    <article className="card-hover group overflow-hidden rounded-xl border border-line bg-surface">
       <Link to={`/review/images/${image.id}`} className="block">
-        <div className="relative aspect-video bg-[#151b2b]">
-          <img src={src} alt={image.file_name} loading="lazy" decoding="async" className="size-full object-cover" />
+        <div className="relative aspect-video overflow-hidden bg-[#151b2b]">
+          {!loaded && <Skeleton className="absolute inset-0 rounded-none" />}
+          <img
+            src={src}
+            alt={image.file_name}
+            loading="lazy"
+            decoding="async"
+            onLoad={() => setLoaded(true)}
+            className={`size-full object-cover transition-all duration-300 group-hover:scale-[1.03] ${loaded ? "opacity-100" : "opacity-0"}`}
+          />
           <span className="absolute left-2.5 top-2.5">
             <RiskChip risk={image.risk} />
           </span>
@@ -142,15 +201,21 @@ function ImageTile({ image, inCvat }: { image: ImageItem; inCvat: boolean }) {
         <div className="flex flex-col gap-2 px-3.5 pt-3">
           <p className="truncate t-code text-ink-2">{image.file_name}</p>
           <div className="flex items-center gap-2">
-            <span className="t-small text-ink-3">QC</span>
-            <Meter tone={image.risk} value={image.qc_score} className="flex-1" />
+            <span className="inline-flex items-center gap-1 t-small text-ink-3">
+              QC <InfoTip term="qc_score" />
+            </span>
+            <Meter tone={image.risk} value={image.qc_score} redBelow={redBelow} greenFrom={greenFrom} className="flex-1" />
             <span className="t-code">{fmtNum(image.qc_score)}</span>
           </div>
           <p className="min-h-4 truncate t-small text-ink-3">{image.reasons.map((r) => QC_REASON[r] ?? r).join(" · ") || "Không có cờ"}</p>
         </div>
       </Link>
       <div className="flex items-center gap-2 px-3.5 pb-3 pt-2">
-        {image.in_review_sample ? <Chip tone="accent">Mẫu duyệt</Chip> : <Chip tone="neutral">Tự nhận</Chip>}
+        <span className="inline-flex items-center gap-1">
+          {image.in_review_sample ? <Chip tone="accent">Mẫu duyệt</Chip> : <Chip tone="neutral">Tự nhận</Chip>}
+          <InfoTip term={image.in_review_sample ? "review_sample" : "auto_accept"} />
+        </span>
+        {image.changed === true && <Chip tone="yellow" dot={false}>Có sửa</Chip>}
         {image.night && <span className="t-small text-ink-3">đêm</span>}
         <span className="flex-1" />
         {inCvat && <OpenCvatButton imageId={image.id} className="px-2.5 py-1" />}

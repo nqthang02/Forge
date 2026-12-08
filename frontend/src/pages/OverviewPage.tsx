@@ -1,12 +1,13 @@
-// Tổng quan (FR-F11, Figma Trang 1): số của batch đo gần nhất, batch gần đây, batch đang chạy + hàng đợi sửa.
+// Tổng quan (FR-F11, UX-06): số của batch đo gần nhất, batch gần đây, thẻ Việc tiếp theo.
 import { useNavigate } from "react-router-dom";
-import { useBatch, useBatches, useCompare } from "../api/hooks";
-import { RISKS, type BatchSummary, type Compare } from "../api/types";
-import { MiniStepper, RiskChip, RiskMix, StatusChip } from "../components/domain";
+import { useBatches, useCompare, useMe } from "../api/hooks";
+import type { BatchSummary, Compare, Status } from "../api/types";
+import { InfoTip } from "../components/InfoTip";
+import { RiskMix, StatusChip } from "../components/domain";
 import { Page } from "../components/Layout";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
-import { ButtonLink, Card, Chip, Meter, StatCell, StatStrip } from "../components/ui";
-import { RISK_HINT, RISK_LABEL, reached } from "../labels";
+import { ButtonLink, Card, Chip, StatCell, StatStrip } from "../components/ui";
+import { CURRENT_WEB_STEP, WEB_STEPS, stepLabelWithGate } from "../flow";
 import { fmtDate, fmtInt, fmtNum, fmtSigned, pctChange } from "../lib/format";
 
 export function OverviewPage() {
@@ -14,7 +15,6 @@ export function OverviewPage() {
   const batches = query.data ?? [];
   const measured = batches.find((b) => b.status === "measured");
   const compare = useCompare(measured?.id);
-  const focus = batches.find((b) => b.status === "ai_running") ?? batches.find((b) => b.risk_counts.red + b.risk_counts.yellow + b.risk_counts.green > 0);
 
   return (
     <Page
@@ -24,7 +24,7 @@ export function OverviewPage() {
       actions={
         <>
           <ButtonLink icon="arrow-right" to="/review">
-            Mở phân loại QC
+            Phân loại (Cổng C)
           </ButtonLink>
           <ButtonLink variant="primary" icon="plus" to="/batches?new=1">
             Tạo batch
@@ -43,9 +43,9 @@ export function OverviewPage() {
           ) : (
             <>
               <Kpis batches={list} compare={compare.data} />
-              <div className="flex items-start gap-5">
+              <div className="flex flex-col items-start gap-5 lg:flex-row">
                 <RecentBatches batches={list.slice(0, 5)} />
-                {focus && <FocusCard id={focus.id} />}
+                <NextActionsCard batches={list} />
               </div>
             </>
           )
@@ -65,19 +65,37 @@ function Kpis({ batches, compare }: { batches: BatchSummary[]; compare?: Compare
       <StatCell label="Tổng batch" value={batches.length} unit="batch" />
       <StatCell label="Ảnh hợp lệ" value={fmtInt(batches.reduce((s, b) => s + b.image_count, 0))} unit="ảnh" />
       <StatCell
-        label="Thời gian tiết kiệm"
+        label={
+          (
+            <span className="inline-flex items-center gap-1">
+              Thời gian tiết kiệm <InfoTip term="time_saved" />
+            </span>
+          ) as unknown as string
+        }
         value={compare?.time_saved_pct == null ? "–" : fmtNum(compare.time_saved_pct, 0)}
         unit="%"
         delta={<Chip tone="accent" dot={false}>so với vẽ tay</Chip>}
       />
       <StatCell
-        label="mIoU Pilot"
+        label={
+          (
+            <span className="inline-flex items-center gap-1">
+              mIoU Pilot <InfoTip term="miou" />
+            </span>
+          ) as unknown as string
+        }
         value={fmtNum(pilot?.miou)}
         unit="so GT"
         delta={miouDelta != null && <Chip tone={miouDelta >= 0 ? "green" : "yellow"} dot={false}>{miouDelta >= 0 ? "+" : "−"}{fmtNum(Math.abs(miouDelta))} so với Baseline</Chip>}
       />
       <StatCell
-        label="Clicks / object"
+        label={
+          (
+            <span className="inline-flex items-center gap-1">
+              Clicks / object <InfoTip term="clicks_per_object" />
+            </span>
+          ) as unknown as string
+        }
         value={fmtNum(pilot?.clicks_per_object, 1)}
         unit="click"
         delta={clicks != null && <Chip tone={clicks <= 0 ? "green" : "yellow"} dot={false}>{fmtSigned(clicks)} so với Baseline</Chip>}
@@ -109,7 +127,7 @@ function RecentBatches({ batches }: { batches: BatchSummary[] }) {
           </thead>
           <tbody>
             {batches.map((b) => (
-              <tr key={b.id} onClick={() => navigate(`/batches/${b.id}`)} className="cursor-pointer border-b border-line last:border-0 hover:bg-sunken">
+              <tr key={b.id} onClick={() => navigate(`/batches/${b.id}`)} className="row-hover cursor-pointer border-b border-line last:border-0">
                 <td className="px-[18px] py-3 t-body font-medium">{b.name}</td>
                 <td className="px-3 text-right t-code">{b.image_count}</td>
                 <td className="px-3"><RiskMix counts={b.risk_counts} /></td>
@@ -124,36 +142,59 @@ function RecentBatches({ batches }: { batches: BatchSummary[] }) {
   );
 }
 
-/** Batch đang chạy (hỏi lại 3 giây) hoặc batch mới nhất có kết quả AI: thanh bước + hàng đợi Đỏ/Vàng/Xanh. */
-function FocusCard({ id }: { id: number }) {
-  const batch = useBatch(id).data;
-  if (!batch) return null;
-  const total = RISKS.reduce((s, r) => s + batch.risk_counts[r], 0) || 1;
+const PRIORITY: Partial<Record<Status, { rank: number; task: string; cta: string }>> = {
+  failed: { rank: 0, task: "Chạy AI bị lỗi – mở batch để chạy lại", cta: "Chạy lại" },
+  in_cvat: { rank: 1, task: "Sửa ảnh Đỏ/Vàng & duyệt mẫu trên CVAT", cta: "Mở batch" },
+  ai_done: { rank: 2, task: "Đã chạy AI xong – đẩy task lên CVAT", cta: "Đẩy CVAT" },
+  results_pulled: { rank: 3, task: "Đã kéo kết quả – bấm Đo chỉ số", cta: "Đo chỉ số" },
+  validated: { rank: 4, task: "Ảnh đã kiểm tra – sẵn sàng Chạy AI", cta: "Chạy AI" },
+};
+
+/** Thẻ Việc tiếp theo (UX-06): tối đa 3 batch cần hành động theo thứ tự ưu tiên + cảnh báo nối CVAT. */
+function NextActionsCard({ batches }: { batches: BatchSummary[] }) {
+  const me = useMe().data;
+  const cvatOk = me?.cvat.connected === true && me.cvat.status === "ok";
+  const todo = batches
+    .filter((b) => PRIORITY[b.status] !== undefined)
+    .sort((a, b) => PRIORITY[a.status]!.rank - PRIORITY[b.status]!.rank)
+    .slice(0, 3);
+
   return (
-    <Card
-      className="w-[380px] shrink-0"
-      title={`${batch.status === "ai_running" ? "Đang chạy" : "Mới nhất"} · ${batch.name}`}
-      aside={batch.status === "ai_running" ? <Chip tone="accent">AI {batch.progress.done}/{batch.progress.total}</Chip> : <StatusChip status={batch.status} />}
-    >
-      <MiniStepper status={batch.status} />
-      <hr className="my-3.5 border-line" />
-      <p className="mb-3 t-label text-ink-2">Hàng đợi cần sửa</p>
-      <ul className="flex flex-col gap-3">
-        {RISKS.map((r) => (
-          <li key={r} className="flex items-center gap-2.5">
-            <span className="w-[150px]">
-              <RiskChip risk={r} text={`${RISK_LABEL[r]} · ${RISK_HINT[r].split(" · ")[1]}`} />
-            </span>
-            <Meter tone={r} value={batch.risk_counts[r] / total} className="flex-1" />
-            <span className="w-8 text-right t-code font-medium">{batch.risk_counts[r]}</span>
-          </li>
-        ))}
-      </ul>
-      {reached(batch.status, "ai_done") && (
-        <ButtonLink variant="primary" icon="arrow-right" className="mt-4 w-full" to={`/review?batch=${batch.id}&tab=red`}>
-          Mở hàng đợi Đỏ
-        </ButtonLink>
-      )}
+    <Card className="w-full shrink-0 lg:w-[400px]" title="Việc tiếp theo">
+      <div className="flex flex-col gap-3">
+        {me && !cvatOk && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-yellow bg-yellow-soft px-3.5 py-2.5">
+            <div>
+              <p className="t-label text-yellow-ink">Nối CVAT trước khi đẩy task</p>
+              <p className="t-small text-yellow-ink/90">Cần access token CVAT cá nhân.</p>
+            </div>
+            <ButtonLink to="/settings" variant="secondary" className="shrink-0">
+              Cài đặt CVAT
+            </ButtonLink>
+          </div>
+        )}
+        {todo.length === 0 ? (
+          <p className="t-body text-ink-2">Tất cả batch hiện tại đã hoàn tất hoặc đang chạy AI.</p>
+        ) : (
+          todo.map((b) => {
+            const info = PRIORITY[b.status]!;
+            const step = WEB_STEPS[Math.min(CURRENT_WEB_STEP[b.status], WEB_STEPS.length - 1)];
+            return (
+              <div key={b.id} className="card-hover flex items-center justify-between gap-3 rounded-xl border border-line bg-sunken px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate t-label text-ink">
+                    {b.name} · <span className="text-ink-2">{step.label} ({stepLabelWithGate(step)})</span>
+                  </p>
+                  <p className="mt-0.5 t-small text-ink-2">{info.task}</p>
+                </div>
+                <ButtonLink to={`/batches/${b.id}`} variant="secondary" className="shrink-0">
+                  {info.cta}
+                </ButtonLink>
+              </div>
+            );
+          })
+        )}
+      </div>
     </Card>
   );
 }

@@ -14,8 +14,8 @@ const VARIANT: Record<Variant, string> = {
 };
 
 export const buttonClass = (variant: Variant = "secondary", extra = "") =>
-  `inline-flex items-center justify-center gap-[7px] rounded-lg px-3.5 py-2 t-body font-medium whitespace-nowrap transition
-   disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]} ${extra}`;
+  `inline-flex items-center justify-center gap-[7px] rounded-lg px-3.5 py-2 t-body font-medium whitespace-nowrap transition-all duration-150
+   active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]} ${extra}`;
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
@@ -68,9 +68,23 @@ export function Chip({ tone = "neutral", dot = true, children }: { tone?: Tone; 
 }
 
 // ---------- Card ----------
-export function Card({ title, aside, className = "", children }: { title?: ReactNode; aside?: ReactNode; className?: string; children: ReactNode }) {
+export function Card({
+  title,
+  aside,
+  hoverable = false,
+  className = "",
+  children,
+}: {
+  title?: ReactNode;
+  aside?: ReactNode;
+  hoverable?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <section className={`rounded-xl border border-line bg-surface px-5 pb-5 pt-[18px] ${className}`}>
+    <section
+      className={`rounded-xl border border-line bg-surface px-5 pb-5 pt-[18px] ${hoverable ? "card-hover" : ""} ${className}`}
+    >
       {(title || aside) && (
         <header className="mb-3.5 flex items-center gap-2">
           <h2 className="flex-1 t-h3">{title}</h2>
@@ -82,11 +96,110 @@ export function Card({ title, aside, className = "", children }: { title?: React
   );
 }
 
-// ---------- Thanh mức 0..1 ----------
-export function Meter({ value, tone, className = "" }: { value: number; tone: Tone; className?: string }) {
+// ---------- Thanh mức 0..1 (có tùy chọn vạch ngưỡng Đỏ/Xanh cho UX-08) ----------
+export function Meter({
+  value,
+  tone,
+  redBelow,
+  greenFrom,
+  className = "",
+}: {
+  value: number;
+  tone: Tone;
+  redBelow?: number;
+  greenFrom?: number;
+  className?: string;
+}) {
+  const pct = Math.max(0, Math.min(100, Math.round(value * 100)));
+  const hasThresholds = redBelow !== undefined && greenFrom !== undefined && greenFrom > redBelow;
+  if (!hasThresholds) {
+    return (
+      <div className={`h-1.5 overflow-hidden rounded-[3px] bg-surface-2 ${className}`}>
+        <div className={`h-full rounded-[3px] transition-[width] duration-300 ${TONE_BG[tone]}`} style={{ width: `${pct}%` }} />
+      </div>
+    );
+  }
+  const rPct = Math.max(0, Math.min(100, redBelow * 100));
+  const gPct = Math.max(rPct, Math.min(100, greenFrom * 100));
   return (
-    <div className={`h-1.5 overflow-hidden rounded-[3px] bg-surface-2 ${className}`}>
-      <div className={`h-full rounded-[3px] ${TONE_BG[tone]}`} style={{ width: `${Math.round(value * 100)}%` }} />
+    <div
+      className={`relative h-2 overflow-hidden rounded-[4px] bg-surface-2 ${className}`}
+      title={`Ngưỡng Đỏ < ${redBelow.toFixed(2)} · Xanh ≥ ${greenFrom.toFixed(2)}`}
+    >
+      <div className="absolute inset-y-0 left-0 bg-red-soft/80" style={{ width: `${rPct}%` }} />
+      <div className="absolute inset-y-0 bg-yellow-soft/80" style={{ left: `${rPct}%`, width: `${gPct - rPct}%` }} />
+      <div className="absolute inset-y-0 right-0 bg-green-soft/80" style={{ left: `${gPct}%` }} />
+      <div
+        className={`relative h-full rounded-[3px] transition-[width] duration-300 ${TONE_BG[tone]}`}
+        style={{ width: `${pct}%` }}
+      />
+      <span className="absolute inset-y-0 w-[2px] bg-red/80" style={{ left: `${rPct}%` }} />
+      <span className="absolute inset-y-0 w-[2px] bg-green/80" style={{ left: `${gPct}%` }} />
+    </div>
+  );
+}
+
+// ---------- Skeleton loaders ----------
+export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
+  return <div aria-hidden className={`skeleton rounded-md ${className}`} />;
+}
+
+export function SkeletonStatStrip({ count = 4 }: { count?: number }) {
+  return (
+    <div className="flex divide-x divide-line overflow-hidden rounded-xl border border-line bg-surface">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="flex flex-1 flex-col gap-2 px-5 py-4">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-7 w-24" />
+          <Skeleton className="h-3 w-16" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SkeletonCard({ rows = 3 }: { rows?: number }) {
+  return (
+    <div className="rounded-xl border border-line bg-surface px-5 py-4">
+      <Skeleton className="mb-4 h-4 w-40" />
+      <div className="flex flex-col gap-2.5">
+        {Array.from({ length: rows }).map((_, i) => (
+          <Skeleton key={i} className={`h-3.5 ${i === rows - 1 ? "w-2/3" : "w-full"}`} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SkeletonGrid({ count = 6 }: { count?: number }) {
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="overflow-hidden rounded-xl border border-line bg-surface">
+          <Skeleton className="aspect-video w-full rounded-none" />
+          <div className="flex flex-col gap-2.5 p-3.5">
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-2 w-full" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SkeletonPage() {
+  return (
+    <div className="anim-fade-up flex flex-1 flex-col gap-5 px-8 pb-7 pt-6">
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-4 w-96 max-w-full" />
+      </div>
+      <SkeletonStatStrip count={4} />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <SkeletonCard rows={4} />
+        <SkeletonCard rows={4} />
+      </div>
     </div>
   );
 }

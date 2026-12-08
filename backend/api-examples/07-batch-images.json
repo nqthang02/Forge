@@ -20,6 +20,7 @@
         "object_count": 9,
         "night": false,
         "in_review_sample": true,
+        "changed": null,
         "overlay_url": "/images/501/overlay"
       }
     ]

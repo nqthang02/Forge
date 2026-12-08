@@ -1,0 +1,258 @@
+// Trang Hướng dẫn (/guide) – UX-04: sơ đồ luồng, 4 cổng, bắt đầu nhanh, ví dụ thật, thuật ngữ, lỗi thường gặp.
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useBatches, useBatchGates } from "../api/hooks";
+import { Icon } from "../components/Icon";
+import { Page } from "../components/Layout";
+import { ButtonLink, Card, Chip, SkeletonCard, inputClass } from "../components/ui";
+import { FLOW, GATES, type GateId } from "../flow";
+import { GLOSSARY } from "../glossary";
+
+const WHERE_LABEL: Record<"web" | "cvat" | "kaggle", { text: string; tone: "accent" | "yellow" | "neutral" }> = {
+  web: { text: "Web", tone: "accent" },
+  cvat: { text: "CVAT", tone: "yellow" },
+  kaggle: { text: "Kaggle", tone: "neutral" },
+};
+
+const QUICK_START = [
+  { step: "1. Nối CVAT", desc: "Dán Personal Access Token từ cvat.edufun.ai để Backend tạo và kéo task giúp bạn.", to: "/settings", cta: "Cài đặt CVAT" },
+  { step: "2. Tạo batch", desc: "Chọn split có sẵn hoặc tải 4–50 ảnh .jpg/.png lên để Cổng A kiểm tra hợp lệ.", to: "/batches", cta: "Tới Batch" },
+  { step: "3. Chạy AI", desc: "Bấm Chạy AI để YOLO-World + Cổng B + SAM2 + Cổng C chia ảnh thành Đỏ / Vàng / Xanh.", to: "/batches", cta: "Xem Batch" },
+  { step: "4. Đẩy lên CVAT", desc: "Backend tự tạo task theo từng màu (và Baseline nếu là batch thí nghiệm) trong CVAT của bạn.", to: "/batches", cta: "Xem Batch" },
+  { step: "5. Sửa Đỏ trước, rồi Vàng", desc: "Mở link CVAT từ web: sửa kỹ toàn bộ ảnh Đỏ, sau đó Vàng và mẫu Xanh (Cổng D).", to: "/review", cta: "Phân loại (Cổng C)" },
+  { step: "6. Lấy kết quả & Đo", desc: "Kéo nhãn + log thao tác về để xem mIoU, clicks/object, time saved và AI vs nhãn cuối.", to: "/compare", cta: "Xem So sánh" },
+];
+
+const COMMON_ERRORS = [
+  {
+    symptom: 'Nút "Đẩy lên CVAT" bị khóa',
+    cause: "Chưa nối CVAT hoặc token đã hết hạn / bị thu hồi",
+    fix: "Vào Cài đặt → Kết nối CVAT, dán access token mới",
+  },
+  {
+    symptom: "Báo 409 khi bấm nút hành động",
+    cause: "Batch không ở đúng bước cho phép",
+    fix: "Xem thanh bước ở chi tiết batch; hoàn thành bước trước đó",
+  },
+  {
+    symptom: 'Batch chuyển sang "Lỗi"',
+    cause: "Chạy AI lỗi giữa chừng hoặc backend vừa khởi động lại",
+    fix: 'Bấm "Chạy AI lại" (hệ thống tự bỏ qua các ảnh đã xong)',
+  },
+  {
+    symptom: '"Lấy kết quả" báo thiếu task / log',
+    cause: "Job CVAT chưa chuyển acceptance hoặc thiếu file sự kiện",
+    fix: 'Chuyển job trên CVAT sang acceptance hoặc dùng đường "Làm tay" để upload',
+  },
+  {
+    symptom: 'Khối Cổng B báo "chưa có số liệu"',
+    cause: "Batch chạy AI trước bản cập nhật 09/12",
+    fix: "Tạo batch mới hoặc chạy lại AI cho batch chưa có số liệu",
+  },
+];
+
+function RealExampleCard() {
+  const batches = useBatches().data;
+  const measured = useMemo(() => batches?.find((b) => b.status === "measured"), [batches]);
+  const gates = useBatchGates(measured?.id, measured?.status);
+  if (!measured) return null;
+  if (gates.isPending) return <SkeletonCard rows={2} />;
+  const g = gates.data?.gates;
+  if (!g) return null;
+  const bText = g.B.boxes_detected !== null ? `${g.B.boxes_kept}/${g.B.boxes_detected} box` : "chưa có số liệu";
+  const errRate = g.D.green_sample_error_rate !== null ? `${(g.D.green_sample_error_rate * 100).toFixed(1)}%` : "—";
+  return (
+    <Card title={`Ví dụ thật từ batch "${measured.name}"`} hoverable>
+      <div className="flex flex-wrap items-center gap-2 t-body">
+        <Chip tone="green">Cổng A: giữ {g.A.valid}/{g.A.valid + g.A.invalid} ảnh</Chip>
+        <Icon name="arrow-right" size={14} className="text-ink-3" />
+        <Chip tone="accent">Cổng B: giữ {bText}</Chip>
+        <Icon name="arrow-right" size={14} className="text-ink-3" />
+        <Chip tone="yellow">
+          Cổng C: {g.C.counts.red} Đỏ / {g.C.counts.yellow} Vàng / {g.C.counts.green} Xanh
+        </Chip>
+        <Icon name="arrow-right" size={14} className="text-ink-3" />
+        <Chip tone={g.D.green_alert ? "red" : "green"}>Cổng D: lỗi mẫu Xanh {errRate}</Chip>
+      </div>
+      <div className="mt-3">
+        <Link to={`/batches/${measured.id}`} className="t-label text-accent-ink hover:underline">
+          Mở chi tiết batch này →
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
+export function GuidePage() {
+  const [search, setSearch] = useState("");
+  const navigate = useNavigate();
+  const batches = useBatches().data;
+  const latestBatchId = batches?.[0]?.id;
+
+  const openStep = (page?: string) => {
+    if (!page) return;
+    if (page.includes(":id")) {
+      navigate(latestBatchId ? page.replace(":id", String(latestBatchId)) : "/batches");
+    } else {
+      navigate(page);
+    }
+  };
+
+  const terms = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return Object.entries(GLOSSARY).filter(
+      ([, v]) => !q || v.term.toLowerCase().includes(q) || v.label.toLowerCase().includes(q) || v.summary.toLowerCase().includes(q),
+    );
+  }, [search]);
+
+  return (
+    <Page
+      crumbs={[{ label: "Hướng dẫn" }]}
+      title="Hướng dẫn quy trình M26"
+      subtitle="Toàn cảnh 8 bước (GĐ0 → GĐ4) và 4 cổng kiểm tra chất lượng A, B, C, D."
+    >
+      {/* 1. Sơ đồ luồng 8 bước + 4 cổng */}
+      <Card
+        title="1. Sơ đồ luồng quy trình"
+        aside={<span className="t-small text-ink-3">Ô nét đứt tím: chạy trên Kaggle · Hình thoi: cổng kiểm tra</span>}
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {FLOW.map((step, idx) => {
+            const w = WHERE_LABEL[step.where];
+            return (
+              <button
+                key={step.key}
+                type="button"
+                onClick={() => openStep(step.page)}
+                className={`card-hover group flex flex-col gap-2 rounded-xl p-3.5 text-left ${
+                  !step.inWeb
+                    ? "border-2 border-dashed border-[#8b5cf6]/60 bg-[#8b5cf6]/5"
+                    : "border border-line bg-sunken"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="t-caption text-ink-3">
+                    {idx}. {step.stage}
+                  </span>
+                  <Chip tone={w.tone} dot={false}>
+                    {w.text}
+                  </Chip>
+                </div>
+                <p className="t-h3 text-ink group-hover:text-accent-ink">{step.label}</p>
+                <p className="t-small text-ink-2 line-clamp-2">{step.output}</p>
+                {step.gates.length > 0 && (
+                  <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
+                    {step.gates.map((gid) => (
+                      <span
+                        key={gid}
+                        className="inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent-soft px-2 py-0.5 t-caption text-accent-ink"
+                      >
+                        ◆ Cổng {gid}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-3 flex items-center gap-2 t-small text-ink-2">
+          <Icon name="refresh" size={14} className="text-[#8b5cf6]" />
+          Vòng phản hồi: Nhãn người xác nhận ở bước 6–7 được dùng để học lại trên Kaggle → cập nhật Model mới về bước 0.
+        </p>
+      </Card>
+
+      {/* 4. Ví dụ thật nếu có batch đã Đo */}
+      <RealExampleCard />
+
+      {/* 2. Bảng 4 cổng */}
+      <Card title="2. Bốn cổng kiểm tra (A, B, C, D)">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left t-body">
+            <thead>
+              <tr className="border-b border-line t-label text-ink-2">
+                <th className="py-2 pr-4">Cổng</th>
+                <th className="py-2 pr-4">Kiểm tra gì</th>
+                <th className="py-2 pr-4">Không đạt thì</th>
+                <th className="py-2 pr-4">Loại</th>
+                <th className="py-2">Xem ở</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {(Object.keys(GATES) as GateId[]).map((gid) => {
+                const g = GATES[gid];
+                return (
+                  <tr key={gid} id={`cong-${gid.toLowerCase()}`} className="row-hover">
+                    <td className="py-3 pr-4 font-medium whitespace-nowrap">{g.name}</td>
+                    <td className="py-3 pr-4 text-ink-2">{g.checks}</td>
+                    <td className="py-3 pr-4 text-ink-2">{g.onFail}</td>
+                    <td className="py-3 pr-4 whitespace-nowrap">
+                      <Chip tone={g.kind === "auto" ? "accent" : "yellow"}>
+                        {g.kind === "auto" ? "Tự động" : "Người + tự tính"}
+                      </Chip>
+                    </td>
+                    <td className="py-3 whitespace-nowrap text-ink-2">{g.pageLabel}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* 3. Bắt đầu nhanh */}
+      <Card title="3. Bắt đầu nhanh (6 bước)">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {QUICK_START.map((q) => (
+            <div key={q.step} className="card-hover flex flex-col justify-between gap-3 rounded-xl border border-line bg-sunken p-4">
+              <div>
+                <p className="t-h3 text-ink">{q.step}</p>
+                <p className="mt-1 t-small text-ink-2">{q.desc}</p>
+              </div>
+              <ButtonLink to={q.to} variant="secondary" icon="arrow-right" className="self-start">
+                {q.cta}
+              </ButtonLink>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* 5. Thuật ngữ */}
+      <Card
+        title={<span id="thuat-ngu">4. Từ điển thuật ngữ</span>}
+        aside={
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tìm thuật ngữ (QC, mIoU, H1…)…"
+            className={`${inputClass} w-64 py-1.5`}
+          />
+        }
+      >
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+          {terms.map(([k, item]) => (
+            <div key={k} className="rounded-lg border border-line bg-sunken px-3.5 py-2.5">
+              <p className="t-label text-ink">{item.term}</p>
+              <p className="mt-0.5 t-small text-ink-2">{item.summary}</p>
+            </div>
+          ))}
+          {terms.length === 0 && <p className="t-body text-ink-3">Không tìm thấy thuật ngữ phù hợp.</p>}
+        </div>
+      </Card>
+
+      {/* 6. Lỗi thường gặp */}
+      <Card title="5. Lỗi thường gặp & cách xử lý">
+        <div className="divide-y divide-line">
+          {COMMON_ERRORS.map((err) => (
+            <div key={err.symptom} className="row-hover grid grid-cols-1 gap-2 py-3 md:grid-cols-3">
+              <p className="t-label text-red-ink">{err.symptom}</p>
+              <p className="t-small text-ink-2">{err.cause}</p>
+              <p className="t-small text-ink">{err.fix}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </Page>
+  );
+}

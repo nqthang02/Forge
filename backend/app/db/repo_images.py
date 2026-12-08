@@ -53,7 +53,8 @@ def count_done(conn, batch_id: int) -> int:
     ).fetchone()["n"]
 
 
-def save_result(conn, image_id: int, qc: ImageQC, size: tuple[int, int], overlay: str | Path) -> None:
+def save_result(conn, image_id: int, qc: ImageQC, size: tuple[int, int], overlay: str | Path,
+                gate_b: dict[str, int] | None = None) -> None:
     """Ghi kết quả AI của 1 ảnh. Gọi trong 1 transaction: xóa predictions cũ rồi ghi lại (chạy lại không nhân đôi)."""
     conn.execute("delete from predictions where image_id = %s", (image_id,))
     with conn.cursor() as cur:
@@ -64,12 +65,18 @@ def save_result(conn, image_id: int, qc: ImageQC, size: tuple[int, int], overlay
             [(image_id, o.label, json.dumps(o.bbox), json.dumps(to_dict(o.mask)), o.score, o.flag, o.source,
               o.sam_score, o.box_mask_iou, o.p_wrong) for o in qc.objects],
         )
+    gb = gate_b or {
+        "detected": len(qc.objects),
+        "kept": len(qc.objects),
+        "suspect": sum(1 for o in qc.objects if o.flag == "suspect"),
+    }
     conn.execute(
         """update images set risk = %s, qc_score = %s, qc_mode = %s, reasons = %s, night = %s,
-                  in_review_sample = %s, overlay_path = %s, height = %s, width = %s, error = null
+                  in_review_sample = %s, overlay_path = %s, height = %s, width = %s, error = null,
+                  boxes_detected = %s, boxes_kept = %s, boxes_suspect = %s
            where id = %s""",
         (qc.risk, qc.score, qc.qc_mode, json.dumps(qc.reasons), qc.night, qc.in_review_sample,
-         str(overlay), size[0], size[1], image_id),
+         str(overlay), size[0], size[1], gb["detected"], gb["kept"], gb["suspect"], image_id),
     )
 
 
@@ -78,9 +85,10 @@ def save_error(conn, image_id: int, msg: str) -> None:
 
 
 def page(conn, batch_id: int, risk: str | None, sample: bool | None, page_no: int, size: int,
-         escalated: bool = False) -> tuple[int, list[dict]]:
+         escalated: bool = False, changed: bool | None = None) -> tuple[int, list[dict]]:
     """escalated (Cổng D báo động Xanh): mọi ảnh Xanh tính là "cần duyệt" (in_review_sample = true)."""
     review = "(i.in_review_sample or i.risk = 'green')" if escalated else "i.in_review_sample"
+    changed_expr = "case when f.image_id is null then null else (f.edited + f.deleted + f.added > 0) end"
     where = ["i.batch_id = %s", "i.valid", "i.risk is not null"]
     params: list = [batch_id]
     if risk:
@@ -89,12 +97,21 @@ def page(conn, batch_id: int, risk: str | None, sample: bool | None, page_no: in
     if sample is not None:
         where.append(f"{review} = %s")
         params.append(sample)
+    if changed is not None:
+        where.append("f.image_id is not null and (f.edited + f.deleted + f.added > 0) = %s")
+        params.append(changed)
     w = " and ".join(where)
-    total = conn.execute(f"select count(*) n from images i where {w}", params).fetchone()["n"]
+    total = conn.execute(
+        f"select count(*) n from images i left join image_ai_final f on f.image_id = i.id where {w}",
+        params,
+    ).fetchone()["n"]
     rows = conn.execute(
         f"""select i.id, i.file_name, i.risk, i.qc_score, i.reasons, i.night, {review} as in_review_sample,
+                   {changed_expr} as changed,
                    (select count(*) from predictions p where p.image_id = i.id) as object_count
-            from images i where {w}
+            from images i
+            left join image_ai_final f on f.image_id = i.id
+            where {w}
             order by i.qc_score asc, i.id asc limit %s offset %s""",
         [*params, size, (page_no - 1) * size],
     ).fetchall()
@@ -110,8 +127,20 @@ def detail(conn, image_id: int, user_id: int) -> dict:
            from predictions where image_id = %s order by p_wrong desc nulls last, id""",
         (image_id,),
     ).fetchall()
+    f = conn.execute("select kept, edited, deleted, added from image_ai_final where image_id = %s", (image_id,)).fetchone()
+    avf = (
+        {
+            "kept": f["kept"],
+            "edited": f["edited"],
+            "deleted": f["deleted"],
+            "added": f["added"],
+            "changed": (f["edited"] + f["deleted"] + f["added"]) > 0,
+        }
+        if f is not None
+        else None
+    )
     return {
         "id": img["id"], "batch_id": img["batch_id"], "file_name": img["file_name"],
         "width": img["width"], "height": img["height"], "risk": img["risk"], "qc_score": img["qc_score"],
-        "qc_mode": img["qc_mode"], "objects": objs,
+        "qc_mode": img["qc_mode"], "objects": objs, "ai_vs_final": avf,
     }

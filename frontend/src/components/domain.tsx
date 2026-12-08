@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { fetchCvatUrl } from "../api/hooks";
 import { RISKS, type BatchDetail, type BatchSummary, type Branch, type Risk, type RiskCounts, type Status } from "../api/types";
+import { CURRENT_WEB_STEP, WEB_STEPS, stepLabelWithGate } from "../flow";
 import { RISK_LABEL, STATUS_META } from "../labels";
 import { Icon } from "./Icon";
 import { useErrorToast } from "./Toast";
@@ -26,26 +27,12 @@ export function RiskMix({ counts }: { counts: RiskCounts }) {
   );
 }
 
-// ---------- Thanh 6 bước (SRS 4.2) ----------
-export const STEPS = ["Kiểm tra ảnh", "Chạy AI", "Đẩy lên CVAT", "Sửa trên CVAT", "Lấy kết quả", "Đo chỉ số"] as const;
-
-type StepState = "done" | "active" | "running" | "error" | "todo";
-
-/** Bước hiện tại theo trạng thái batch; các bước trước đó coi là xong. */
-const CURRENT_STEP: Record<Status, number> = {
-  created: 0,
-  validated: 1,
-  ai_running: 1,
-  failed: 1,
-  ai_done: 2,
-  in_cvat: 3,
-  results_pulled: 5,
-  measured: 6,
-};
+// ---------- Thanh 6 bước (lấy từ flow.ts, UX-01 & UX-05) ----------
+export type StepState = "done" | "active" | "running" | "error" | "todo";
 
 export function stepStates(status: Status): StepState[] {
-  const current = CURRENT_STEP[status];
-  return STEPS.map((_, i) => {
+  const current = CURRENT_WEB_STEP[status];
+  return WEB_STEPS.map((_, i) => {
     if (i < current) return "done";
     if (i > current) return "todo";
     return status === "ai_running" || status === "in_cvat" ? "running" : status === "failed" ? "error" : "active";
@@ -77,34 +64,54 @@ const NOTE: Record<StepState, string> = {
   todo: "text-ink-3",
 };
 
-export function BatchStepper({ batch }: { batch: BatchDetail }) {
+export function BatchStepper({
+  batch,
+  selectedStep,
+  onSelectStep,
+}: {
+  batch: BatchDetail;
+  selectedStep?: number;
+  onSelectStep?: (idx: number) => void;
+}) {
   const states = stepStates(batch.status);
   return (
-    <ol className="grid grid-cols-6">
-      {STEPS.map((label, i) => {
+    <ol className="grid grid-cols-2 gap-y-4 sm:grid-cols-6">
+      {WEB_STEPS.map((step, i) => {
         const s = states[i];
+        const clickable = Boolean(onSelectStep && s !== "todo");
+        const isSelected = selectedStep === i;
         return (
-          <li key={label} className="relative flex flex-col items-center gap-1 text-center">
+          <li key={step.key} className="relative flex flex-col items-center gap-0.5 text-center">
             {i > 0 && (
               <span
-                className={`absolute right-[calc(50%+28px)] top-4 h-0.5 w-[calc(100%-56px)] rounded ${
+                className={`hidden sm:block absolute right-[calc(50%+28px)] top-4 h-0.5 w-[calc(100%-56px)] rounded ${
                   s === "todo" ? "bg-line" : states[i - 1] === "done" && s === "done" ? "bg-green" : "bg-accent"
                 }`}
               />
             )}
-            <span className={`mb-2 grid size-8 place-items-center rounded-full border-[1.5px] ${DOT[s]}`}>
-              {s === "done" ? (
-                <Icon name="check" size={16} />
-              ) : s === "running" ? (
-                <Icon name="refresh" size={16} className="animate-spin" />
-              ) : s === "error" ? (
-                <Icon name="alert" size={16} />
-              ) : (
-                <span className="size-1.5 rounded-full bg-current" />
-              )}
-            </span>
-            <span className="t-body font-medium">{label}</span>
-            <span className={`t-small ${NOTE[s]}`}>{stepNote(batch, i, s)}</span>
+            <button
+              type="button"
+              disabled={!clickable}
+              onClick={() => clickable && onSelectStep?.(i)}
+              className={`group flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 transition ${
+                clickable ? "cursor-pointer hover:bg-sunken" : "cursor-default"
+              } ${isSelected ? "bg-sunken ring-1 ring-accent/40" : ""}`}
+            >
+              <span className={`mb-1.5 grid size-8 place-items-center rounded-full border-[1.5px] transition-transform ${clickable ? "group-hover:scale-105" : ""} ${DOT[s]}`}>
+                {s === "done" ? (
+                  <Icon name="check" size={16} />
+                ) : s === "running" ? (
+                  <Icon name="refresh" size={16} className="animate-spin" />
+                ) : s === "error" ? (
+                  <Icon name="alert" size={16} />
+                ) : (
+                  <span className="size-1.5 rounded-full bg-current" />
+                )}
+              </span>
+              <span className="t-body font-medium">{step.label}</span>
+              <span className="t-caption text-ink-3">{stepLabelWithGate(step)}</span>
+              <span className={`t-small ${NOTE[s]}`}>{stepNote(batch, i, s)}</span>
+            </button>
           </li>
         );
       })}
@@ -130,8 +137,8 @@ export function MiniStepper({ status }: { status: Status }) {
         ))}
       </div>
       <div className="flex justify-between t-caption text-ink-3">
-        {["Kiểm tra", "AI", "Đẩy", "Sửa", "Kết quả", "Đo"].map((s) => (
-          <span key={s}>{s}</span>
+        {WEB_STEPS.map((s) => (
+          <span key={s.key}>{s.shortLabel}</span>
         ))}
       </div>
     </div>

@@ -1,0 +1,72 @@
+{
+  "method": "GET",
+  "path": "/batches/{id}/gates",
+  "request": null,
+  "note": "Cần đăng nhập (cookie m26_session). Gọi được ở mọi trạng thái batch (không 409). Cổng chưa tới trả status='pending'.",
+  "response": {
+    "batch_id": 12,
+    "batch_status": "in_cvat",
+    "gates": {
+      "A": {
+        "status": "done",
+        "valid": 50,
+        "invalid": 2,
+        "by_reason": {
+          "blurry": 1,
+          "wrong_size": 1
+        }
+      },
+      "B": {
+        "status": "done",
+        "boxes_detected": 412,
+        "boxes_kept": 371,
+        "boxes_suspect": 23,
+        "dropped": 41,
+        "dropped_by_reason": null,
+        "rules": {
+          "nms_iou": 0.6,
+          "min_area_ratio": 0.0002,
+          "suspect_below": 0.3,
+          "cross_class_iou": 0.7
+        }
+      },
+      "C": {
+        "status": "done",
+        "qc_mode": "learned",
+        "qc_model": "qc-8",
+        "thresholds": {
+          "red_below": 0.3729,
+          "green_from": 0.5076,
+          "sample_yellow": 0.2,
+          "sample_green": 0.05
+        },
+        "counts": {
+          "red": 6,
+          "yellow": 18,
+          "green": 26
+        },
+        "sample": {
+          "red": 6,
+          "yellow": 4,
+          "green": 2
+        },
+        "errors": 0
+      },
+      "D": {
+        "status": "running",
+        "required_images": 12,
+        "jobs": {
+          "total": 4,
+          "in_validation": 1,
+          "accepted": 2
+        },
+        "measured": false,
+        "green_sample_images": null,
+        "green_sample_error_rate": null,
+        "green_alert": false,
+        "escalated_all_green": false,
+        "edit_rate_by_risk": null
+      }
+    }
+  }
+}

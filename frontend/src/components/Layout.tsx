@@ -10,10 +10,11 @@ import { Segmented } from "./ui";
 const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: "/", label: "Tổng quan", icon: "home" },
   { to: "/batches", label: "Batch", icon: "box" },
-  { to: "/review", label: "Phân loại QC", icon: "traffic" },
+  { to: "/review", label: "Phân loại (Cổng C)", icon: "traffic" },
   { to: "/compare", label: "So sánh", icon: "chart" },
   { to: "/models", label: "Model", icon: "cpu" },
   { to: "/settings", label: "Cài đặt", icon: "sliders" },
+  { to: "/guide", label: "Hướng dẫn", icon: "help" },
 ];
 
 type Theme = "light" | "dark";
@@ -74,7 +75,7 @@ function Sidebar() {
           to={to}
           end={to === "/"}
           className={({ isActive }) =>
-            `flex items-center gap-2.5 rounded-lg py-2 pl-2.5 pr-2 t-body ${
+            `flex items-center gap-2.5 rounded-lg py-2 pl-2.5 pr-2 t-body transition-colors duration-150 ${
               isActive ? "bg-accent-soft font-medium text-accent-ink" : "text-ink hover:bg-sunken"
             }`
           }
@@ -145,11 +146,12 @@ interface PageProps {
   title: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
+  helpAnchor?: string;
   children: ReactNode;
 }
 
-/** Một trang: TopBar (breadcrumb) + tiêu đề + nút hành động + nội dung. */
-export function Page({ crumbs, title, subtitle, actions, children }: PageProps) {
+/** Một trang: TopBar (breadcrumb) + tiêu đề + nút ? Hướng dẫn + nút hành động + nội dung. */
+export function Page({ crumbs, title, subtitle, actions, helpAnchor, children }: PageProps) {
   return (
     <>
       <header className="flex items-center gap-2 border-b border-line bg-surface px-8 py-3 min-h-[61px]">
@@ -160,7 +162,7 @@ export function Page({ crumbs, title, subtitle, actions, children }: PageProps) 
               {i === all.length - 1 || !c.to ? (
                 <span className="t-label text-ink">{c.label}</span>
               ) : (
-                <Link to={c.to} className="hover:text-ink">
+                <Link to={c.to} className="transition-colors hover:text-ink">
                   {c.label}
                 </Link>
               )}
@@ -169,10 +171,20 @@ export function Page({ crumbs, title, subtitle, actions, children }: PageProps) 
         </nav>
         <UserMenu />
       </header>
-      <main className="flex flex-1 flex-col gap-5 px-8 pb-7 pt-6">
+      <main className="anim-fade-up flex flex-1 flex-col gap-5 px-8 pb-7 pt-6">
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <h1 className="t-display truncate">{title}</h1>
+            <div className="flex items-center gap-2.5">
+              <h1 className="t-display truncate">{title}</h1>
+              <Link
+                to={helpAnchor ? `/guide#${helpAnchor}` : "/guide"}
+                title="Xem hướng dẫn bước này"
+                aria-label="Mở trang Hướng dẫn"
+                className="inline-grid size-7 shrink-0 place-items-center rounded-full border border-line-strong bg-surface text-ink-2 transition hover:border-accent hover:bg-accent-soft hover:text-accent-ink"
+              >
+                <Icon name="help" size={15} />
+              </Link>
+            </div>
             {subtitle && <p className="t-body text-ink-2">{subtitle}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

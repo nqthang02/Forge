@@ -131,6 +131,7 @@ class ImageItem(BaseModel):
     object_count: int
     night: bool
     in_review_sample: bool
+    changed: bool | None = None
     overlay_url: str
 
 
@@ -153,6 +154,14 @@ class ObjectOut(BaseModel):
     p_wrong: float | None
 
 
+class ImageAiFinalOut(BaseModel):
+    kept: int
+    edited: int
+    deleted: int
+    added: int
+    changed: bool
+
+
 class ImageDetail(BaseModel):
     id: int
     batch_id: int
@@ -163,6 +172,7 @@ class ImageDetail(BaseModel):
     qc_score: float
     qc_mode: Literal["learned", "rule"]
     objects: list[ObjectOut]
+    ai_vs_final: ImageAiFinalOut | None = None
 
 
 # ---------- 10–14: CVAT ----------
@@ -273,3 +283,65 @@ class UserOut(BaseModel):
 class CvatConnectIn(BaseModel):
     url: str = Field(min_length=8, max_length=200)
     token: SecretStr = Field(min_length=10, max_length=300)
+
+
+# ---------- 27: cổng kiểm tra (UX-03) ----------
+GateStatus = Literal["pending", "running", "done", "failed"]
+
+
+class GateA(BaseModel):
+    status: GateStatus
+    valid: int
+    invalid: int
+    by_reason: dict[str, int]
+
+
+class GateB(BaseModel):
+    status: GateStatus
+    boxes_detected: int | None
+    boxes_kept: int | None
+    boxes_suspect: int | None
+    dropped: int | None
+    dropped_by_reason: dict[str, int] | None
+    rules: dict[str, float]
+
+
+class GateC(BaseModel):
+    status: GateStatus
+    qc_mode: Literal["learned", "rule"] | None
+    qc_model: str | None
+    thresholds: dict[str, float]
+    counts: RiskCounts
+    sample: RiskCounts
+    errors: int
+
+
+class GateDJobs(BaseModel):
+    total: int
+    in_validation: int
+    accepted: int
+
+
+class GateD(BaseModel):
+    status: GateStatus
+    required_images: int
+    jobs: GateDJobs
+    measured: bool
+    green_sample_images: int | None
+    green_sample_error_rate: float | None
+    green_alert: bool
+    escalated_all_green: bool
+    edit_rate_by_risk: dict[Risk, float | None] | None
+
+
+class GatesMap(BaseModel):
+    A: GateA
+    B: GateB
+    C: GateC
+    D: GateD
+
+
+class GatesOut(BaseModel):
+    batch_id: int
+    batch_status: Status
+    gates: GatesMap

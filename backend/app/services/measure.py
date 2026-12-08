@@ -95,6 +95,16 @@ def run(conn, batch: dict) -> None:
             risk_of = {i["file_name"]: i["risk"] for i in images if i["file_name"] in files}
             sampled = {i["file_name"] for i in images if i["risk"] == "green" and i["in_review_sample"]}
             avf = ai_final.compute(merge_coco(ai_parts), final, risk_of, sampled)
+            per_image = ai_final.pop_per_image()
+            id_of = {i["file_name"]: i["id"] for i in images}
+            repo_metrics.save_image_ai_final(
+                conn,
+                [
+                    (id_of[fname], int(c["kept"]), int(c["edited"]), int(c["deleted"]), int(c["added"]))
+                    for fname, c in per_image.items()
+                    if fname in id_of
+                ],
+            )
         repo_metrics.add_eval(conn, batch["id"], branch, batch["model_version"], miou, per_class,
                               len(final["annotations"]), avf)
         if branch == "pilot":

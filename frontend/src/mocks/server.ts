@@ -70,6 +70,7 @@ function makeImages(batchId: number, count: number): MockImage[] {
       object_count: objects.length,
       night: r() > 0.7,
       in_review_sample: risk === "red" || r() < (risk === "yellow" ? 0.2 : 0.05),
+      changed: risk === "red" ? true : risk === "yellow" ? r() > 0.65 : false,
       overlay_url: `/images/${id}/overlay`,
       objects,
       half: i % 2 ? "H2" : "H1",
@@ -350,6 +351,60 @@ const routes: Route[] = [
   ["GET", /^\/batches\/(\d+)$/, ([id]) => detail(findBatch(id))],
   [
     "GET",
+    /^\/batches\/(\d+)\/gates$/,
+    ([id]) => {
+      const b = findBatch(id);
+      const rc = summary(b).risk_counts;
+      const aiDone = reached(b.status, "ai_done");
+      const inCvat = reached(b.status, "in_cvat");
+      const measured = b.status === "measured";
+      const gateBC = b.status === "ai_running" ? "running" : aiDone ? "done" : b.status === "failed" ? "failed" : "pending";
+      const gateD = measured ? "done" : inCvat ? "running" : "pending";
+      const sy = b.images.filter((i) => i.risk === "yellow" && i.in_review_sample).length;
+      const sg = b.images.filter((i) => i.risk === "green" && i.in_review_sample).length;
+      const boxKept = b.images.reduce((s, i) => s + i.objects.length, 0);
+      const boxDet = Math.round(boxKept * 1.12);
+      const boxSus = b.images.reduce((s, i) => s + i.objects.filter((o) => o.flag === "suspect").length, 0);
+      return {
+        batch_id: b.id,
+        batch_status: b.status,
+        gates: {
+          A: { status: b.status === "created" ? "pending" : "done", valid: b.images.length, invalid: b.invalid_count, by_reason: b.invalid_count ? { blurry: b.invalid_count } : {} },
+          B: {
+            status: gateBC,
+            boxes_detected: aiDone ? boxDet : null,
+            boxes_kept: aiDone ? boxKept : null,
+            boxes_suspect: aiDone ? boxSus : null,
+            dropped: aiDone ? boxDet - boxKept : null,
+            dropped_by_reason: null,
+            rules: { nms_iou: 0.6, min_area_ratio: 0.0002, suspect_below: 0.3, cross_class_iou: 0.7 },
+          },
+          C: {
+            status: gateBC,
+            qc_mode: aiDone ? "learned" : null,
+            qc_model: b.qc_model,
+            thresholds: { red_below: 0.3729, green_from: 0.5076, sample_yellow: 0.2, sample_green: 0.05 },
+            counts: aiDone ? rc : { red: 0, yellow: 0, green: 0 },
+            sample: aiDone ? { red: rc.red, yellow: sy, green: sg } : { red: 0, yellow: 0, green: 0 },
+            errors: 0,
+          },
+          D: {
+            status: gateD,
+            required_images: rc.red + sy + sg,
+            jobs: { total: b.cvat_tasks.length, in_validation: inCvat && !measured ? 1 : 0, accepted: measured ? b.cvat_tasks.length : inCvat ? Math.max(0, b.cvat_tasks.length - 1) : 0 },
+            measured,
+            green_sample_images: measured ? sg : null,
+            green_sample_error_rate: measured ? 0 : null,
+            green_alert: false,
+            escalated_all_green: false,
+            edit_rate_by_risk: measured ? { red: 0.68, yellow: 0.24, green: 0.03 } : null,
+          },
+        },
+      };
+    },
+  ],
+  [
+    "GET",
     /^\/batches\/(\d+)\/invalid$/,
     ([id]) =>
       Array.from({ length: findBatch(id).invalid_count }, (_, i) => ({
@@ -375,15 +430,36 @@ const routes: Route[] = [
       if (!reached(b.status, "ai_done")) fail(409, `Batch ${b.id} chưa chạy AI xong`);
       const page = Number(q.get("page") ?? 1);
       const size = Number(q.get("size") ?? 24);
+      const changedParam = q.get("changed");
       const list = b.images
-        .filter((i) => (!q.get("risk") || i.risk === q.get("risk")) && (!q.get("sample") || i.in_review_sample))
-        .sort((x, y) => x.qc_score - y.qc_score);
-      return { total: list.length, page, size, items: list.slice((page - 1) * size, page * size).map(toItem) };
+        .filter(
+          (i) =>
+            (!q.get("risk") || i.risk === q.get("risk")) &&
+            (!q.get("sample") || i.in_review_sample) &&
+            (changedParam === null || (b.status === "measured" && String(Boolean(i.changed)) === changedParam)),
+        )
+        .sort((x, y) => x.qc_score - y.qc_score)
+        .map((i) => ({ ...toItem(i), changed: b.status === "measured" ? Boolean(i.changed) : null }));
+      return { total: list.length, page, size, items: list.slice((page - 1) * size, page * size) };
     },
   ],
   ["GET", /^\/images\/(\d+)$/, ([id]) => {
-    const { batch_id, risk, qc_score, file_name, objects } = findImage(id);
-    return { id: Number(id), batch_id, file_name, width: 1280, height: 720, risk, qc_score, qc_mode: "learned", objects } satisfies ImageDetail;
+    const img = findImage(id);
+    const b = findBatch(img.batch_id);
+    const edited = img.changed ? Math.min(2, img.objects.length) : 0;
+    const kept = Math.max(0, img.objects.length - edited);
+    return {
+      id: Number(id),
+      batch_id: img.batch_id,
+      file_name: img.file_name,
+      width: 1280,
+      height: 720,
+      risk: img.risk,
+      qc_score: img.qc_score,
+      qc_mode: "learned",
+      objects: img.objects,
+      ai_vs_final: b.status === "measured" ? { kept, edited, deleted: 0, added: img.risk === "red" ? 1 : 0, changed: Boolean(img.changed) } : null,
+    } satisfies ImageDetail;
   }],
   ["GET", /^\/images\/(\d+)\/overlay$/, ([id]) => {
     const img = findImage(id);
