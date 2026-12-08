@@ -87,6 +87,40 @@ def test_measure_and_compare_experiment_batch(ready, db, make_split):
     assert db.execute("select count(*) n from annot_stats where image_id is null").fetchone()["n"] == 0
 
 
+def test_confirmed_images_and_green_escalation(ready, db, make_split, tmp_data_dir, monkeypatch):
+    """Việc 7: confirmed_images.txt = Đỏ + Vàng + Xanh trong mẫu (+ mọi Xanh khi báo động) + nửa Baseline.
+    Việc 6: báo động Xanh → BatchDetail.escalated_all_green, lọc sample=true gồm mọi ảnh Xanh."""
+    from app.services import ai_final
+
+    c = ready
+    bid = _pushed(c, make_split, n=16)
+    _upload_numbers(c, db, bid)
+    imgs = db.execute("select * from images where batch_id = %s and valid", (bid,)).fetchall()
+    half = db.execute("select baseline_half from batches where id = %s", (bid,)).fetchone()["baseline_half"]
+
+    def expected(esc):
+        return sorted(i["file_name"] for i in imgs if i["half"] == half or i["risk"] in ("red", "yellow")
+                      or i["in_review_sample"] or esc)
+
+    c.post(f"/batches/{bid}/measure")
+    txt = tmp_data_dir / "cvat_exports" / str(bid) / "confirmed_images.txt"
+    assert txt.read_text(encoding="utf-8").split() == expected(False)
+    assert c.get(f"/batches/{bid}").json()["escalated_all_green"] is False
+
+    real = ai_final.compute
+    monkeypatch.setattr(ai_final, "compute", lambda *a: {**real(*a), "green_alert": True, "escalated_all_green": True})
+    db.execute("update batches set status = 'results_pulled' where id = %s", (bid,))
+    c.post(f"/batches/{bid}/measure")
+    assert txt.read_text(encoding="utf-8").split() == expected(True)
+    d = c.get(f"/batches/{bid}").json()
+    greens = [i["file_name"] for i in imgs if i["risk"] == "green" and i["half"] != half]
+    assert d["escalated_all_green"] is True and d["sample_counts"]["green"] == d["risk_counts"]["green"]
+    page = c.get(f"/batches/{bid}/images?risk=green&sample=true&size=100").json()
+    assert page["total"] == d["risk_counts"]["green"] and all(i["in_review_sample"] for i in page["items"])
+    assert c.get(f"/metrics/compare?batch_id={bid}").json()["ai_vs_final"]["escalated_all_green"] is True
+    assert set(greens) <= set(txt.read_text(encoding="utf-8").split())
+
+
 def test_measure_without_gt(ready, db, make_split, tmp_data_dir):
     (tmp_data_dir / "processed" / "gt_coco_experiment.json").unlink()
     bid = _pushed(ready, make_split)
@@ -194,18 +228,37 @@ def test_green_alert():
 
 
 def test_ai_vs_final_none_when_pipeline_missing_and_fake_off(monkeypatch):
+    import m26pipeline
+
     from app.config import get_settings
 
     monkeypatch.setenv("M26_FAKE_PIPELINE", "0")
     get_settings.cache_clear()
+    monkeypatch.delattr(m26pipeline, "compare_ai_final", raising=False)
     assert ai_final.compute({"images": []}, {"images": []}, {}, set()) is None
 
 
-def test_ai_vs_final_uses_pipeline_function_when_available(monkeypatch):
+def test_ai_vs_final_real_pipeline_gets_risk_of_and_escalates(monkeypatch):
+    """Việc 5: truyền risk_of; bỏ per_image/all; việc 6: green_alert → escalated_all_green."""
     import m26pipeline
 
-    monkeypatch.setattr(m26pipeline, "compare_ai_final", lambda a, f, s: {"tu": "pipeline"}, raising=False)
-    assert ai_final.compute({}, {}, {}, set()) == {"tu": "pipeline"}
+    from app.config import get_settings
+
+    monkeypatch.setenv("M26_FAKE_PIPELINE", "0")
+    get_settings.cache_clear()
+    got = {}
+    row = {"objects_ai": 3, "kept": 1, "edited": 1, "deleted": 1, "added": 0, "edit_rate": 0.667}
+
+    def fake_fn(ai, final, sampled, risk_of=None):
+        got.update(sampled=sampled, risk_of=risk_of)
+        return {"by_risk": {"red": row, "green": row}, "all": row, "green_sample_images": 1,
+                "green_sample_error_rate": 1.0, "green_alert": True, "per_image": {"a.jpg": {}}}
+
+    monkeypatch.setattr(m26pipeline, "compare_ai_final", fake_fn, raising=False)
+    out = ai_final.compute({}, {}, {"a.jpg": "green"}, {"a.jpg"})
+    assert got == {"sampled": {"a.jpg"}, "risk_of": {"a.jpg": "green"}}
+    assert "per_image" not in out and "all" not in out and out["approx"] is False
+    assert out["by_risk"]["yellow"]["objects_ai"] == 0 and out["escalated_all_green"] is True
 
 
 def test_merge_coco_unique_ids():

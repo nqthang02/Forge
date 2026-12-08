@@ -75,6 +75,7 @@ def run(conn, batch: dict) -> None:
              "image_id": by_frame.get(s.frame), "frame": s.frame, "annotator": s.annotator, "seconds": s.seconds,
              "clicks": s.clicks, "objects": s.objects} for s in stats])
 
+    escalated = False
     branches = {"pilot": [k for k in PILOT_KINDS if k in finals]}
     if "baseline" in finals:
         branches["baseline"] = ["baseline"]
@@ -96,7 +97,34 @@ def run(conn, batch: dict) -> None:
             avf = ai_final.compute(merge_coco(ai_parts), final, risk_of, sampled)
         repo_metrics.add_eval(conn, batch["id"], branch, batch["model_version"], miou, per_class,
                               len(final["annotations"]), avf)
+        if branch == "pilot":
+            escalated = bool(avf and avf.get("escalated_all_green"))
+    write_confirmed(batch, images, tasks, escalated if "pilot" in branches else False)
     states.set_status(conn, batch["id"], "measured")
+
+
+def confirmed_names(batch: dict, images: list[dict], kinds: set[str], escalated: bool) -> list[str]:
+    """Ảnh có nhãn do NGƯỜI xác nhận – chỉ những ảnh này được dùng để học lại (yêu cầu Pipeline 08/12, việc 7):
+    Pilot: Đỏ + Vàng + Xanh trong mẫu duyệt (+ mọi Xanh khi báo động); Baseline: mọi ảnh nửa vẽ tay.
+    Chỉ tính ảnh thuộc task đã có kết quả."""
+    out = []
+    for i in images:
+        if not i["valid"] or i["risk"] is None:
+            continue
+        in_base = batch["baseline"] and i["half"] == batch["baseline_half"]
+        if in_base:
+            ok = "baseline" in kinds
+        else:
+            ok = f"pilot_{i['risk']}" in kinds and (i["risk"] != "green" or i["in_review_sample"] or escalated)
+        if ok:
+            out.append(i["file_name"])
+    return sorted(out)
+
+
+def write_confirmed(batch: dict, images: list[dict], tasks: dict, escalated: bool) -> None:
+    ann, _ = storage.export_paths(batch["id"], "baseline")  # cùng thư mục data/cvat_exports/<batch_id>/
+    names = confirmed_names(batch, images, set(tasks), escalated)
+    (ann.parent / "confirmed_images.txt").write_text("".join(f"{n}\n" for n in names), encoding="utf-8")
 
 
 def _branch_metrics(ev: dict | None, sums: list[dict]) -> dict | None:

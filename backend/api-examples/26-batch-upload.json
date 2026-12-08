@@ -35,8 +35,9 @@
     "error": null,
     "baseline": false,
     "baseline_half": null,
+    "escalated_all_green": false,
     "cvat_tasks": [],
     "created_at": "2026-12-08T09:00:00Z"
   },
-  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. P1. Kết quả như endpoint 2. File quá lớn → 413; quá 200 file hoặc không phải ảnh → 422."
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. P1. Kết quả như endpoint 2. File quá lớn → 413; quá 200 file hoặc không phải ảnh → 422. escalated_all_green=true (sau khi Đo, lỗi mẫu Xanh > 5%) → trang Phân loại hiện 'Mẫu Xanh lỗi quá 5% – duyệt toàn bộ ảnh Xanh'; lọc sample=true khi đó gồm MỌI ảnh Xanh; sample_counts.green = risk_counts.green."
 }

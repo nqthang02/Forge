@@ -2,7 +2,7 @@
   "method": "GET",
   "path": "/batches/{id}",
   "request": null,
-  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Khi status = ai_running: hỏi lại mỗi 3 giây. cvat_tasks rỗng trước khi đẩy; batch thường (baseline=false) không có task baseline.",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Khi status = ai_running: hỏi lại mỗi 3 giây. cvat_tasks rỗng trước khi đẩy; batch thường (baseline=false) không có task baseline. escalated_all_green=true (sau khi Đo, lỗi mẫu Xanh > 5%) → trang Phân loại hiện 'Mẫu Xanh lỗi quá 5% – duyệt toàn bộ ảnh Xanh'; lọc sample=true khi đó gồm MỌI ảnh Xanh; sample_counts.green = risk_counts.green.",
   "response": {
     "id": 3,
     "name": "exp01",
@@ -28,6 +28,7 @@
     "error": null,
     "baseline": true,
     "baseline_half": "H1",
+    "escalated_all_green": false,
     "cvat_tasks": [
       {
         "kind": "pilot_red",

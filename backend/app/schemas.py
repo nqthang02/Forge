@@ -12,7 +12,8 @@ Status = Literal["created", "validated", "ai_running", "ai_done", "in_cvat", "re
 Risk = Literal["red", "yellow", "green"]
 Kind = Literal["pilot_red", "pilot_yellow", "pilot_green", "baseline"]
 Branch = Literal["pilot", "baseline"]
-SplitName = Literal[SPLITS]  # experiment | gold_calib | gold_report | train
+# experiment | gold_calib | gold_report | train (+ gold_hard: test lớp khó, chỉ để chấm điểm – yêu cầu Pipeline 08/12)
+SplitName = Literal[tuple(dict.fromkeys((*SPLITS, "gold_hard")))]
 
 # Thời gian luôn trả ISO 8601 UTC dạng 2026-12-08T09:00:00Z (SRS 6.3)
 UtcDatetime = Annotated[
@@ -99,6 +100,7 @@ class BatchDetail(BaseModel):
     error: str | None
     baseline: bool
     baseline_half: Literal["H1", "H2"] | None
+    escalated_all_green: bool = False  # sau khi Đo: báo động Xanh → trang Phân loại cảnh báo, lọc "cần duyệt" gồm mọi ảnh Xanh
     cvat_tasks: list[CvatTaskOut]
     created_at: UtcDatetime
 
@@ -205,6 +207,8 @@ class AiVsFinal(BaseModel):
     green_sample_images: int
     green_sample_error_rate: float | None
     green_alert: bool
+    escalated_all_green: bool = False  # Cổng D: lỗi mẫu Xanh > ngưỡng → duyệt toàn bộ ảnh Xanh
+    approx: bool = False  # true = Pipeline giả, so bằng IoU box (không phải mask)
 
 
 class Compare(BaseModel):

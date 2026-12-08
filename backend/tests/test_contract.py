@@ -53,8 +53,8 @@ def test_every_file_has_method_path_request_response():
 def test_04_keys_exact():
     assert set(load_example("04-batch-detail")) == {
         "id", "name", "status", "split", "progress", "image_count", "invalid_count", "risk_counts",
-        "sample_counts", "model_version", "qc_model", "error", "baseline", "baseline_half", "cvat_tasks",
-        "created_at",
+        "sample_counts", "model_version", "qc_model", "error", "baseline", "baseline_half", "escalated_all_green",
+        "cvat_tasks", "created_at",
     }
 
 

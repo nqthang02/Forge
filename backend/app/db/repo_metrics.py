@@ -29,6 +29,14 @@ def add_eval(conn, batch_id: int, branch: str, model_version: str, miou: float |
     )
 
 
+def escalated(conn, batch_id: int) -> bool:
+    """Cổng D: lần Đo gần nhất báo động Xanh → duyệt toàn bộ ảnh Xanh (yêu cầu Pipeline 08/12, việc 6)."""
+    row = conn.execute(
+        """select coalesce((ai_vs_final->>'escalated_all_green')::boolean, false) e from eval_results
+           where batch_id = %s and branch = 'pilot' order by id desc limit 1""", (batch_id,)).fetchone()
+    return bool(row and row["e"])
+
+
 def evals(conn, batch_id: int) -> dict[str, dict]:
     rows = conn.execute("select * from eval_results where batch_id = %s", (batch_id,)).fetchall()
     return {r["branch"]: r for r in rows}
