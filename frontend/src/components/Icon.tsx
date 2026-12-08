@@ -8,7 +8,7 @@ const ICONS = Object.fromEntries(
 export type IconName =
   | "home" | "box" | "traffic" | "chart" | "cpu" | "sliders" | "external" | "plus" | "play" | "download"
   | "check" | "chevron" | "alert" | "inbox" | "refresh" | "swap" | "upload" | "rocket" | "sun" | "moon"
-  | "arrow-right" | "lock" | "filter" | "clock" | "x";
+  | "arrow-right" | "lock" | "filter" | "clock" | "x" | "help";
 
 export function Icon({ name, size = 16, className = "" }: { name: IconName; size?: number; className?: string }) {
   const mask = `url("${ICONS[name]}") center / contain no-repeat`;

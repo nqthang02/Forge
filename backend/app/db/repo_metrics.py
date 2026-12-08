@@ -5,8 +5,30 @@ import json
 
 
 def clear(conn, batch_id: int) -> None:
+    conn.execute(
+        "delete from image_ai_final where image_id in (select id from images where batch_id = %s)",
+        (batch_id,),
+    )
     conn.execute("delete from annot_stats where batch_id = %s", (batch_id,))
     conn.execute("delete from eval_results where batch_id = %s", (batch_id,))
+
+
+def save_image_ai_final(conn, rows: list[tuple[int, int, int, int, int]]) -> None:
+    """Lưu bảng image_ai_final theo từng ảnh: (image_id, kept, edited, deleted, added)."""
+    if not rows:
+        return
+    with conn.cursor() as cur:
+        cur.executemany(
+            """insert into image_ai_final (image_id, kept, edited, deleted, added, measured_at)
+               values (%s, %s, %s, %s, %s, now())
+               on conflict (image_id) do update set
+                 kept = excluded.kept,
+                 edited = excluded.edited,
+                 deleted = excluded.deleted,
+                 added = excluded.added,
+                 measured_at = now()""",
+            rows,
+        )
 
 
 def add_stats(conn, batch_id: int, rows: list[dict]) -> None:

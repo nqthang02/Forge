@@ -86,3 +86,44 @@ def list_summaries(conn, user_id: int) -> list[dict]:
             "created_at": b["created_at"],
         })
     return out
+
+
+def gate_counts(conn, batch_id: int) -> dict:
+    """Đếm số liệu cho 4 cổng A, B, C, D của một batch."""
+    row = conn.execute(
+        """select count(*) filter (where valid)                                as valid,
+                  count(*) filter (where not valid)                            as invalid,
+                  count(*) filter (where valid and error is not null)          as errors,
+                  sum(boxes_detected)                                          as boxes_detected,
+                  sum(boxes_kept)                                              as boxes_kept,
+                  sum(boxes_suspect)                                           as boxes_suspect,
+                  count(*) filter (where risk = 'red')                         as red,
+                  count(*) filter (where risk = 'yellow')                      as yellow,
+                  count(*) filter (where risk = 'green')                       as green,
+                  count(*) filter (where risk = 'yellow' and in_review_sample) as s_yellow,
+                  count(*) filter (where risk = 'green' and in_review_sample)  as s_green,
+                  max(qc_mode)                                                 as qc_mode
+           from images where batch_id = %s""",
+        (batch_id,),
+    ).fetchone()
+    reasons = conn.execute(
+        """select coalesce(invalid_reason, 'unknown') as reason, count(*) as n
+           from images where batch_id = %s and not valid
+           group by invalid_reason order by invalid_reason""",
+        (batch_id,),
+    ).fetchall()
+    return {
+        "valid": int(row["valid"] or 0),
+        "invalid": int(row["invalid"] or 0),
+        "errors": int(row["errors"] or 0),
+        "boxes_detected": int(row["boxes_detected"]) if row["boxes_detected"] is not None else None,
+        "boxes_kept": int(row["boxes_kept"]) if row["boxes_kept"] is not None else None,
+        "boxes_suspect": int(row["boxes_suspect"]) if row["boxes_suspect"] is not None else None,
+        "red": int(row["red"] or 0),
+        "yellow": int(row["yellow"] or 0),
+        "green": int(row["green"] or 0),
+        "s_yellow": int(row["s_yellow"] or 0),
+        "s_green": int(row["s_green"] or 0),
+        "qc_mode": row["qc_mode"],
+        "by_reason": {r["reason"]: int(r["n"]) for r in reasons},
+    }

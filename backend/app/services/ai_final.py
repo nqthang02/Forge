@@ -7,12 +7,21 @@ Kết quả luôn có `escalated_all_green` (= green_alert): lỗi mẫu Xanh v�
 """
 from __future__ import annotations
 
+import threading
+
 import m26pipeline
 
 from app.config import get_settings
 from app.services import pipeline
 
 RISKS = ("red", "yellow", "green")
+_PER_IMAGE_TLS = threading.local()
+
+
+def pop_per_image() -> dict[str, dict]:
+    val = getattr(_PER_IMAGE_TLS, "per_image", None) or {}
+    _PER_IMAGE_TLS.per_image = {}
+    return val
 
 
 def thresholds() -> tuple[float, float, float]:
@@ -84,17 +93,20 @@ def compute(ai_coco: dict, final_coco: dict, risk_of: dict[str, str], sampled_gr
     if not get_settings().fake_pipeline:
         fn = getattr(m26pipeline, "compare_ai_final", None)
         if fn is None:
+            _PER_IMAGE_TLS.per_image = {}
             return None
         res = fn(ai_coco, final_coco, sampled_green, risk_of=risk_of)
         out = {k: res[k] for k in ("by_risk", "green_sample_images", "green_sample_error_rate", "green_alert")}
         out["by_risk"] = {r: out["by_risk"].get(r) or _empty() for r in RISKS}
         out["approx"] = False
+        _PER_IMAGE_TLS.per_image = res.get("per_image") or {}
     else:
         match_iou, kept_iou, alert = thresholds()
         ai, final = _by_image(ai_coco), _by_image(final_coco)
         per_image = {f: match_image(ai.get(f, []), final.get(f, []), match_iou, kept_iou) for f in set(ai) | set(final)}
         out = summarize(per_image, {f: len(v) for f, v in ai.items()}, risk_of, sampled_green, alert)
         out["approx"] = True
+        _PER_IMAGE_TLS.per_image = per_image
     out["escalated_all_green"] = bool(out["green_alert"])
     return out
 

@@ -9,8 +9,8 @@ from app.auth import CurrentUser
 from app.db import repo_batches, repo_images, repo_metrics
 from app.db.session import Conn
 from app.errors import Invalid, TooLarge
-from app.schemas import BatchCreate, BatchDetail, BatchSummary, ImagePage, InvalidImage, StatusOut
-from app.services import batches, cvat_flow, measure, runner, states, uploads
+from app.schemas import BatchCreate, BatchDetail, BatchSummary, GatesOut, ImagePage, InvalidImage, StatusOut
+from app.services import batches, cvat_flow, gates, measure, runner, states, uploads
 
 router = APIRouter(prefix="/batches", tags=["batches"])
 
@@ -72,6 +72,13 @@ def run(batch_id: int, background: BackgroundTasks, user: CurrentUser, conn: Con
     return {"batch_id": batch_id, "status": "ai_running"}
 
 
+@router.get("/{batch_id}/gates", response_model=GatesOut)
+def batch_gates(batch_id: int, user: CurrentUser, conn: Conn):
+    batch = repo_batches.get_owned(conn, batch_id, user["id"])
+    cvat_flow.refresh_jobs(conn, batch, user["id"])
+    return gates.build(conn, batch)
+
+
 @router.get("/{batch_id}/images", response_model=ImagePage)
 def images(
     batch_id: int,
@@ -79,11 +86,14 @@ def images(
     conn: Conn,
     risk: Literal["red", "yellow", "green"] | None = None,
     sample: bool | None = None,
+    changed: bool | None = None,
     page: int = Query(1, ge=1),
     size: int = Query(24, ge=1, le=100),
 ):
     states.require(repo_batches.get_owned(conn, batch_id, user["id"]), "images")
-    total, items = repo_images.page(conn, batch_id, risk, sample, page, size, repo_metrics.escalated(conn, batch_id))
+    total, items = repo_images.page(
+        conn, batch_id, risk, sample, page, size, repo_metrics.escalated(conn, batch_id), changed=changed
+    )
     return {"total": total, "page": page, "size": size, "items": items}
 
 

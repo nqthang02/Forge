@@ -10,6 +10,7 @@ import type {
   CvatStatus,
   ExperimentName,
   Experiments,
+  GatesOut,
   Health,
   ImageDetail,
   ImagePage,
@@ -28,6 +29,7 @@ export const keys = {
   me: ["me"] as const,
   batches: ["batches"] as const,
   batch: (id: number) => ["batch", id] as const,
+  gates: (id: number) => ["gates", id] as const,
   invalid: (id: number) => ["invalid", id] as const,
   images: (id: number) => ["images", id] as const,
   image: (id: number) => ["image", id] as const,
@@ -125,13 +127,24 @@ export function useBatch(id: number | undefined) {
     enabled: id !== undefined,
     refetchInterval: (q) => pollInterval(q.state.data?.status),
   });
-  // Trạng thái đổi (vd. ai_running → ai_done) thì danh sách batch cũng phải cập nhật.
+  // Trạng thái đổi (vd. ai_running → ai_done) thì danh sách batch và gates cũng phải cập nhật.
   const status = query.data?.status;
   useEffect(() => {
-    if (status) void qc.invalidateQueries({ queryKey: keys.batches });
-  }, [status, qc]);
+    if (status) {
+      void qc.invalidateQueries({ queryKey: keys.batches });
+      if (id !== undefined) void qc.invalidateQueries({ queryKey: keys.gates(id) });
+    }
+  }, [status, id, qc]);
   return query;
 }
+
+export const useBatchGates = (id: number | undefined, status?: Status) =>
+  useQuery({
+    queryKey: keys.gates(id ?? 0),
+    queryFn: () => api<GatesOut>(`/batches/${id}/gates`),
+    enabled: id !== undefined,
+    refetchInterval: pollInterval(status),
+  });
 
 export const useInvalidImages = (id: number, enabled: boolean) =>
   useQuery({
@@ -141,12 +154,13 @@ export const useInvalidImages = (id: number, enabled: boolean) =>
     staleTime: Infinity,
   });
 
-/** Sau mỗi hành động trên batch: nạp lại chi tiết + danh sách. */
+/** Sau mỗi hành động trên batch: nạp lại chi tiết + gates + danh sách. */
 function useRefreshBatch() {
   const qc = useQueryClient();
   return (id: number) =>
     Promise.all([
       qc.invalidateQueries({ queryKey: keys.batch(id) }),
+      qc.invalidateQueries({ queryKey: keys.gates(id) }),
       qc.invalidateQueries({ queryKey: keys.batches }),
     ]);
 }
@@ -205,15 +219,17 @@ export function useUploadResults(id: number) {
 export interface ImageFilter {
   risk?: Risk;
   sample?: boolean;
+  changed?: boolean;
   page: number;
 }
 
 export const PAGE_SIZE = 24;
 
-export function useImages(batchId: number, { risk, sample, page }: ImageFilter, enabled: boolean) {
+export function useImages(batchId: number, { risk, sample, changed, page }: ImageFilter, enabled: boolean) {
   const params = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE) });
   if (risk) params.set("risk", risk);
   if (sample) params.set("sample", "true");
+  if (changed !== undefined) params.set("changed", String(changed));
   const query = params.toString();
   return useQuery({
     queryKey: [...keys.images(batchId), query],

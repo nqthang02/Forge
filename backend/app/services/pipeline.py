@@ -7,6 +7,7 @@ Cổng A (validate_images) luôn chạy thật (chỉ cần Pillow).
 """
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 import m26pipeline
@@ -15,6 +16,18 @@ from PIL import Image
 
 from app.config import get_settings
 from app.services import fake_pipeline
+
+_GATE_B_TLS = threading.local()
+
+
+def set_last_gate_b(gate_b: dict[str, int] | None) -> None:
+    _GATE_B_TLS.gate_b = gate_b
+
+
+def pop_last_gate_b() -> dict[str, int] | None:
+    val = getattr(_GATE_B_TLS, "gate_b", None)
+    _GATE_B_TLS.gate_b = None
+    return val
 
 
 def _fake_on() -> bool:
@@ -48,11 +61,18 @@ def process_image(
     (`sam_version=model_version`; v0 = SAM2 gốc) + model chấm rủi ro `qc_model`.
     """
     if _fake_on():
-        return fake_pipeline.process_image(path, thresholds, overlay_out)
+        qc, size, gate_b = fake_pipeline.process_image_with_gate_b(path, thresholds, overlay_out)
+        set_last_gate_b(gate_b)
+        return qc, size
     with Image.open(path) as im:
         w, h = im.size
     boxes = m26pipeline.detect(path, model_version, list(m26pipeline.CLASSES))
     kept = m26pipeline.qc_boxes(boxes, (h, w))
+    set_last_gate_b({
+        "detected": len(boxes),
+        "kept": len(kept),
+        "suspect": sum(1 for b in kept if b.flag == "suspect"),
+    })
     masks = m26pipeline.segment(path, kept, sam_version=model_version)
     qc = m26pipeline.qc_masks(Path(path).name, masks, kept, thresholds, qc_model, image_path=path)
     m26pipeline.render_overlay(path, {"pred": qc.objects}, str(overlay_out))

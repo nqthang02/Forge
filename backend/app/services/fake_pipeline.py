@@ -29,7 +29,9 @@ def _colors() -> dict[str, str]:
         return {}
 
 
-def process_image(path: str, thresholds: dict, overlay_out: Path) -> tuple[ImageQC, tuple[int, int]]:
+def process_image_with_gate_b(
+    path: str, thresholds: dict, overlay_out: Path
+) -> tuple[ImageQC, tuple[int, int], dict[str, int]]:
     name = Path(path).name
     with Image.open(path) as im:
         im = im.convert("RGB")
@@ -82,7 +84,18 @@ def process_image(path: str, thresholds: dict, overlay_out: Path) -> tuple[Image
             draw.rectangle([x, y, x + bw, y + bh], outline=colors.get(o.label, "#ff0000"), width=2)
         overlay_out.parent.mkdir(parents=True, exist_ok=True)
         ov.quantize(64).save(overlay_out, "PNG", optimize=True)  # bảng màu 64 → PNG nhỏ (≤ 300 KB)
-    return qc, (h, w)
+        dropped = rng.randint(0, 2) if objects else 0
+        gate_b = {
+            "detected": len(objects) + dropped,
+            "kept": len(objects),
+            "suspect": sum(1 for o in objects if o.flag == "suspect"),
+        }
+    return qc, (h, w), gate_b
+
+
+def process_image(path: str, thresholds: dict, overlay_out: Path) -> tuple[ImageQC, tuple[int, int]]:
+    qc, size, _ = process_image_with_gate_b(path, thresholds, overlay_out)
+    return qc, size
 
 
 def build_coco(results: list[ImageQC], image_files: dict[str, str]) -> dict:

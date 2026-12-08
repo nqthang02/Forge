@@ -154,3 +154,19 @@ ALTER TABLE batches ADD COLUMN IF NOT EXISTS baseline_half text NULL CHECK (base
 CREATE INDEX IF NOT EXISTS batches_user ON batches (user_id, id DESC);
 
 ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS ai_vs_final jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+-- ======================================================================
+-- Kế hoạch UX 2026-12-08 (UX-02 Cổng B + UX-09 AI vs nhãn cuối từng ảnh)
+-- ======================================================================
+ALTER TABLE images ADD COLUMN IF NOT EXISTS boxes_detected int NULL;
+ALTER TABLE images ADD COLUMN IF NOT EXISTS boxes_kept     int NULL;
+ALTER TABLE images ADD COLUMN IF NOT EXISTS boxes_suspect  int NULL;
+
+CREATE TABLE IF NOT EXISTS image_ai_final (
+  image_id    int PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+  kept        int NOT NULL,
+  edited      int NOT NULL,
+  deleted     int NOT NULL,
+  added       int NOT NULL,
+  measured_at timestamptz NOT NULL DEFAULT now()
+);
