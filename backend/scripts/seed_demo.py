@@ -32,9 +32,6 @@ import shutil
 import sys
 from pathlib import Path
 
-# Bắt buộc Pipeline giả cho dữ liệu mẫu (đặt trước khi đọc cấu hình)
-os.environ["M26_FAKE_PIPELINE"] = "1"
-
 import warnings  # noqa: E402
 
 from PIL import Image, ImageDraw, ImageFilter  # noqa: E402
@@ -253,7 +250,6 @@ def _check(r, what: str):
 
 
 def seed(conn, password: str | None) -> None:
-    import m26pipeline
     from fastapi.testclient import TestClient
 
     from app.db import repo_cvat_conn
@@ -262,7 +258,6 @@ def seed(conn, password: str | None) -> None:
     from app.services import cvat_client
     from scripts.dev_db import create_user
 
-    m26pipeline.compare_ai_final = None  # ai_vs_final theo chế độ giả (xác định)
     cvat_client.FACTORY = DemoCvat
     uid, new_pw = create_user(conn, DEMO_EMAIL, password)
     conn.execute("update users set display_name = 'Tài khoản demo' where id = %s", (uid,))
@@ -313,8 +308,8 @@ def seed(conn, password: str | None) -> None:
 def rebuild_files(conn) -> int:
     """DB đã có dữ liệu mẫu (vd DB cloud do máy khác nạp) → tạo đủ file trong data/ của máy này:
     ảnh, overlay, COCO của AI, nhãn cuối + log. Pipeline giả xác định nên file giống hệt máy đã nạp."""
-    from app.db import repo_cvat
-    from app.services import cvat_flow, fake_pipeline, pipeline, storage
+    from app.db import repo_cvat, repo_metrics
+    from app.services import cvat_flow, fake_pipeline, measure, pipeline, storage
 
     batches = conn.execute("""select b.* from batches b join users u on u.id = b.user_id
                               where u.email = %s and b.name like %s order by b.id""",
@@ -341,6 +336,9 @@ def rebuild_files(conn) -> int:
                 ann, ev = storage.export_paths(b["id"], kind)
                 ann.write_text(json.dumps(coco), encoding="utf-8")
                 ev.write_text(json.dumps(events), encoding="utf-8")
+            if b["status"] == "measured":  # danh sách ảnh người đã xác nhận (để học lại)
+                imgs = conn.execute("select * from images where batch_id = %s", (b["id"],)).fetchall()
+                measure.write_confirmed(b, imgs, tasks, repo_metrics.escalated(conn, b["id"]))
         print(f"  ✔ {b['name']:<22} #{b['id']:<4} {n} overlay" + (", file task CVAT" if tasks else ""))
     return len(batches)
 
@@ -381,9 +379,9 @@ def main(argv: list[str] | None = None) -> int:
     from app.config import get_settings
     from app.db.session import connect, init_schema
 
+    os.environ["M26_FAKE_PIPELINE"] = "1"  # dữ liệu mẫu LUÔN dùng Pipeline giả (xác định, không cần model)
+    get_settings.cache_clear()
     s = get_settings()
-    if not s.fake_pipeline:
-        raise SystemExit("Cần M26_FAKE_PIPELINE=1 khi nạp dữ liệu mẫu")
     print(f"DB: {s.database_url.split('@')[-1].split('?')[0]} · data/: {s.data_dir}")
     make_images(s.import_dir)
     with connect(s.database_url) as conn:
