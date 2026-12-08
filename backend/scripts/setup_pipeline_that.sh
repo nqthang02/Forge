@@ -20,6 +20,12 @@ if ! "$PY" -c "import torch, ultralytics, pycocotools, sklearn, joblib" 2>/dev/n
     "$PY" -m pip install -e "$ROOT/pipeline[ai]"
   fi
 fi
+# qc-8.joblib được lưu bằng scikit-learn 1.6.1 → dùng đúng bản này (bản khác: cảnh báo InconsistentVersionWarning,
+# có thể lệch kết quả Cổng C)
+SK=$("$PY" -c "import sklearn;print(sklearn.__version__)" 2>/dev/null)
+if [[ -n "$SK" && "$SK" != "1.6.1" && $CHECK -eq 0 ]]; then "$PY" -m pip install "scikit-learn==1.6.1"; fi
+SK=$("$PY" -c "import sklearn;print(sklearn.__version__)" 2>/dev/null)
+[[ "$SK" == "1.6.1" ]] && ok "scikit-learn 1.6.1 (khớp qc-8.joblib)" || bad "scikit-learn ${SK:-chưa cài} ≠ 1.6.1: $PY -m pip install scikit-learn==1.6.1"
 "$PY" -c "import torch, ultralytics; print('    torch', torch.__version__, '· ultralytics', ultralytics.__version__)" 2>/dev/null \
   && ok "đã cài" || bad "thiếu thư viện AI: $PY -m pip install -e \"../pipeline[ai]\""
 
