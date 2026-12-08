@@ -6,12 +6,13 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT=".."
-PY=".venv/Scripts/python"; [[ -x "$PY" || -x "$PY.exe" ]] || PY=".venv/bin/python"
+# Windows: luôn gọi python.exe (bash của WSL/PowerShell không tự thêm .exe như Git Bash)
+if [[ -f .venv/Scripts/python.exe ]]; then PY=".venv/Scripts/python.exe"; else PY=".venv/bin/python"; fi
 CHECK=0; [[ "${1:-}" == "--check" ]] && CHECK=1
 ok()   { printf '  \033[32m✔\033[0m %s\n' "$*"; }
 bad()  { printf '  \033[31m✘\033[0m %s\n' "$*"; TODO+=("$*"); }
 TODO=()
-[[ -x "$PY" || -x "$PY.exe" ]] || { echo "Chưa có backend/.venv – tạo theo backend/README.md mục Chạy"; exit 1; }
+[[ -f "$PY" ]] || { echo "Chưa có backend/.venv – tạo theo backend/README.md mục Chạy"; exit 1; }
 
 echo "== 1. Thư viện AI (torch, ultralytics, pycocotools, scikit-learn)"
 if ! "$PY" -c "import torch, ultralytics, pycocotools, sklearn, joblib" 2>/dev/null; then
