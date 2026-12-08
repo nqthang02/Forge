@@ -116,3 +116,22 @@ token gốc không bao giờ nằm trong DB.
 3. `.env`: `SESSION_COOKIE_SECURE=1`, `CORS_ORIGINS=https://<web demo>`, `ALLOW_SIGNUP=0` nếu demo công khai.
 4. Chạy `uvicorn app.main:app --host 127.0.0.1 --port 8000` sau một reverse proxy HTTPS (Caddy, hoặc Cloudflare Tunnel cho domain demo).
 5. Kiểm tra từ máy khác: `GET https://<api>/health` → 200; đăng nhập → cookie có `Secure`.
+
+## API Frontend đề xuất thêm (theo Figma, chưa bắt buộc)
+
+Frontend (`frontend/README.md` mục "Khác với bản vẽ Figma") **đã chạy đủ với 26 API hiện có**. Các phần dưới đây của Figma
+đang bị bỏ vì thiếu API; Backend thêm cái nào thì Frontend bật phần đó. Mọi API mới vẫn theo quy tắc trên: `get_owned`,
+lỗi `{detail}`, không trả token.
+
+| Ưu tiên | API đề xuất | Trả về | Dùng cho (Figma) |
+|---|---|---|---|
+| P1 | `GET /batches/{id}/events?after=<id>` | `[{id, at, level: info\|warn\|error, step, message}]` – nhật ký chạy batch (bắt đầu/xong từng bước, số ảnh, lỗi đã `redact`) | Khung log ở Trang 3 "Tiến trình batch" |
+| P1 | Thêm `step` vào `StatusOut`/`BatchDetail` khi `ai_running`: `detect \| qc_boxes \| segment \| qc_masks` | chuỗi | Thanh bước chi tiết Validation · YOLO · QC1 · SAM2 · QC2 |
+| P2 | `GET /images/{id}/overlay?layers=box,ai,fixed,gt` | PNG như #9, chỉ vẽ các lớp được chọn (`fixed` = mask cuối sau CVAT, có từ `results_pulled`; `gt` nếu có GT) | Nút bật/tắt lớp ở Trang 5 và trang "So sánh trượt" AI ↔ đã sửa |
+| P2 | `GET /batches/{id}/images` nhận thêm `cls=<lớp>`, `order=qc_score\|n_objects`, `reviewed=true\|false` | như #7 | Bộ lọc Lớp / Sắp xếp / Trạng thái duyệt ở Trang 4 |
+| P2 | Thêm vào `#16`: `per_class[].clicks_per_object` (Pilot, Baseline) và `per_annotator: [{user, branch, objects, sec_per_object, clicks_per_object}]` (tên người làm lấy từ log CVAT) | số, `null` khi chưa có log | Biểu đồ clicks theo lớp, bảng theo annotator ở Trang 6 |
+| P3 | `GET /stats/overview` | `{batches_by_status, images_total, objects_total, last_measured_batch_id}` | Tổng quan: thay vì Frontend tự gộp từ `/batches` + `#16` |
+| P3 | `invalid_count` trong `BatchSummary` | số | Cột "ảnh loại" ở danh sách batch mà không gọi #5 cho từng batch |
+| P3 | `POST /models/{name}/activate` | 409 nếu model không tốt hơn model đang dùng trên test vàng (`gold_v0_v1`) | Nút "Triển khai" ở Trang 7 – **chỉ làm nếu nhóm đồng ý**; hiện model do Pipeline chốt |
+
+Không đề xuất API sửa ngưỡng Cổng C hay tỉ lệ mẫu duyệt: theo quy trình, ngưỡng chốt từ seed và giữ cố định.

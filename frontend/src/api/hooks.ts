@@ -1,0 +1,263 @@
+// Hook TanStack Query cho mọi endpoint. Trang chỉ dùng các hook này, không gọi api() trực tiếp.
+import { useEffect } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { API_URL, api, ApiError, USE_MOCK } from "./client";
+import type {
+  BatchCreate,
+  BatchDetail,
+  BatchSummary,
+  Compare,
+  CvatStatus,
+  ExperimentName,
+  Experiments,
+  Health,
+  ImageDetail,
+  ImagePage,
+  InvalidImage,
+  Kind,
+  ModelVersion,
+  Risk,
+  Status,
+  StatusOut,
+  UploadOut,
+  User,
+} from "./types";
+
+export const keys = {
+  health: ["health"] as const,
+  me: ["me"] as const,
+  batches: ["batches"] as const,
+  batch: (id: number) => ["batch", id] as const,
+  invalid: (id: number) => ["invalid", id] as const,
+  images: (id: number) => ["images", id] as const,
+  image: (id: number) => ["image", id] as const,
+  compare: (id: number) => ["compare", id] as const,
+  experiment: (name: string) => ["experiment", name] as const,
+  models: ["models"] as const,
+};
+
+// ---------------- Tài khoản + CVAT ----------------
+
+export const useHealth = () =>
+  useQuery({ queryKey: keys.health, queryFn: () => api<Health>("/health"), staleTime: Infinity });
+
+/** Người đang đăng nhập; `null` = chưa đăng nhập (401). */
+export const useMe = () =>
+  useQuery({
+    queryKey: keys.me,
+    queryFn: async () => {
+      try {
+        return await api<User>("/auth/me");
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return null;
+        throw e;
+      }
+    },
+    staleTime: 60_000,
+  });
+
+export function useLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { email: string; password: string }) => api<User>("/auth/login", { method: "POST", json: body }),
+    onSuccess: (user) => qc.setQueryData(keys.me, user),
+  });
+}
+
+export function useRegister() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { email: string; password: string; display_name: string }) =>
+      api<User>("/auth/register", { method: "POST", json: body }),
+    onSuccess: (user) => qc.setQueryData(keys.me, user),
+  });
+}
+
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>("/auth/logout", { method: "POST" }),
+    onSuccess: () => {
+      qc.clear();
+      qc.setQueryData(keys.me, null);
+    },
+  });
+}
+
+function useSetCvat() {
+  const qc = useQueryClient();
+  return (cvat: CvatStatus) => qc.setQueryData<User | null>(keys.me, (me) => (me ? { ...me, cvat } : me));
+}
+
+export function useConnectCvat() {
+  const setCvat = useSetCvat();
+  return useMutation({
+    mutationFn: (body: { url: string; token: string }) => api<CvatStatus>("/me/cvat", { method: "PUT", json: body }),
+    onSuccess: setCvat,
+  });
+}
+
+export function useDisconnectCvat() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>("/me/cvat", { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.me }),
+  });
+}
+
+// ---------------- Batch ----------------
+
+export const useBatches = () =>
+  useQuery({ queryKey: keys.batches, queryFn: () => api<BatchSummary[]>("/batches") });
+
+/** ai_running: hỏi lại mỗi 3 giây (FR-F04); in_cvat: 30 giây để cập nhật stage/state job (FR-B12). */
+function pollInterval(status: Status | undefined): number | false {
+  if (status === "ai_running") return 3_000;
+  if (status === "in_cvat") return 30_000;
+  return false;
+}
+
+export function useBatch(id: number | undefined) {
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: keys.batch(id ?? 0),
+    queryFn: () => api<BatchDetail>(`/batches/${id}`),
+    enabled: id !== undefined,
+    refetchInterval: (q) => pollInterval(q.state.data?.status),
+  });
+  // Trạng thái đổi (vd. ai_running → ai_done) thì danh sách batch cũng phải cập nhật.
+  const status = query.data?.status;
+  useEffect(() => {
+    if (status) void qc.invalidateQueries({ queryKey: keys.batches });
+  }, [status, qc]);
+  return query;
+}
+
+export const useInvalidImages = (id: number, enabled: boolean) =>
+  useQuery({
+    queryKey: keys.invalid(id),
+    queryFn: () => api<InvalidImage[]>(`/batches/${id}/invalid`),
+    enabled,
+    staleTime: Infinity,
+  });
+
+/** Sau mỗi hành động trên batch: nạp lại chi tiết + danh sách. */
+function useRefreshBatch() {
+  const qc = useQueryClient();
+  return (id: number) =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: keys.batch(id) }),
+      qc.invalidateQueries({ queryKey: keys.batches }),
+    ]);
+}
+
+export function useCreateBatch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: BatchCreate | FormData) =>
+      body instanceof FormData
+        ? api<BatchDetail>("/batches/upload", { method: "POST", form: body })
+        : api<BatchDetail>("/batches", { method: "POST", json: body }),
+    onSuccess: (batch) => {
+      qc.setQueryData(keys.batch(batch.id), batch);
+      void qc.invalidateQueries({ queryKey: keys.batches });
+    },
+  });
+}
+
+export type BatchAction = "run" | "push" | "pull" | "measure";
+
+const ACTION_PATH: Record<BatchAction, string> = {
+  run: "run",
+  push: "cvat/push",
+  pull: "cvat/pull",
+  measure: "measure",
+};
+
+/** Nút chính của từng bước (#6, #11, #13, #15). Lỗi (kể cả 409) vẫn nạp lại batch để giao diện đúng trạng thái. */
+export function useBatchAction(id: number) {
+  const refresh = useRefreshBatch();
+  return useMutation({
+    mutationFn: (action: BatchAction) => api<StatusOut>(`/batches/${id}/${ACTION_PATH[action]}`, { method: "POST" }),
+    onSettled: () => refresh(id),
+  });
+}
+
+export function useManualTasks(id: number) {
+  const refresh = useRefreshBatch();
+  return useMutation({
+    mutationFn: (items: { kind: Kind; cvat_task_id: number }[]) =>
+      api<StatusOut>(`/batches/${id}/cvat/tasks`, { method: "PUT", json: items }),
+    onSettled: () => refresh(id),
+  });
+}
+
+export function useUploadResults(id: number) {
+  const refresh = useRefreshBatch();
+  return useMutation({
+    mutationFn: (form: FormData) => api<UploadOut>(`/batches/${id}/cvat/upload`, { method: "POST", form }),
+    onSettled: () => refresh(id),
+  });
+}
+
+// ---------------- Ảnh ----------------
+
+export interface ImageFilter {
+  risk?: Risk;
+  sample?: boolean;
+  page: number;
+}
+
+export const PAGE_SIZE = 24;
+
+export function useImages(batchId: number, { risk, sample, page }: ImageFilter, enabled: boolean) {
+  const params = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE) });
+  if (risk) params.set("risk", risk);
+  if (sample) params.set("sample", "true");
+  const query = params.toString();
+  return useQuery({
+    queryKey: [...keys.images(batchId), query],
+    queryFn: () => api<ImagePage>(`/batches/${batchId}/images?${query}`),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export const useImage = (id: number) =>
+  useQuery({ queryKey: keys.image(id), queryFn: () => api<ImageDetail>(`/images/${id}`), staleTime: Infinity });
+
+/** Ảnh overlay PNG do Backend vẽ sẵn (`/images/{id}/overlay`, cần cookie → web và API cùng site).
+ *  Chế độ mock: bộ giả lập trả data URI qua cùng đường dẫn. */
+export function useOverlaySrc(path: string): string | undefined {
+  const mock = useQuery({ queryKey: ["overlay", path], queryFn: () => api<string>(path), enabled: USE_MOCK, staleTime: Infinity });
+  return USE_MOCK ? mock.data : API_URL + path;
+}
+
+export const fetchCvatUrl = (imageId: number, branch: "pilot" | "baseline") =>
+  api<{ url: string }>(`/images/${imageId}/cvat-url?branch=${branch}`).then((r) => r.url);
+
+// ---------------- Chỉ số ----------------
+
+export const useCompare = (batchId: number | undefined) =>
+  useQuery({
+    queryKey: keys.compare(batchId ?? 0),
+    queryFn: () => api<Compare>(`/metrics/compare?batch_id=${batchId}`),
+    enabled: batchId !== undefined,
+  });
+
+/** File kết quả Pipeline; chưa có file (404) → `null` để trang hiện "Chưa có số liệu". */
+export const useExperiment = <N extends ExperimentName>(name: N) =>
+  useQuery({
+    queryKey: keys.experiment(name),
+    queryFn: async () => {
+      try {
+        return await api<Experiments[N]>(`/experiments/${name}`);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }
+    },
+    staleTime: 5 * 60_000,
+  });
+
+export const useModels = () => useQuery({ queryKey: keys.models, queryFn: () => api<ModelVersion[]>("/models") });
