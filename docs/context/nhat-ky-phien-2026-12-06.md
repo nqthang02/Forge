@@ -165,3 +165,59 @@ Tốc độ CPU đo được: YOLO-World ~0,3 s/ảnh, SAM2 ~1,8 s/box → 50 �
 - Hợp đồng Core sẽ lên **1.1.0** (việc C-04): `Box.source`, `MaskResult.p_wrong`, `ImageQC.in_review_sample/qc_mode/night`.
 - Chia việc theo mã C-/B-/F-/A- trong SRS mục 11; Backend phải nộp `backend/api-examples/` ngày 1 để Frontend không phải chờ.
 - **Đổi tên (cuối phiên):** `core/` → `pipeline/`, package `m26core` → `m26pipeline`, vai trò "Core" → "Pipeline" (SRS v2.1). Hai nhật ký phiên vẫn giữ tên cũ "Core" vì là lịch sử; đọc "Core" = "Pipeline".
+
+## 8. ✅ ĐÃ XONG (cuối ngày 06/12): SRS 3.0 + các README – danh sách quyết định bên dưới đã đưa hết vào SRS 3.0
+Đã cho 2 agent đóng vai Backend/Frontend đọc repo → ~75 góp ý. **Pipeline đã sửa xong** (19 test qua):
+hợp đồng `types.py` **1.1.0** (CHANGELOG 0.3.0), split `experiment/gold_calib/gold_report/train`, `test_leak`,
+`load_config()`, export RLE, docstring rõ cho các hàm, `M26_DATA_DIR` tương đối tính từ gốc repo,
+`default.yaml` detect.model = `yolov8s-worldv2-bdd8.pt`.
+
+**CHƯA làm: viết lại SRS thành v3.0** (SRS hiện là 2.3, còn LỆCH với code ở: tên split, 4 task theo màu, hợp đồng 1.0.0). Các quyết định đã chốt để đưa vào SRS 3.0:
+1. **Task CVAT mỗi batch (thay 4 task theo màu):** `pilot_h1`, `pilot_h2` (chỉ ảnh Đỏ+Vàng của nửa đó, xếp `qc_score` tăng dần), `baseline_h1`, `baseline_h2` (mọi ảnh của nửa), `review_green` (ảnh Xanh có `in_review_sample`). Bỏ task rỗng. Mỗi task 1 job. Ảnh Xanh tự nhận = 0 giây người.
+2. **Chia nửa H1/H2:** Backend sắp ảnh hợp lệ theo `qc_score`, gán xen kẽ H1,H2,H1… (cân rủi ro); lưu `images.half`. Push nhận `{annotator_a, annotator_b, reviewer}` (username CVAT, tùy chọn) để gán job: A = baseline_h1 + pilot_h2; B = pilot_h1 + baseline_h2.
+3. **DB:** bỏ `images.frame_index` → bảng `task_frames(batch_id, kind, frame, image_id)`; thêm `images.half`, `images.error`; `cvat_tasks.kind` theo mục 1, thêm `has_annotations`, `has_events`; `eval_results` unique `(batch_id, branch)` ghi đè khi đo lại; `annot_stats` xóa-rồi-ghi theo batch; thêm `created_at`.
+4. **Trạng thái:** khởi động lại mà batch `ai_running` → `failed`; chạy lại bỏ qua ảnh đã có `risk`; ảnh lỗi ghi `images.error`, vẫn tính vào tiến độ. Pull cho phép ở `in_cvat|results_pulled|measured`; measure ở `results_pulled|measured`. `in_cvat` khi đủ các task đã tạo.
+5. **HTTP:** POST /batches → 201 + object batch; run → 202; push/pull/measure **đồng bộ** → 200 + batch (có thể 1–3 phút), 502 khi CVAT lỗi; 400 thư mục sai; 404 không có / file kết quả chưa có; 409 sai trạng thái; 422 batch không có GT; `detail` tiếng Việt.
+6. **Endpoint 7:** `risk` bỏ trống = tất cả; `sample=true|false`; `page` từ 1; `size` mặc định 24, tối đa 100; sắp `qc_score` tăng. `GET /images/{id}` = item danh sách + `objects` + `cvat` `{pilot:{task_id,job_id,frame}|null, baseline:{…}}`. cvat-url 404 nếu ảnh không có trong task nhánh đó; URL kèm `?frame=`.
+7. **Thêm endpoint `GET /meta`:** classes + màu (từ `cvat/labels.json`), splits, enum (lý do loại, lý do QC, trạng thái), thresholds (`load_config`), `page_size`. `GET /batches/{id}` thêm `thresholds`, `valid_count`; `progress.total` = số ảnh hợp lệ. `GET /batches` không phân trang, có `measured_at`.
+8. **Viết JSON mẫu đủ 19 endpoint trong SRS** (kể cả request body #2, #12, #14 và lỗi), danh sách tên file `backend/api-examples/NN-ten.json`.
+9. **compare:** GT = `data/processed/gt_coco_<split>.json` (batch từ split) hoặc tra trong `bdd_ins_seg_val_coco.json`; không có GT → 422. mIoU Pilot = nhãn đã sửa (Đỏ/Vàng) + mask AI (Xanh). Thêm `review_seconds_per_object`; time saved tính (Pilot + duyệt) so Baseline; `per_class` thiếu lớp thì bỏ khóa; `pilot_by_risk` có seconds/clicks/objects.
+10. **Experiments:** tên hợp lệ `qc_by_risk, effort_curve, oracle_box, gold_v0_v1, qc_calibration`; viết mẫu đủ (có `generated_at`, `model_version`, đường cong ~10 điểm); chưa có → 404 → FE hiện "Chưa có số liệu".
+11. **CVAT:** thêm `CVAT_PROJECT_ID`, `CORS_ORIGINS` vào `.env.example`; upload ảnh local qua cvat-sdk theo đúng thứ tự frame; `file_name` COCO = tên ảnh. Log sự kiện: Backend thử API events của CVAT 2.76 cùng admin ở A-03; không được thì admin export tay + upload (#14). Upload: mỗi request 1 `kind`; `annotations` = file zip/json COCO 1.0 export từ CVAT; `events` = file log (định dạng chốt ở A-03).
+12. **Chế độ giả:** `M26_FAKE_PIPELINE=1` = dùng kết quả giả CHỈ khi hàm báo `NotImplementedError` (cả overlay, mIoU, log); RLE giả dùng `mask_to_rle_string`.
+13. **Frontend:** `.env` ở gốc repo, `vite.config` đặt `envDir: '..'`; màu rủi ro cố định Đỏ #dc2626 / Vàng #d97706 / Xanh #16a34a luôn kèm chữ; bảng nhãn tiếng Việt cho mọi enum; số: mIoU 2 chữ số, giây 1 chữ số, % 1 chữ số, giờ VN; mock giả lập đổi trạng thái trong bộ nhớ; overlay khi mock = ô xám kèm tên file; ghép `VITE_API_URL + overlay_url`; lỗi 422 dạng mảng → "Dữ liệu không hợp lệ"; bảng thanh 6 bước ↔ trạng thái ↔ nút ↔ endpoint.
+14. **Thư mục output:** `data/outputs/<batch_id>/overlay/<tên ảnh>.png`, `data/outputs/<batch_id>/coco/<kind>.json`; script Pipeline ghi `data/outputs/scripts/…`. Ảnh mẫu test Backend: tối đa 5 ảnh trong `backend/tests/fixtures/`.
+
+**Sau SRS 3.0 còn:** viết lại `backend/README.md`, `frontend/README.md` (trỏ về SRS), `experiments/README.md` (JSON thay CSV, log ở `data/cvat_exports/`), `cvat/README.md` + `cvat/huong-dan-annotator.md` (task mới), `data/README.md` (cấu trúc outputs); `backend/requirements.txt`: `cvat-sdk==2.76.0`, thêm `psycopg[binary]`, `python-multipart`; `.env.example` thêm 2 biến; cập nhật checklist (C-04 ✅). Sau đó: đẩy lên nhánh mới của repo Labelpilot (chờ username GitHub + tên nhánh) và chọn tên web (đề xuất SegLight).
+
+- **Đã làm hết mục 8:** SRS **3.0** viết lại toàn bộ; sửa `backend/README.md`, `frontend/README.md`, `experiments/README.md`, `cvat/README.md`, `cvat/huong-dan-annotator.md`, `data/README.md`, `backend/requirements.txt` (`cvat-sdk==2.76.0`, psycopg, python-multipart), `.env.example` (`CVAT_PROJECT_ID`, `CORS_ORIGINS`), checklist, CLAUDE.md; thống nhất tên "Cổng B/C" thay "QC 1/2". Còn chờ người dùng: username GitHub + tên nhánh để đẩy repo; chốt tên web (đề xuất SegLight).
+
+## 9. Đêm 06/12: chạy thật Phần 1–5 trên BDD100K (người dùng giao toàn quyền, "làm đúng sơ đồ chốt")
+**Dữ liệu (Phần 1):** trang tải không có ins_seg → GT từ `bdd100k_seg_maps.zip` (semantic; mỗi vùng liền = 1 object,
+255 = crowd), box train từ `bdd100k_labels.zip` (100K). Split: experiment 50 · gold_calib 100 · gold_report 100 · train 1.500.
+
+**Số liệu chính (v0 = YOLO-World zero-shot):**
+| Việc | Kết quả | File |
+|---|---|---|
+| mIoU pipeline v0 | experiment 0,555 · gold_calib 0,535 · **gold_report 0,522** | `gold_v0_v1*.json` |
+| Oracle box (SAM2 + box GT, gold_calib) | **0,822** vs 0,535 → lỗi chủ yếu ở box → fine-tune YOLO-World đúng hướng | `oracle_box.json` |
+| Model chấm nhãn qc-1 (gold_calib) | 710 object, sai 24,4%, AUC CV 0,79 | `qc_calibration.json` |
+| Cổng C kiểm chứng (qc-1) | gold_report: Đỏ 0,463 < Vàng 0,542 < Xanh 0,573 · experiment: Đỏ 0,499 ≈ Vàng 0,500 < Xanh 0,686 | `qc_by_risk*.json` |
+| Đường công sức (gold_report) | xem 30% object: learned lọt 45% lỗi, rule 55%; xem 50%: 23% vs 27% | `effort_curve.json` |
+| Fine-tune thử CPU (300 ảnh, 3 epoch) | v1cpu 0,550 > v0 0,522 (car 0,75→0,82; bicycle/motorcycle/pedestrian giảm) | `gold_v0_v1cpu.json` |
+| Fine-tune CPU đầy đủ (1.500 ảnh, 10 epoch, 2 giờ) | **v1 0,614 > v0 0,522** → active v1 (bicycle, train vẫn ~0) | `gold_v0_v1.json` |
+
+**Quyết định trong đêm (đều nằm trong khối của sơ đồ, không thêm khối):**
+1. Điểm ảnh Cổng C = 1 − **trung bình** P(sai) (max làm gần như mọi ảnh thành Đỏ; tương quan với mIoU ảnh 0,37 vs 0,26).
+2. Ngưỡng Đỏ/Xanh = phân vị 30/70 trên **gold_calib**, mỗi chế độ một cặp: rule 0,803/0,86 · learned 0,524/0,643. `train-qc` tự tính.
+3. Cổng B thêm lọc box trùng khác lớp (IoU > 0,7) và box nắp capo xe mình.
+4. Fine-tune dùng prompt "person" như v0 → v0/v1 chỉ khác trọng số. Fine-tune chạy được trên CPU local (~13 phút/epoch/1.500 ảnh), Kaggle vẫn là đường chính thức.
+5. Ghi vào báo cáo: ở cấp **ảnh**, rule tương quan với mIoU cao hơn learned (0,334 vs 0,245 trên gold_report); ở cấp **object** learned tốt hơn (đường công sức). Vẫn dùng learned theo sơ đồ.
+
+**Review Phần 3–5 (agent):** 15 điểm, đã sửa 1–13 (CHANGELOG 0.6.1, SRS 3.2): log CVAT tính theo người, click đếm giống
+nhau 2 nhánh, thứ tự frame lấy từ export CVAT, loại job Baseline dùng AI, crowd chỉ ở GT, effort-curve dùng rule thật,
+lệnh `retrain-qc` (vòng V1), `train-qc` chỉ gold_calib, mẫu Xanh ≥ 1 ảnh. Điểm 14–15 ghi chú (nhãn đã sửa cho fine-tune; thử import COCO có khóa thừa).
+
+**Còn chờ người (không tự làm được):** import COCO + tạo 5 task trên CVAT (Sorting = Predefined) · A-03 bật/xuất log sự kiện ·
+thử 5+5 ảnh (4.3) → `p4_measure.py` · export Pilot → `feedback` → `retrain-qc` (vòng V1 thật) · lịch annotator ngày 7 ·
+username GitHub + tên nhánh · tên web.

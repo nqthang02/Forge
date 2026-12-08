@@ -1,0 +1,31 @@
+# Ai push lên nhánh khác main → tự mở Pull Request vào main (nếu nhánh đó chưa có PR đang mở).
+# main bị khóa: chỉ leader duyệt + merge. Cách nộp: git push origin HEAD:nop/<tên>-<việc>
+name: Tu dong tao PR
+
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  tao-pr:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tạo PR vào main nếu chưa có
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BR: ${{ github.ref_name }}
+          WHO: ${{ github.actor }}
+        run: |
+          open=$(gh pr list -R "$GITHUB_REPOSITORY" --head "$BR" --state open --json number -q '.[].number')
+          if [ -n "$open" ]; then
+            echo "Nhánh $BR đã có PR #$open – commit mới tự cập nhật vào PR đó."
+            exit 0
+          fi
+          gh pr create -R "$GITHUB_REPOSITORY" --base main --head "$BR" \
+            --title "$BR (từ $WHO)" \
+            --body "PR tự tạo khi **$WHO** push nhánh \`$BR\`. Leader kiểm tra: đúng thư mục phụ trách, không có file cấm push (SRS 11.7), test qua → Merge."

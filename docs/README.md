@@ -6,7 +6,7 @@ docs/
 ├── de-bai-M26.md            ← đề bài gốc
 ├── ke-hoach-pipeline-checklist.md ← checklist chi tiết việc của Pipeline (mã C-.. trong SRS mục 11.1)
 ├── diagrams/
-│   ├── M26_quy_trinh_chot.pdf / .html   ← sơ đồ quy trình ĐÃ CHỐT
+│   ├── M26_quy_trinh_chot.pdf           ← sơ đồ quy trình ĐÃ CHỐT (07/12: fine-tune 3 điểm)
 │   └── nhap/                            ← các bản nháp trước khi chốt (chỉ để tham khảo)
 ├── context/                 ← nhật ký phiên làm việc với Claude Code (lý do từng quyết định)
 ├── report/                  ← báo cáo cuối, slide demo

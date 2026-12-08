@@ -1,0 +1,35 @@
+{
+  "generated_at": "2026-12-05T21:43:50+00:00",
+  "model_version": "v0",
+  "split": "gold_calib",
+  "qc_model": "qc-1",
+  "objects": 710,
+  "wrong_rate": 0.2437,
+  "auc_cv": 0.7906,
+  "cv_folds": 5,
+  "features": [
+    "box_mask_iou",
+    "sam_score",
+    "log_area",
+    "suspect"
+  ],
+  "suggested_rule": {
+    "red_below": 0.803,
+    "green_from": 0.86
+  },
+  "config_rule": {
+    "red_below": 0.803,
+    "green_from": 0.86
+  },
+  "suggested_learned": {
+    "learned_red_below": 0.524,
+    "learned_green_from": 0.643
+  },
+  "config_learned": {
+    "learned_red_below": 0.524,
+    "learned_green_from": 0.643
+  },
+  "red_below": 0.524,
+  "green_from": 0.643,
+  "note": "Điểm ảnh = 1 − trung bình P(sai). suggested_* = phân vị 30/70 trên split hiệu chỉnh; config_* = ngưỡng đang dùng trong configs/default.yaml."
+}

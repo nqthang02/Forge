@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Phiên bản | **2.5** · 2026-12-06 |
+| Phiên bản | **4.1** · 2026-12-07 |
 | Người giữ tài liệu | Pipeline (leader nhóm, admin CVAT) |
 | Dùng cho | Pipeline · Backend · Frontend |
 | Căn cứ | Đề bài [`de-bai-M26.md`](de-bai-M26.md) · sơ đồ đã chốt [`diagrams/M26_quy_trinh_chot.pdf`](diagrams/M26_quy_trinh_chot.pdf) |
-| Thay thế | Mọi đặc tả cũ trong [`luu-tru/`](luu-tru/) |
+| Thay thế | Mọi đặc tả cũ trong [`luu-tru/`](luu-tru/) và mọi README cũ nói khác file này |
 
 ---
 
@@ -14,7 +14,7 @@
 
 **Thứ bậc tài liệu** (mâu thuẫn thì bên trên thắng):
 1. `docs/SRS_M26.md` (file này): yêu cầu, hợp đồng giữa các phần, chia việc.
-2. `pipeline/m26pipeline/types.py` + `pipeline/configs/default.yaml`: hợp đồng dữ liệu và ngưỡng, đúng như mục 5.
+2. `pipeline/m26pipeline/types.py`, `pipeline/m26pipeline/__init__.py`, `pipeline/configs/default.yaml`: hợp đồng dữ liệu, hàm công khai, ngưỡng (mục 5).
 3. README của từng thư mục: cách chạy, chi tiết nội bộ.
 
 **Mỗi người đọc gì:**
@@ -22,20 +22,20 @@
 | Vai | Đọc bắt buộc | Đọc thêm khi cần |
 |---|---|---|
 | Pipeline | Toàn bộ | – |
-| Backend | 1, 2, 3, 4, **6**, 8, 9, **11**, 12 | 5.1–5.3 (hàm Pipeline được gọi) |
-| Frontend | 1, 2, 3, 4, **7**, 9, **11**, 12 | 6.3 (API + JSON mẫu) |
+| Backend | 1–4, **6**, 8, 9, **11** | 5.1–5.4 (hàm Pipeline được gọi) |
+| Frontend | 1–4, **7**, **6.3–6.4** (API + JSON mẫu), 9.1, **11** | 8.4 |
 
 **Đổi SRS:** người cần đổi nhắn Pipeline → Pipeline sửa file này, tăng phiên bản, ghi mục 14 → báo cả nhóm. **Không ai làm khác SRS mà chưa sửa SRS.**
 
 **Mã yêu cầu:** `FR-C..` Pipeline · `FR-B..` Backend · `FR-F..` Frontend · `FR-V..` CVAT · `NFR-..` phi chức năng. Mức: **P0** bắt buộc · **P1** nên có · **P2** làm nếu kịp.
-**Mã công việc:** `C-..` Pipeline (giữ chữ C từ tên cũ "Core") · `B-..` Backend · `F-..` Frontend · `A-..` việc tay của admin (mục 11).
+**Mã công việc:** `C-..` Pipeline (chữ C giữ từ tên cũ "Core") · `B-..` Backend · `F-..` Frontend · `A-..` việc tay của admin (mục 11).
 
 ---
 
 ## 1. Mục tiêu, chỉ số, phạm vi
 
 ### 1.1 Bài toán
-AI tạo mask gợi ý cho 8 lớp đối tượng giao thông trong ảnh BDD100K. AI tự đánh giá rủi ro từng ảnh (Đỏ/Vàng/Xanh) để người chỉ dồn công sức vào chỗ khó. Annotator sửa trên CVAT. Hệ thống phải **chứng minh bằng số** rằng cách này nhanh hơn gán tay mà chất lượng không kém, và có **ít nhất một vòng cải tiến model có số liệu**.
+AI tạo mask gợi ý cho 8 lớp đối tượng giao thông trong ảnh BDD100K, tự đánh giá rủi ro từng ảnh (Đỏ/Vàng/Xanh) để người chỉ dồn công sức vào chỗ khó. Annotator sửa trên CVAT. Hệ thống phải **chứng minh bằng số** rằng cách này nhanh hơn gán tay mà chất lượng không kém, và có **ít nhất một vòng cải tiến model có số liệu**.
 
 ### 1.2 Ba điểm phải làm tốt nhất (đề chấm ở đây)
 1. **Thí nghiệm Baseline vs Pilot sạch**: cùng bộ ảnh, chia chéo nửa ảnh giữa hai người dùng (mỗi người một batch, chọn ngược nửa làm Baseline – mục 9.2), đo bằng log CVAT → mIoU, clicks/object, giây/object, time saved.
@@ -50,10 +50,10 @@ AI tạo mask gợi ý cho 8 lớp đối tượng giao thông trong ảnh BDD10
 | Backend | API FastAPI, PostgreSQL, chạy Pipeline ở nền, tự động hóa CVAT | Backend | `backend/` |
 | Frontend | Web React: Batch, Phân loại, So sánh | Frontend | `frontend/` |
 | CVAT | Nơi annotator sửa nhãn, người duyệt chấp nhận job | Pipeline (admin) | `cvat/` (cấu hình) |
-| Thí nghiệm | Dữ liệu chia tập, số liệu, biểu đồ báo cáo | Pipeline | `experiments/` |
+| Thí nghiệm | Số liệu, file JSON cho biểu đồ | Pipeline | `experiments/` |
 
 ### 1.4 Ngoài phạm vi (không làm trong 8 ngày)
-Grounding DINO · fine-tune SAM2 · lưu trữ R2/S3 · hàng đợi Celery/Redis · Alembic · vai quản trị/nhiều vai trên web · **giao job, organization, mời thành viên trong hệ thống** (người dùng tự quản trên CVAT của họ) · đăng nhập Google/GitHub · **công cụ vẽ/sửa mask trên web** (sửa ở CVAT) · hàng đợi theo object có khóa · tự chỉnh ngưỡng QC tự động · webhook CVAT · xuất YOLO-Seg.
+Grounding DINO · fine-tune encoder SAM2 (chỉ fine-tune **decoder**, xem 4.1) · lưu trữ R2/S3 · Celery/Redis · Alembic · vai quản trị/nhiều vai trên web · **giao job, organization, mời thành viên trong hệ thống** (người dùng tự quản trên CVAT của họ) · đăng nhập Google/GitHub · **công cụ vẽ/sửa mask trên web** · hàng đợi theo object có khóa · tự chỉnh ngưỡng QC · webhook CVAT · xuất YOLO-Seg · xóa batch.
 
 ---
 
@@ -70,16 +70,16 @@ Grounding DINO · fine-tune SAM2 · lưu trữ R2/S3 · hàng đợi Celery/Redi
 | Baseline | Nhánh không AI, **chỉ có ở batch thí nghiệm**: người dùng vẽ polygon tay trên nửa ảnh Baseline. **Không dùng công cụ AI**. Không phải bước của quy trình dùng thường |
 | Cổng A | Kiểm tra ảnh đầu vào |
 | Cổng B | Kiểm tra box: NMS, bỏ box nhỏ, luật rider, gắn cờ `suspect` |
-| Cổng C | Learned QC: P(mask sai) mỗi object → rủi ro ảnh Đỏ/Vàng/Xanh |
+| Cổng C | Learned QC: P(mask sai) mỗi object → rủi ro ảnh Đỏ/Vàng/Xanh + chọn mẫu duyệt |
 | Cổng D | **Người dùng tự duyệt** trên CVAT (stage *validation* của job): xem lại toàn bộ ảnh Đỏ + ảnh mẫu rồi chấp nhận job |
-| Đỏ / Vàng / Xanh | Đỏ: sửa kỹ 100%. Vàng: xem nhanh, duyệt mẫu 20%. Xanh: tự nhận, duyệt mẫu 5% |
+| Đỏ / Vàng / Xanh | Đỏ: sửa kỹ, duyệt 100%. Vàng: xem nhanh, duyệt mẫu 20%. Xanh: tự nhận, duyệt mẫu 5% |
 | Mẫu duyệt | Ảnh được chọn để người dùng tự kiểm tra ở Cổng D (cờ `in_review_sample`) |
-| Tập thí nghiệm | 50 ảnh val dùng cho Baseline vs Pilot |
-| Test vàng | 200 ảnh val cố định, có GT, chia **phần hiệu chỉnh** (100, train model chấm nhãn) và **phần báo cáo** (100, chỉ để đánh giá, **cấm dùng để train**) |
-| Tập train | 1.500 ảnh train BDD100K, dùng fine-tune |
-| v0 / v1 | v0 = YOLO-World gốc zero-shot. v1 = YOLO-World fine-tune. v1 chỉ được dùng khi tốt hơn v0 trên phần báo cáo |
+| Nửa H1 / H2 | Hai nửa ảnh của batch để chia chéo annotator (mục 9.2) |
+| Split | Tập ảnh cố định: `experiment` (50), `gold_calib` (100), `gold_report` (100), `train` = seed (1.500); thêm `pool` (1.476, chỉ dùng trong `p6_rounds.py`) |
+| Test vàng | `gold_calib` + `gold_report` (200). **Chỉ đánh giá: cấm train, cấm chỉnh ngưỡng** (từ 07/12 áp cho cả hai) |
+| v0 / v1 / v2… | v0 = YOLO-World + SAM2 gốc. v1 = YOLO-World + decoder SAM2 fine-tune trên seed (GĐ0). v(K+1) = học lại sau batch; chỉ dùng khi thẻ điểm test vàng tốt hơn |
 | Model chấm nhãn | Hồi quy logistic của Cổng C (`qc-1`, `qc-2`…) |
-| Oracle box | Chạy SAM2 với box lấy từ GT, để biết mức trần của SAM2 |
+| Oracle box | Chạy SAM2 với box GT để biết mức trần của SAM2 |
 
 ---
 
@@ -89,9 +89,9 @@ Grounding DINO · fine-tune SAM2 · lưu trữ R2/S3 · hàng đợi Celery/Redi
 
 | Vai | Người | Làm gì |
 |---|---|---|
-| **Pipeline** | Leader (1 người) | Toàn bộ `pipeline/`, `cvat/`, `experiments/`, `docs/`; admin CVAT; điều phối thí nghiệm; giữ SRS |
-| **Backend** | 1 người | Toàn bộ `backend/`, `docker-compose.yml` |
-| **Frontend** | 1–2 người | Toàn bộ `frontend/`. Nếu 2 người: FE-A làm trang Batch + Phân loại, FE-B làm trang So sánh + khung chung (layout, client API, mock) |
+| **Pipeline** | Leader (1 người) | `pipeline/`, `cvat/`, `experiments/`, `docs/`; admin CVAT; điều phối thí nghiệm; giữ SRS |
+| **Backend** | 1 người | `backend/`, `docker-compose.yml` |
+| **Frontend** | 1–2 người | `frontend/`. 2 người: FE-A trang Batch + Phân loại; FE-B khung chung + trang So sánh |
 | Người dùng web | Bất kỳ ai có tài khoản (cá nhân, không giao việc cho nhau) | Đăng nhập, nối CVAT của mình, tạo batch, sửa và **tự duyệt** trên CVAT, xem số liệu. Thí nghiệm ngày 7: 2 thành viên nhóm, mỗi người một tài khoản (mục 9.2) |
 
 ### 3.2 Ai sở hữu file nào (chỉ chủ được sửa)
@@ -99,155 +99,216 @@ Grounding DINO · fine-tune SAM2 · lưu trữ R2/S3 · hàng đợi Celery/Redi
 | Đường dẫn | Chủ | Người khác |
 |---|---|---|
 | `pipeline/**` | Pipeline | Backend **chỉ import** `from m26pipeline import ...` |
-| `pipeline/m26pipeline/types.py`, `pipeline/m26pipeline/__init__.py` | Pipeline | Đọc. Muốn đổi → nhắn Pipeline |
+| `pipeline/m26pipeline/types.py`, `__init__.py` | Pipeline | Đọc. Muốn đổi → nhắn Pipeline |
 | `pipeline/configs/default.yaml` | Pipeline | Đọc. **Nguồn duy nhất của mọi ngưỡng** |
 | `backend/**`, `docker-compose.yml` | Backend | Đọc |
 | `backend/api-examples/*.json` | Backend | Frontend **copy** sang `frontend/src/mocks/` |
 | `frontend/**` | Frontend | Đọc |
-| `cvat/**` | Pipeline | Đọc |
-| `experiments/**` | Pipeline | Backend đọc `experiments/results/*.json` để trả qua API |
-| `docs/**`, `README.md`, `CLAUDE.md`, `.env.example`, `.gitignore` | Pipeline | Đề xuất qua tin nhắn |
-| `data/`, `models/`, `.env` | Không commit | Mỗi người có bản riêng trên máy |
+| `cvat/**`, `experiments/**` | Pipeline | Backend đọc `cvat/labels.json` và `experiments/results/*.json` để trả qua API |
+| `docs/**`, `README.md`, `CLAUDE.md`, `.env.example`, `.gitignore`, `data/README.md`, `models/README.md` | Pipeline | Đề xuất qua tin nhắn |
+| `data/splits/*.txt` | Pipeline | Đọc (có commit) |
+| `data/`, `models/`, `.env` còn lại | Không commit | Mỗi người có bản riêng (mục 11.8) |
 
-### 3.3 Ba hợp đồng giữa các phần (mỗi hợp đồng có đúng một chủ)
+### 3.3 Ba hợp đồng (mỗi hợp đồng đúng một chủ)
 
 | Hợp đồng | Giữa | Chủ | Nằm ở | Đổi thì |
 |---|---|---|---|---|
-| **H1 – Pipeline API** | Pipeline → Backend | Pipeline | `types.py`, `__init__.py`, mục 5.2 | Tăng `CONTRACT_VERSION`, ghi `pipeline/CHANGELOG.md`, nhắn Backend |
-| **H2 – REST API** | Backend → Frontend | Backend | mục 6.3 + `backend/api-examples/` + `/docs` | Sửa SRS 6.3 trước, cập nhật file mẫu, nhắn Frontend |
+| **H1 – Pipeline API** | Pipeline → Backend | Pipeline | `types.py`, `__init__.py`, mục 5 | Tăng `CONTRACT_VERSION`, ghi `pipeline/CHANGELOG.md`, nhắn Backend |
+| **H2 – REST API** | Backend → Frontend | Backend | mục 6.3–6.4 + `backend/api-examples/` + `/docs` | Sửa SRS trước, cập nhật file mẫu, nhắn Frontend |
 | **H3 – CVAT** | Pipeline ↔ Backend ↔ CVAT | Pipeline | mục 8 + `cvat/` | Sửa SRS 8, nhắn Backend |
 
-Hệ quả: **Frontend không bao giờ phải đợi Backend** (dùng file mẫu); **Backend không bao giờ phải đợi Pipeline** (hàm chưa xong báo `NotImplementedError` → Backend trả dữ liệu mẫu, mục 6.6).
+Hệ quả: **Frontend không phải đợi Backend** (dùng mock theo JSON mẫu mục 6.4); **Backend không phải đợi Pipeline** (hàm chưa xong → kết quả giả, mục 6.6).
 
 ---
 
 ## 4. Quy trình nghiệp vụ
 
-### 4.1 Luồng chính (theo sơ đồ chốt)
+### 4.1 Luồng chính (theo sơ đồ chốt 07/12 – "thêm fine-tune ở 3 điểm, gộp 5 ô")
+Giữ 5 giai đoạn và cách chia luồng theo rủi ro. **Mới:** fine-tune cả YOLO-World và decoder SAM2 ngay ở GĐ0 trên seed;
+model chấm nhãn có dữ liệu từ đầu (khởi động QC từ seed); kho GT chia 3 phần tách biệt (mục 4.3).
 ```
-GĐ0 (1 lần)  Chốt lớp + chia dữ liệu · Model v0 = YOLO-World zero-shot · Cài SAM2 + log trên CVAT
-             Test vàng: phần hiệu chỉnh → train Model chấm nhãn (qc-1)
-GĐ1  Web: Tạo batch ─► Cổng A ─► ảnh hợp lệ ──┬─► Pilot (GĐ2)
-                                             └─► Baseline (cùng bộ ảnh, GĐ3)
-GĐ2  [Chạy AI] YOLO-World ─► Cổng B ─► SAM2 ─► Cổng C (P(sai)) ─► Đỏ / Vàng / Xanh + chọn mẫu duyệt
-GĐ3  [Đẩy lên CVAT] 3 task Pilot theo màu + 1 task Baseline
-     Annotator sửa (Đỏ → Vàng → Xanh) / vẽ tay ─► Cổng D người duyệt chấp nhận job
-GĐ4  [Lấy kết quả] export nhãn + log ─► [Đo] so GT → mIoU; log → clicks, thời gian ─► trang So sánh
-     Kho phản hồi (AI vs nhãn đã sửa) ─► Học lại QC (1 vòng)                         [vòng 1]
-     Tập train + nhãn đã sửa ─► Fine-tune YOLO-World (Kaggle) ─► v1 nếu tốt hơn       [vòng 2]
-     Báo cáo lỗi theo lớp/điều kiện ─► chọn batch tiếp (ảnh khó, lớp hiếm)            [vòng 3]
+Kho GT BDD100K (3 phần, không trùng ảnh):  seed (fine-tune v1, khởi động QC) · pool (ảnh vào batch, GT chỉ để chấm)
+                                          · test vàng (chỉ đánh giá: không train, không chỉnh ngưỡng)
+GĐ0 (1 lần)  Chốt phạm vi (lớp, chia seed/pool/test) ─► Model v0 = YOLO-World + SAM2 gốc
+             ─► Fine-tune v1 [mới]: YOLO-World + decoder SAM2 trên seed GT (box làm nhiễu ±5–10%); đo v0 và v1
+                trên test vàng, dùng v1 chỉ khi tốt hơn
+             ─► Khởi động QC [mới]: chạy v1 trên seed, so GT, IoU < 0,7 = "sai" → model chấm nhãn (qc-1)
+             ─► Cài CVAT + Nuclio [gộp]: deploy đúng trọng số SAM2 v1 · bật log
+GĐ1  Tạo batch + kiểm tra [gộp, = Admin tạo batch + Cổng A]: ảnh từ pool, loại ảnh lỗi
+GĐ2  YOLO-World v1 [gộp, = YOLO-World + Cổng B: ngưỡng thấp + lọc box nhỏ] ─► SAM2 v1 tạo mask (box → vật thể)
+     ─► Cổng C: learned QC P(mask sai) (model chấm nhãn) ─► Xanh (tự nhận · mẫu 5%) / Vàng (xem nhanh · mẫu 20%) / Đỏ (sửa kỹ 100%)
+GĐ3  Annotator (CVAT, SAM2 v1 hỗ trợ) ─► Cổng D (duyệt theo rủi ro + mẫu GT) · Baseline: cùng ảnh, polygon tay, không AI
+GĐ4  Xuất dataset (COCO, mask RLE) · Kho phản hồi (nhãn đã duyệt, log sửa) · Báo cáo (mIoU, clicks, bảng 2×2)
+     ─► Học lại sau batch [gộp, = Học lại QC + Fine-tune vN+1]: YOLO-World + SAM2 + QC, CHỈ trên nhãn người đã xác nhận
+        (luồng Đỏ, Vàng, mẫu kiểm tra; Xanh tự nhận KHÔNG dùng để train)
+Vòng phản hồi (nét đứt tím): QC mới → Cổng C · v2 → YOLO-World/SAM2 chỉ khi tốt hơn trên test vàng
+                             · vòng tiếp: tạo batch ƯU TIÊN ẢNH KHÓ
 ```
+Cài đặt trong code: `pipeline/scripts/p6_rounds.py` (mỗi vòng = trọn GĐ1→GĐ4, sao lưu sau mỗi giai đoạn, chạy trên
+Kaggle/Colab GPU). Khi chạy mô phỏng không có người, GĐ3 dùng GT BDD100K thay annotator (không đo được thời gian/click).
+Ngưỡng Đỏ/Xanh lấy từ seed (phân vị 30/70 điểm ảnh cross-validation) và giữ cố định qua các vòng.
+Nhận model mới theo "thẻ điểm" trên test vàng: mIoU tổng, mIoU lớp khó (bicycle, motorcycle, rider, train, truck),
+số lớp bắt được, SAM2 oracle (box GT → mask); không sụt quá 0,02 tổng VÀ (tổng tăng HOẶC ca khó tốt hơn).
+
 **Bản 2.5 – mô hình người dùng cá nhân:** trước GĐ1 người dùng đăng nhập web và nối CVAT (URL + access token). GĐ3 dùng kết nối của **chủ batch**: task tạo trong tài khoản CVAT của họ, họ tự sửa và tự duyệt (Cổng D), hệ thống không giao job. Nhánh Baseline chỉ có ở batch thí nghiệm (`baseline=true`); batch thường chỉ chạy Pilot. Sau Đo có thêm khối **AI so với nhãn cuối** (`ai_vs_final`, mục 9.1) – tính được cả khi không có GT.
 
-### 4.2 Trạng thái batch
+### 4.2 Trạng thái batch và chuyển trạng thái
+
 ```
 created ─► validated ─► ai_running ─► ai_done ─► in_cvat ─► results_pulled ─► measured
-                             └──► failed (ghi lỗi; cho Chạy AI lại)
+                             └──► failed ──(Chạy AI lại)──► ai_running
 ```
-| Trạng thái | Nghĩa | Nút được bật trên web |
+
+| Hành động (endpoint) | Được gọi khi trạng thái là | Kết quả |
 |---|---|---|
-| `validated` | Đã qua Cổng A | Chạy AI |
-| `ai_running` | Đang chạy nền | – (hiện tiến độ) |
-| `ai_done` | Có kết quả AI | Đẩy lên CVAT · Nhập task tay |
-| `in_cvat` | Đã có 4 task trên CVAT | Lấy kết quả · Upload tay |
-| `results_pulled` | Đã có file export + log | Đo |
-| `measured` | Đã có chỉ số | (xem trang So sánh) |
-| `failed` | Lỗi khi chạy AI | Chạy AI lại |
+| Tạo batch (#2) | – | `validated` (Cổng A chạy ngay trong request) |
+| Chạy AI (#6) | `validated`, `failed` | `ai_running` → `ai_done` hoặc `failed` |
+| Đẩy lên CVAT (#11) hoặc nhập task tay (#12) | `ai_done` | `in_cvat` khi đủ **các task cần tạo** (mục 8.2) |
+| Lấy kết quả (#13) hoặc upload tay (#14) | `in_cvat`, `results_pulled`, `measured` | `results_pulled` khi mọi task đã có file export + log (lấy lại được, ghi đè) |
+| Đo (#15) | `results_pulled`, `measured` | `measured` (đo lại được, ghi đè) |
+| Khởi động lại Backend | batch đang `ai_running` | chuyển `failed`, `error = "Backend khởi động lại giữa chừng"` |
+| Gọi sai trạng thái | – | **409** |
 
-### 4.3 Dữ liệu chia tập (Pipeline làm 1 lần, seed 42)
+Chạy AI lại: **bỏ qua ảnh đã có `risk`**, chỉ chạy ảnh chưa xong. Lỗi một ảnh: ghi `images.error`, ảnh đó vẫn tính vào tiến độ, không có `risk`, không lên CVAT.
 
-| Tập | Số ảnh | Lấy từ | Dùng cho | Cấm |
-|---|---|---|---|---|
-| Thí nghiệm | 50 | val | Baseline vs Pilot | – |
-| Test vàng · hiệu chỉnh | 100 | val | Train/chốt ngưỡng model chấm nhãn, oracle box | – |
-| Test vàng · báo cáo | 100 | val | Đánh giá v0 vs v1, đường công sức | **Train bất cứ thứ gì** |
-| Train | 1.500 | train | Fine-tune YOLO-World | – |
+### 4.3 Split (Pipeline làm 1 lần, seed 42, có commit `data/splits/*.txt`)
 
-Ba tập val không giao nhau. Cổng A từ chối ảnh thuộc test vàng nếu batch không phải batch đánh giá (lý do `test_leak`).
+Kho GT chia 3 phần theo sơ đồ chốt 07/12 (cộng tập thí nghiệm người):
+
+| Phần kho GT | File split | Số ảnh | Thư mục ảnh | Dùng cho | Cấm |
+|---|---|---|---|---|---|
+| **seed** | `train.txt` | 1.500 | `.../10k/train` | Fine-tune v1 (YOLO-World + decoder SAM2), khởi động QC, ngưỡng Đỏ/Xanh | – |
+| **pool** | `pool.txt` | 1.476 | `.../10k/train` | Ảnh đưa vào batch các vòng; GT chỉ để chấm / mô phỏng người sửa | Train khi chưa có người xác nhận |
+| **test vàng** | `gold_calib.txt` + `gold_report.txt` | 200 | `.../10k/val` | **Chỉ đánh giá** (thẻ điểm v0, v1, v2…) | **Train, chỉnh ngưỡng** |
+| thí nghiệm | `experiment.txt` | 50 | `.../10k/val` | Baseline vs Pilot với người thật (CVAT) | – |
+
+Từ 07/12 `gold_calib` không còn dùng để hiệu chỉnh (QC khởi động từ seed) mà gộp vào test vàng; tên file giữ nguyên
+để không phá Backend. pool = ảnh 10K-train có cả box instance (bộ 100K) lẫn mask GT, ngoài seed (`p6_rounds.py prepare`).
+
+**Nguồn GT (cập nhật 3.1):** trang tải BDD100K của nhóm không có nhãn instance segmentation. GT dựng từ **semantic segmentation** (`bdd100k_seg_maps.zip`, 8.000 ảnh 10K): mỗi vùng liền nhau của một lớp = 1 object. mIoU (mục 9.1, hợp mask theo lớp) **chính xác**; các phép theo từng object (oracle box, nhãn đúng/sai của model chấm nhãn) là xấp xỉ khi hai vật cùng lớp chạm nhau. Tập train lấy ảnh train có **box** trong `bdd100k_labels.zip` (bộ 100K). Có nhãn `ins_seg` thật thì `p1_prepare_data.py` tự ưu tiên.
+
+4 split không giao nhau. Cổng A từ chối ảnh thuộc test vàng (`test_leak`) cho mọi batch, **trừ** batch tạo từ chính `gold_calib` / `gold_report`.
 
 ---
 
 ## 5. Pipeline (trung tâm)
 
-### 5.1 Các bước pipeline
+### 5.1 Các bước và hàm công khai (`from m26pipeline import ...`)
 
-| Bước | Hàm | Vào | Ra | Tham số (`configs/default.yaml`) | Mức |
-|---|---|---|---|---|---|
-| Cổng A | `validate_images` | danh sách đường dẫn ảnh | `ValidationResult` | `validate.*` | P0 ✅ |
-| Phát hiện | `detect` | 1 ảnh, model version, lớp | `list[Box]` | `detect.conf_threshold=0.10` | P0 |
-| Cổng B | `qc_boxes` | box, kích thước ảnh | box đã lọc + cờ | `qc_boxes.nms_iou=0.6`, `min_area_ratio=0.0002`, `suspect_below=0.30`, `rider_iou=0.3` | P0 |
-| Tạo mask | `segment` | ảnh, box (+ điểm) | `list[MaskResult]` | `segment.model=sam2.1_t.pt` | P0 |
-| Cổng C | `qc_masks` | mask, box, ngưỡng | `ImageQC` | `qc_masks.red_below=0.50`, `green_from=0.85`, `sample_yellow=0.20`, `sample_green=0.05` | P0 |
-| Xuất COCO | `to_coco` | danh sách `ImageQC` | dict COCO 1.0, mask RLE | – | P0 |
-| Overlay | `render_overlay` | ảnh, mask | PNG | – | P0 |
-| mIoU | `compute_miou` | COCO dự đoán, COCO GT | `EvalResult` | – | P0 |
-| Log CVAT | `parse_cvat_logs` | danh sách sự kiện CVAT | `list[AnnotStats]` | `metrics.idle_gap_s=60` | P0 |
-| Fine-tune | `finetune` | COCO train, version gốc | đường dẫn model mới | – | P1 |
-| Đánh giá vàng | `evaluate_gold` | model version | `EvalResult` | – | P1 |
+| Bước | Hàm | Vào → Ra | Tham số (`configs/default.yaml`) | Trạng thái |
+|---|---|---|---|---|
+| Cổng A | `validate_images(paths, forbidden_names=None)` | đường dẫn → `ValidationResult` | `validate.*` | ✅ |
+| Phát hiện | `detect(image_path, model_version, classes)` | → `list[Box]` | `detect.*`; `"v0"` = `models/pretrained/yolov8s-worldv2-bdd8.pt`, `"v1"` = `models/finetuned/v1.pt` | ⏳ C-05 |
+| Cổng B | `qc_boxes(boxes, image_size)` | → box đã lọc | `qc_boxes.*` | ⏳ C-05 |
+| Tạo mask | `segment(image_path, boxes, points=None)` | → `list[MaskResult]`, **cùng số lượng và thứ tự với `boxes`** | `segment.model` | ⏳ C-05 |
+| Cổng C | `qc_masks(image_id, masks, boxes, thresholds, qc_model=None)` | → `ImageQC` | `qc_masks.*`; `qc_model=None` → chế độ rule | ⏳ C-07 |
+| Xuất COCO | `to_coco(results, image_files, classes)` | → dict COCO 1.0 | `file_name` = tên ảnh trên task CVAT | ⏳ C-06 |
+| Overlay | `render_overlay(image_path, {"pred": masks}, out_path)` | → PNG | – | ⏳ C-06 |
+| mIoU | `compute_miou(pred_coco, gt_coco)` | → `EvalResult` | – | ⏳ C-08 |
+| Log CVAT | `parse_cvat_logs(events)` | → `list[AnnotStats]` | `metrics.idle_gap_s` | ⏳ C-08 |
+| Fine-tune | `finetune(train_coco_path, base_version, out_dir)` | → đường dẫn model | – | ⏳ C-12 |
+| Đánh giá vàng | `evaluate_gold(model_version)` | → `EvalResult` | – | ⏳ C-12 |
+| Tiện ích | `load_config()`, `CLASSES`, `SPLITS`, `CONTRACT_VERSION`, `DEFAULT_THRESHOLDS`, `mask_to_rle_string`, `rle_string_to_mask` | | | ✅ |
+
+Ngưỡng truyền cho `qc_masks` = `load_config()["qc_masks"]`. Backend lưu đúng dict này vào `batches.thresholds`.
 
 ### 5.2 Yêu cầu chức năng Pipeline
 
 | Mã | Yêu cầu | Tiêu chí xong | Mức |
 |---|---|---|---|
-| FR-C01 | Cổng A: phát hiện ảnh không tồn tại, hỏng, sai định dạng, nhỏ hơn 640×360, mờ, thuộc test vàng (`test_leak`) | Test với ảnh giả cho mỗi lý do | P0 (✅ trừ `test_leak`) |
-| FR-C02 | Chuyển nhãn BDD100K → COCO (8 lớp, RLE nén) và chia 4 tập (mục 4.3) | File GT COCO từng tập + danh sách split | P0 ✅ |
-| FR-C03 | `detect`: YOLO-World đã gắn 8 lớp (`pedestrian` → prompt "person"), conf 0.10 | 20 ảnh thật có box hợp lý | P0 |
-| FR-C04 | `qc_boxes`: NMS 0.6; bỏ box < 0.02% diện tích ảnh; **luật rider**: pedestrian có IoU > 0.3 với bicycle/motorcycle thì đổi lớp thành rider; gắn `suspect` khi điểm < 0.30 | Test đơn vị cho từng luật | P0 (rider: P1) |
-| FR-C05 | `segment`: SAM2 với box làm prompt; trả `sam_score`, `box_mask_iou` | 20 ảnh thật, đo giây/box | P0 |
-| FR-C06 | `qc_masks`: P(sai) mỗi object bằng model chấm nhãn đang hoạt động; điểm ảnh = 1 − max P(sai); xếp màu theo ngưỡng; chọn mẫu duyệt bằng băm `image_id` (xác định, không ngẫu nhiên lại) | Đủ trường `ImageQC`; chạy lại ra cùng kết quả | P0 |
-| FR-C07 | Khi chưa có model chấm nhãn: dùng điểm rule-based (`box_mask_iou`, `sam_score`) làm dự phòng | Có cờ `qc_mode` trong kết quả | P0 |
-| FR-C08 | `to_coco`: COCO 1.0 import được vào CVAT 2.76 (đã thử bằng tay) | Mask hiện đúng chỗ trên CVAT | P0 |
-| FR-C09 | `render_overlay`: ảnh gốc + mask màu theo lớp (màu trong `cvat/labels.json`), viền box | PNG ≤ 300 KB, rộng 640 px | P0 |
-| FR-C10 | `compute_miou`: định nghĩa ở mục 9.1, kèm theo lớp | Test với mask giả biết trước kết quả | P0 |
-| FR-C11 | `parse_cvat_logs`: thời gian, click, số object theo job/ảnh; dự phòng khi không có click: đếm số đỉnh polygon + số lần sửa | Test với file log mẫu | P0 |
-| FR-C12 | Train model chấm nhãn 1 lần trên phần hiệu chỉnh: 4 đặc trưng (`box_mask_iou`, `sam_score`, `log` diện tích, `suspect`) + 2 đặc trưng P1 (`night`, `small`); nhãn "sai" = IoU < 0.5 với GT; 5-fold cross-validation; chốt ngưỡng | `models/qc/qc-1.joblib` + `experiments/results/qc_calibration.json` | P0 |
-| FR-C13 | Kiểm chứng QC: mIoU mask AI theo màu trên tập thí nghiệm | `experiments/results/qc_by_risk.json`; Đỏ < Xanh rõ rệt | P0 |
-| FR-C14 | Script đo chỉ số Baseline vs Pilot từ file export + log (dùng chung hàm với Backend) | `experiments/results/compare_<batch>.json` | P0 |
-| FR-C15 | Oracle box | `experiments/results/oracle_box.json` | P1 |
-| FR-C16 | Đường công sức – sai sót: rule vs learned QC, trên phần báo cáo | `experiments/results/effort_curve.json` | P1 |
-| FR-C17 | Kho phản hồi: so mask AI với nhãn cuối → `kept/edited/deleted/added` mỗi object. **2.5:** công khai hàm `compare_ai_final(ai_coco, final_coco, sampled) -> dict` (hợp đồng H1 1.2.0, định nghĩa mục 9.1) để Backend gọi khi Đo; ngưỡng `feedback.match_iou`, `feedback.kept_iou` trong `default.yaml` | `experiments/results/feedback_<batch>.jsonl` + hàm cho Backend | **P0** (hàm) / P1 (file) |
-| FR-C18 | Fine-tune YOLO-World trên Kaggle (tập train + nhãn đã sửa), notebook chạy lại được | `models/finetuned/v1.pt` | P1 |
-| FR-C19 | Đánh giá v0 vs v1 trên phần báo cáo; chỉ đặt v1 là `active` nếu mIoU tăng | `experiments/results/gold_v0_v1.json` | P1 |
-| FR-C20 | Tìm lại vật bị bỏ sót: chạy detect lần 2 conf 0.08, tăng sáng ảnh đêm, box mới IoU < 0.5 với box cũ → `source=recovered` | Đếm số object tìm thêm trên 50 ảnh | P2 |
+| FR-C01 | Cổng A: không tồn tại, hỏng, sai định dạng, nhỏ hơn 640×360, mờ, `test_leak` | Test với ảnh giả mỗi lý do | P0 ✅ |
+| FR-C02 | BDD100K → COCO (8 lớp, RLE nén); chia 4 split (mục 4.3), commit `data/splits/` | GT COCO từng split + 4 file txt | P0 (code ✅, chờ dữ liệu) |
+| FR-C03 | `detect`: YOLO-World 8 lớp (`pedestrian` → "person"), conf 0.10 | 20 ảnh thật có box hợp lý | P0 |
+| FR-C04 | `qc_boxes`: NMS 0.6; bỏ box < 0.02% diện tích; **luật rider** (pedestrian IoU > 0.3 với bicycle/motorcycle → rider, lý do `rider_by_rule`); `suspect` khi điểm < 0.30 | Test đơn vị từng luật | P0 (rider P1) |
+| FR-C05 | `segment`: SAM2 với box làm prompt; điền `sam_score`, `box_mask_iou`, chép `score/flag/source` từ box | 20 ảnh thật, đo giây/box | P0 |
+| FR-C06 | `qc_masks`: `p_wrong` mỗi object; `score` ảnh = 1 − **trung bình** `p_wrong` (không có object → 0, Đỏ, lý do `no_objects`); màu theo ngưỡng của đúng chế độ (`red_below/green_from` khi rule, `learned_red_below/learned_green_from` khi learned; hiệu chỉnh trên **seed** theo phân vị 30/70 điểm ảnh cross-validation, giữ cố định qua các vòng); mẫu duyệt bằng băm tên ảnh (xác định); `night` theo độ sáng ảnh | Chạy lại ra cùng kết quả | P0 |
+| FR-C07 | Chưa có model chấm nhãn → chế độ rule (`box_mask_iou`, `sam_score`), `qc_mode="rule"` | Có cờ `qc_mode` | P0 |
+| FR-C08 | `to_coco` import được vào CVAT 2.76 | Mask hiện đúng chỗ trên CVAT | P0 |
+| FR-C09 | `render_overlay`: ảnh gốc + mask màu theo lớp (`cvat/labels.json`) + viền box, rộng 640 px, ≤ 300 KB | PNG đúng | P0 |
+| FR-C10 | `compute_miou` theo mục 9.1, kèm theo lớp | Test với mask giả biết trước kết quả | P0 |
+| FR-C11 | `parse_cvat_logs`: thời gian, click, số object theo (job, **người**, frame) – người duyệt mở cùng job không lẫn vào annotator; click = sự kiện click + số lần tạo/sửa shape, **cùng một cách cho Baseline và Pilot**; chưa biết frame thì chưa tính giờ. p4 lấy thứ tự frame từ file export CVAT; job Baseline có dấu hiệu dùng AI bị loại. Định dạng `events` chốt sau A-03, ghi CHANGELOG | Test với log mẫu | P0 |
+| FR-C12 | Khởi động QC (GĐ0) trên **seed**: chạy model v1 trên seed, đặc trưng `box_mask_iou`, `sam_score`, log diện tích, `suspect` (+ `night`, `small` P1); nhãn sai = **IoU < 0,7** với GT; 5-fold CV; chốt ngưỡng | `models/qc/qc-1.joblib` + `qc_calibration.json` | P0 |
+| FR-C13 | Kiểm chứng QC: mIoU mask AI theo màu trên batch thí nghiệm (+ trên gold_report) | `qc_by_risk.json` (+ `qc_by_risk_gold_report.json`); Đỏ < Xanh rõ rệt | P0 |
+| FR-C13b | Học lại QC sau mỗi batch (`p6_rounds.py`): seed + phản hồi các vòng (chỉ nhãn người xác nhận: Đỏ, Vàng, mẫu kiểm tra; cấm test vàng) → `qc-(K+1)` | `qc_retrain_qc-2.json`, `effort_curve_qc-2.json` | P1 |
+| FR-C14 | Script đo Baseline vs Pilot từ file export + log (dùng chung hàm với Backend) | `experiments/results/compare_<batch>.json` | P0 |
+| FR-C15 | Oracle box trên test vàng (chỉ đo, trong thẻ điểm) | `oracle_box.json` | P1 |
+| FR-C16 | Đường công sức – sai sót, rule vs learned, trên `gold_report` | `effort_curve.json` | P1 |
+| FR-C17 | Kho phản hồi: AI vs nhãn cuối → `kept/edited/deleted/added` | `feedback_<batch>.jsonl` | P1 |
+| FR-C18 | Fine-tune YOLO-World trên Kaggle (train; nhãn đã sửa chỉ là box, gộp khi có export Pilot – bản demo có thể chỉ dùng train). Prompt lớp giống v0 ("person") để v0/v1 chỉ khác trọng số | `models/finetuned/v1.pt` | P1 |
+| FR-C19 | v0 vs v1 trên `gold_report`; `active` = v1 chỉ khi mIoU tăng | `gold_v0_v1.json` | P1 |
+| FR-C20 | Tìm lại vật bị bỏ sót (conf 0.08, tăng sáng ảnh đêm, `source=recovered`) | Đếm object tìm thêm | P2 |
 
-### 5.3 Hợp đồng dữ liệu H1 (`types.py`)
+### 5.3 Hợp đồng dữ liệu H1 – `CONTRACT_VERSION = "1.2.0"` (✅ đã có trong code)
 
-Bản hiện tại `CONTRACT_VERSION = 1.0.0`. **Pipeline sẽ nâng lên 1.1.0 trong việc C-04** với các trường dưới đây (Backend thiết kế DB theo bản 1.1.0 ngay từ đầu):
+1.2.0 (07/12) chỉ THÊM tham số tùy chọn `segment(..., sam_version="v0")`: "v0" = SAM2 gốc, "v1"… = decoder đã fine-tune (`models/finetuned/sam_<v>/sam2.1_t.pt`). Gọi như cũ vẫn chạy.
 
-| Kiểu | Trường | Kiểu dữ liệu | Ghi chú |
-|---|---|---|---|
-| `Box` | `label`, `bbox`, `score`, `flag` | str, `[x,y,w,h]`, float, `ok\|suspect` | có sẵn |
-| `Box` | **`source`** | `detected\|recovered` | mới |
-| `MaskResult` | `label`, `bbox`, `mask` (RLE), `sam_score`, `box_mask_iou`, `prompt` | | có sẵn |
-| `MaskResult` | **`p_wrong`** | float 0..1 | mới, từ Cổng C |
-| `ImageQC` | `image_id`, `risk`, `score`, `objects`, `reasons` | | có sẵn; `score` = 1 − max `p_wrong` |
-| `ImageQC` | **`in_review_sample`**, **`qc_mode`**, **`night`** | bool, `learned\|rule`, bool | mới |
-| `ValidationResult`, `AnnotStats`, `EvalResult` | | | giữ nguyên |
+| Kiểu | Trường |
+|---|---|
+| `Box` | `label`, `bbox [x,y,w,h]`, `score`, `flag` (`ok\|suspect`), `source` (`detected\|recovered`) |
+| `MaskResult` | `label`, `bbox`, `mask {size,counts}`, `sam_score`, `box_mask_iou`, `prompt`, `score`, `flag`, `source`, `p_wrong` (float hoặc `null` trước Cổng C) |
+| `ImageQC` | `image_id` (= **tên file ảnh**), `risk`, `score`, `objects`, `reasons`, `in_review_sample`, `qc_mode` (`learned\|rule`), `night` |
+| `ValidationResult` | `valid: list[path]`, `invalid: [{path, reason}]` |
+| `AnnotStats` | `cvat_job_id`, `frame`, `annotator`, `seconds`, `clicks`, `objects` |
+| `EvalResult` | `miou`, `per_class {lớp: iou}` |
 
-Quy ước cố định: bbox `[x, y, w, h]` pixel gốc trên-trái · `image_size = (height, width)` · mask COCO RLE nén `{"size":[h,w],"counts":"..."}` · điểm 0..1 · thời gian giây · lớp chữ thường, đúng 8 tên `pedestrian, rider, car, truck, bus, train, motorcycle, bicycle` · rủi ro `red|yellow|green`.
+**Enum:**
+- `INVALID_REASONS` = `not_found, corrupt, wrong_format, wrong_size, blurry, test_leak`.
+- `QC_REASONS` = `no_objects, suspect_box, low_sam_score, low_box_mask_iou, small_object, night, rider_by_rule, recovered`.
+- `RISKS` = `red, yellow, green`.
+- `SPLITS` = `experiment, gold_calib, gold_report, train`.
 
-### 5.4 File kết quả Pipeline (Backend đọc, Frontend vẽ)
+**Quy ước:**
+- bbox là pixel, gốc trên-trái.
+- `image_size = (height, width)`.
+- Mask dạng COCO RLE nén.
+- Điểm số trong khoảng 0..1, thời gian tính bằng giây.
+- Tên lớp viết thường, đúng 8 tên: `pedestrian, rider, car, truck, bus, train, motorcycle, bicycle`.
 
-Thư mục `experiments/results/`. Mỗi file có trường `"generated_at"` và `"model_version"`.
+`types.to_dict()` chuyển sang JSON.
 
-| File | Nội dung chính | Trang web |
-|---|---|---|
-| `qc_by_risk.json` | `{"red": {"miou":0.52,"images":12}, "yellow": {...}, "green": {...}}` | So sánh |
-| `effort_curve.json` | `{"rule": [{"review_pct":10,"leak_pct":8.1}, ...], "learned": [...]}` | So sánh |
-| `oracle_box.json` | `{"pipeline_miou":0.61,"oracle_miou":0.83,"per_class":{"car":{"pipeline":0.7,"oracle":0.9}}}` | So sánh |
-| `gold_v0_v1.json` | `{"v0":{"miou":0.58,"per_class":{}},"v1":{...},"active":"v1"}` | So sánh |
-| `qc_calibration.json` | ngưỡng chốt, AUC cross-validation, số object | (báo cáo) |
+### 5.4 File kết quả Pipeline → `experiments/results/` (Backend trả qua #17, Frontend vẽ)
+
+Mọi file có `generated_at` (ISO 8601) và `model_version`. Tên hợp lệ cho #17: `qc_by_risk`, `effort_curve`, `oracle_box`, `gold_v0_v1`, `qc_calibration`.
+
+```json
+// qc_by_risk.json – mIoU mask AI (trước khi sửa) theo màu, batch thí nghiệm
+{"generated_at":"2026-12-10T10:00:00Z","model_version":"v0","qc_model":"qc-1","batch":"exp01",
+ "red":{"miou":0.52,"images":12},"yellow":{"miou":0.71,"images":20},"green":{"miou":0.86,"images":16}}
+```
+```json
+// effort_curve.json – trên gold_report; mỗi điểm: % object người xem, % lỗi lọt; ~10 điểm mỗi đường
+{"generated_at":"…","model_version":"v0","split":"gold_report",
+ "rule":[{"review_pct":0,"leak_pct":31.0},{"review_pct":10,"leak_pct":24.5},{"review_pct":100,"leak_pct":0}],
+ "learned":[{"review_pct":0,"leak_pct":31.0},{"review_pct":10,"leak_pct":15.2},{"review_pct":100,"leak_pct":0}]}
+```
+```json
+// oracle_box.json – trên test vàng
+{"generated_at":"…","model_version":"v0","split":"gold_report","pipeline_miou":0.61,"oracle_miou":0.83,
+ "per_class":{"car":{"pipeline":0.70,"oracle":0.90},"rider":{"pipeline":0.35,"oracle":0.62}}}
+```
+```json
+// gold_v0_v1.json – (4.1, 08/12) scripts/p7_prepare_pilot.py ghi từ kết quả các vòng; khóa = tên model (v0 + model đang dùng)
+{"generated_at":"…","model_version":"v8","split":"gold_calib+gold_report (test vàng 200 ảnh, chỉ chấm)",
+ "v0":{"miou":0.529,"hard_miou":0.125,"sam_oracle_miou":0.822,"per_class":{"car":0.74}},
+ "v8":{"miou":0.658,"hard_miou":0.213,"sam_oracle_miou":0.875,"per_class":{"car":0.854},"hard_set":{"hard_miou":0.244}},
+ "active":"v8","active_sam":"sam_v8","active_qc":"qc-8","thresholds":{"learned_red_below":0.3729,"learned_green_from":0.5076}}
+```
+```json
+// qc_calibration.json
+{"generated_at":"…","model_version":"v0","qc_model":"qc-1","split":"seed","objects":812,
+ "auc_cv":0.79,"red_below":0.524,"green_from":0.643,"features":["box_mask_iou","sam_score","log_area","suspect"]}
+```
 
 ### 5.5 Script Pipeline (chạy từ `pipeline/`)
 
 | Script | Việc |
 |---|---|
-| `p1_download_models.py`, `p1_prepare_data.py` | Tải model v0; BDD100K → COCO; chia tập |
-| `p2_run_pipeline.py` | Chạy pipeline trên N ảnh (không cần Backend) |
-| `p3_export_cvat.py` | Xuất COCO + overlay cho một batch (dùng khi làm tay) |
+| `p1_download_models.py`, `p1_prepare_data.py` | Tải model v0; BDD100K → COCO; chia 4 split |
+| `p2_run_pipeline.py` | Chạy pipeline trên N ảnh, ghi `data/outputs/scripts/p2/` |
+| `p3_export_cvat.py` | Xuất COCO + overlay cho batch (dự phòng làm tay) |
 | `p4_measure.py` | mIoU, log CVAT, oracle box, `compare_<batch>.json` |
 | `p5_qc_and_train.py` | Train model chấm nhãn, `qc_by_risk`, `effort_curve`, kho phản hồi |
-| `notebooks/finetune_kaggle.ipynb` | Fine-tune + đánh giá v0 vs v1 |
+| `notebooks/finetune_kaggle.ipynb` | Fine-tune + v0 vs v1 |
 
 ---
 
@@ -503,6 +564,9 @@ Mỗi batch, project `M26`, 4 task:
 | Bị trả lại | validation | rejected |
 | Đã duyệt | acceptance | completed |
 
+### 8.5 Log sự kiện
+Backend lấy log của từng task qua API events của CVAT 2.76 (cách gọi chính xác Backend xác minh cùng admin ở A-03, ghi vào `backend/README.md`). Nếu API không dùng được thì admin export log từ giao diện CVAT rồi upload qua #14. Định dạng file log mà `parse_cvat_logs` nhận được Pipeline chốt sau A-03 và ghi trong `pipeline/CHANGELOG.md`.
+
 ---
 
 ## 9. Chỉ số và thí nghiệm
@@ -511,7 +575,8 @@ Mỗi batch, project `M26`, 4 task:
 
 | Chỉ số | Cách tính |
 |---|---|
-| mIoU | Mỗi ảnh: với mỗi lớp có mặt trong GT hoặc dự đoán, IoU giữa **hợp các mask dự đoán** và **hợp các mask GT** của lớp đó; trung bình các lớp → mIoU ảnh; trung bình các ảnh → mIoU tập. Object `iscrowd` của GT tính vào hợp nhưng không phạt nếu bỏ sót. Báo thêm theo lớp |
+| mIoU | Mỗi ảnh: với mỗi lớp có trong GT hoặc dự đoán, IoU giữa **hợp các mask dự đoán** và **hợp các mask GT** của lớp đó; trung bình các lớp → mIoU ảnh; trung bình các ảnh → mIoU tập. Vùng `iscrowd` của GT (với nhãn semantic: pixel 255 "không gán nhãn", gồm cả nắp capo xe mình) **bị loại khỏi cả GT lẫn dự đoán** trước khi tính IoU – không phạt, không thưởng |
+| GT | `data/processed/gt_coco_<split>.json` lọc theo ảnh của batch. Batch tạo từ `image_dir`: tra tên ảnh trong `data/processed/bdd_ins_seg_val_coco.json`; không ảnh nào có GT → **422** |
 | clicks/object | Tổng sự kiện click chuột trong các job của nhánh ÷ số object cuối cùng của nhánh |
 | giây/object | Tổng thời gian làm việc ÷ số object. Thời gian làm việc = tổng khoảng giữa các sự kiện liên tiếp trong job, **bỏ khoảng > 60 giây** |
 | time saved % | (1 − giây/object Pilot ÷ giây/object Baseline) × 100 |
@@ -537,15 +602,14 @@ Thời gian Pilot gồm cả 3 task Pilot và thời gian tự duyệt ở Cổn
 
 | Mã | Yêu cầu |
 |---|---|
-| NFR-01 | Chạy trên CPU (không GPU NVIDIA). Pipeline 50 ảnh ≤ 45 phút (đo: YOLO-World ~0,3 s/ảnh, SAM2 ~1,8 s/box) |
+| NFR-01 | Chạy trên CPU. Pipeline 50 ảnh ≤ 45 phút (YOLO-World ~0,3 s/ảnh, SAM2 ~1,8 s/box) |
 | NFR-02 | Fine-tune và đánh giá test vàng chạy trên Kaggle GPU miễn phí |
-| NFR-03 | Không bí mật trong repo theo danh mục **mục 11.7**; token không xuất hiện trong log |
-| NFR-04 | Tắt và chạy lại Backend không mất trạng thái (PostgreSQL + `data/`) |
+| NFR-03 | Không bí mật trong repo theo **mục 11.7**; token không xuất hiện trong log |
+| NFR-04 | Tắt và chạy lại Backend không mất trạng thái (PostgreSQL + `data/`); xử lý batch dở dang theo mục 4.2 |
 | NFR-05 | Trang Phân loại tải 24 ảnh ≤ 2 giây (overlay sinh sẵn) |
-| NFR-06 | Kết quả pipeline xác định: cùng ảnh + cùng model + cùng cấu hình → cùng rủi ro và cùng mẫu duyệt |
-| NFR-07 | Mọi ngưỡng nằm trong `pipeline/configs/default.yaml`; không viết số cứng trong code Backend/Frontend (Frontend lấy từ API) |
-| NFR-08 | `GET /health` trả `contract_version`; lệch phiên bản với Pipeline → Backend ghi cảnh báo khi khởi động |
-| NFR-09 | Giao diện tiếng Việt, Chrome bản mới, màn hình ≥ 1280 px |
+| NFR-06 | Kết quả xác định: cùng ảnh + model + cấu hình → cùng rủi ro, cùng mẫu duyệt, cùng chia nửa |
+| NFR-07 | Mọi ngưỡng trong `pipeline/configs/default.yaml`; Backend đọc qua `load_config()`, Frontend lấy từ API |
+| NFR-08 | `/health` trả `contract_version`; Backend so với `m26pipeline.CONTRACT_VERSION` lúc khởi động, lệch thì ghi cảnh báo |
 | NFR-10 | Mọi quy chuẩn mục 10.1 có test tự động; vi phạm SEC = lỗi chặn merge |
 | NFR-11 | Deploy demo chạy qua **HTTPS** (cookie `Secure`); máy dev dùng http://localhost với `SESSION_COOKIE_SECURE=0` |
 
@@ -572,30 +636,32 @@ Biến `.env` mới: `CVAT_TOKEN_KEY`, `CVAT_ALLOWED_HOSTS`, `ALLOW_INSECURE_CVA
 
 ---
 
+---
+
 ## 11. Chia việc
 
-Mỗi việc có **một chủ duy nhất**. "Cần trước" là việc phải xong (hoặc có mock) trước khi bắt đầu.
+Mỗi việc có **một chủ duy nhất**. "Cần trước" = việc phải xong (hoặc có mock).
 
 ### 11.1 Pipeline
 
 | Mã | Việc | Cần trước | Đầu ra | Ngày | FR |
 |---|---|---|---|---|---|
-| C-01 | Môi trường, model v0 | – | `pipeline/.venv`, `models/pretrained/` | 1 ✅ | – |
-| C-02 | BDD100K → COCO, chia 4 tập | A-01 | `data/processed/`, `data/splits/` | 1 | C02 |
-| C-03 | Cổng A + `test_leak` | C-02 | `validate_images` | 1 | C01 |
-| C-04 | Nâng hợp đồng `types.py` lên 1.1.0 (mục 5.3), báo Backend | – | `CHANGELOG` 0.3.0 | **1–2** | – |
-| C-05 | `detect`, `qc_boxes` (+ luật rider), `segment`; chạy 20 ảnh | C-02 | `p2_run_pipeline.py`, số giây/ảnh | 2 | C03–C05 |
+| C-01 | Môi trường, model v0 | – | `.venv`, `models/pretrained/` | 1 ✅ | – |
+| C-02 | BDD100K → COCO, chia 4 split, **commit `data/splits/`** | A-01 | `data/processed/`, `data/splits/` | 1 (code ✅) | C02 |
+| C-03 | Cổng A + `test_leak` | – | `validate_images` | ✅ | C01 |
+| C-04 | Hợp đồng `types.py` 1.1.0, `load_config`, docstring | – | CHANGELOG 0.3.0 | ✅ | – |
+| C-05 | `detect`, `qc_boxes` (+ rider), `segment`; chạy 20 ảnh | C-02 | `p2_run_pipeline.py`, giây/ảnh | 2 | C03–C05 |
 | C-06 | `to_coco`, `render_overlay`; thử import tay vào CVAT | C-05, A-02 | COCO import được | 3 | C08, C09 |
-| C-07 | `qc_masks` chế độ rule (dự phòng) + chọn mẫu duyệt | C-05 | `ImageQC` đủ trường | 3 | C06, C07 |
-| C-08 | `compute_miou`, `parse_cvat_logs` (+ dự phòng đếm đỉnh) | A-03 | test với log mẫu | 4 | C10, C11 |
-| C-09 | Thử 5+5 ảnh trên CVAT, `p4_measure.py` → `compare_*.json` | C-06, C-08 | **đủ 3 chỉ số** | 4 | C14 |
-| C-10 | Train model chấm nhãn (qc-1), `qc_by_risk`, oracle box | C-05, C-08 | `qc-1.joblib`, 3 file JSON | 5 | C12, C13, C15 |
+| C-07 | `qc_masks` chế độ rule + mẫu duyệt + `night` | C-05 | `ImageQC` đủ trường | 3 | C06, C07 |
+| C-08 | `compute_miou`, `parse_cvat_logs` (+ dự phòng) | A-03 | test với log mẫu | 4 | C10, C11 |
+| C-09 | Thử 5+5 ảnh trên CVAT, `p4_measure.py` | C-06, C-08 | **đủ 3 chỉ số** | 4 | C14 |
+| C-10 | Model chấm nhãn qc-1, `qc_by_risk`, oracle box | C-05, C-08 | `qc-1.joblib`, 3 JSON | 5 | C12, C13, C15 |
 | C-11 | Đường công sức – sai sót | C-10 | `effort_curve.json` | 5 | C16 |
-| C-12 | Notebook fine-tune Kaggle + đánh giá v0 vs v1 | C-02 | `v1.pt`, `gold_v0_v1.json` | 5–6 | C18, C19 |
-| C-13 | Kho phản hồi từ kết quả thí nghiệm | thí nghiệm ngày 7 | `feedback_*.jsonl` | 7–8 | C17 |
+| C-12 | Notebook fine-tune Kaggle + v0 vs v1 | C-02 | `v1.pt`, `gold_v0_v1.json` | 5–6 | C18, C19 |
+| C-13 | Kho phản hồi | thí nghiệm ngày 7 | `feedback_*.jsonl` | 7–8 | C17 |
 | C-14 | Báo cáo cuối + slide | tất cả | `docs/report/` | 8 | – |
 | C-15 | Tìm lại vật bị bỏ sót | C-05 | `source=recovered` | nếu kịp | C20 |
-| C-16 | **2.5:** hàm `compare_ai_final` (H1 1.2.0) + ngưỡng `feedback.*` trong `default.yaml`; file `experiment_H1/H2.txt` | C-02 | hàm cho Backend | 3–4 | C17 |
+| C-16 | ✅ 08/12 **2.5:** hàm `compare_ai_final` (H1 1.2.0) + ngưỡng `feedback.*` trong `default.yaml`; file `experiment_H1/H2.txt` | C-02 | hàm cho Backend | 3–4 | C17 |
 
 ### 11.2 Backend
 
@@ -647,31 +713,29 @@ Chia 2 người Frontend: **FE-A**: F-02, F-03, F-05 (2 trang đầu). **FE-B**:
 | A-03 | **Kiểm tra export log sự kiện** trên CVAT 2.76 bằng token **người dùng thường** (`backend/scripts/check_cvat_events.py`); gửi file log mẫu cho C-08 | **Ngày 3** |
 | A-04 | Kiểm tra SAM2/Nuclio trong CVAT | Ngày 3 |
 | A-05 | **Đặt lịch 2 thành viên làm thí nghiệm ngày 7** (mỗi người tự làm batch của mình) | Ngày 2 |
-| A-06 | Gửi gói 10 ảnh mẫu cho Backend/Frontend thử (không qua repo) | Sau A-01 |
+| A-06 | Gửi gói 10 ảnh mẫu cho Backend/Frontend (ngoài repo) | Sau A-01 |
 | A-07 | Chốt Postgres dùng chung (server) hay mỗi người một bản | Ngày 1 |
 
-### 11.5 Điểm bàn giao (ai đợi ai)
+### 11.5 Điểm bàn giao
 ```
-Ngày 1: B-02 JSON mẫu ──► Frontend làm độc lập
-Ngày 2: C-04 types 1.1.0 ──► Backend chốt bảng predictions/images
+Ngày 1: SRS 6.4 JSON mẫu ──► Frontend làm độc lập (B-02 copy thành file)
+Ngày 1: Hợp đồng 1.1.0 ✅ ──► Backend viết schema.sql
 Ngày 2: C-05 pipeline thật ──► (B-08 ngày 5 nối thật)
-Ngày 3: C-06 COCO import được + A-02 ──► B-05 đẩy CVAT
-Ngày 3: A-03 log mẫu ──► C-08 parse log ──► B-07 đo (ngày 4–5)
-Ngày 5: C-10/C-11/C-12 file JSON ──► B-09 endpoint 17 ──► F-06
+Ngày 3: C-06 + A-02 ──► B-05 đẩy CVAT
+Ngày 3: A-03 log mẫu ──► C-08 ──► B-07 (ngày 4–5)
+Ngày 5: C-10/C-11/C-12 JSON ──► B-09 #17 ──► F-06
 Ngày 7: thí nghiệm thật ──► C-13, C-14
 ```
 
 ### 11.6 Làm việc chung (không họp)
-- Mỗi người chỉ sửa thư mục của mình (mục 3.2). Cần sửa chỗ người khác → nhắn chủ.
-- Báo xong việc: nhắn nhóm theo mẫu `[mã việc] xong – đầu ra – ghi chú`; Pipeline ghi `pipeline/CHANGELOG.md`.
-- Git (khi repo lên GitHub): mỗi người một nhánh `<tên>/<thư mục>-<việc>`, commit `type(thư-mục): mô tả`, gộp vào `main` qua pull request; `main` luôn chạy được.
+- Mỗi người chỉ sửa thư mục của mình (mục 3.2). Cần sửa chỗ khác → nhắn chủ.
+- Báo xong: nhắn nhóm `[mã việc] xong – đầu ra – ghi chú`. Pipeline ghi `pipeline/CHANGELOG.md`.
+- Git (leader chốt 06/12): **không chia nhánh cố định theo người**. `main` **bị khóa** (branch protection: bắt buộc pull request + 1 duyệt, cấm force push/xóa). Mỗi PR mở từ một nhánh **ngắn hạn** `<thư-mục>/<việc>` (vd `backend/batch-api`), merge xong xóa nhánh. **Leader duyệt mọi PR**: đúng thư mục mình phụ trách, không có file cấm push (11.7), test chạy qua. Commit `type(thư-mục): mô tả`; `main` luôn chạy được.
 - Câu hỏi về yêu cầu → hỏi Pipeline; quyết định mới → Pipeline cập nhật SRS.
-
----
 
 ### 11.7 ⛔ File bảo mật CẤM push lên repo
 
-Luật cứng, không ngoại lệ. Tất cả đã được chặn trong `.gitignore` (đã kiểm thử từng mẫu).
+Luật cứng, không ngoại lệ. Đã chặn trong `.gitignore` (đã kiểm thử từng mẫu).
 
 | Cấm push | Ví dụ |
 |---|---|
@@ -681,28 +745,28 @@ Luật cứng, không ngoại lệ. Tất cả đã được chặn trong `.giti
 | Cấu hình agent/IDE cá nhân | `CLAUDE.local.md`, `.claude/settings.local.json`, `.cursor/mcp.json`, `.vscode/` |
 | Dữ liệu | dump DB (`*.sql`, `*.dump`), ảnh BDD100K (`data/`, `*.zip`), model (`*.pt`, `*.onnx`, `*.joblib`), embedding (`*.npy`), `shards/`, `*.log` |
 
-Được commit dù nằm trong thư mục bị chặn: `backend/app/db/schema.sql`, `data/splits/*.txt`, `data/README.md`, `models/README.md`, các `.gitkeep`.
+Được commit dù nằm trong mẫu bị chặn: `backend/app/db/schema.sql`, `data/splits/*.txt`, `data/README.md`, `models/README.md`, các `.gitkeep`.
 
 Quy tắc đi kèm:
-1. Ngoại lệ: **`backend/app/db/schema.sql`** (định nghĩa bảng, không có dữ liệu) và **`data/splits/*.txt`** (danh sách tên ảnh, cả nhóm phải dùng cùng một bản) được commit.
-2. Cần file chứa bí mật mới → **thêm mẫu chặn vào `.gitignore` trước** khi tạo file, rồi bổ sung bảng này (nhắn Pipeline).
-3. Trước mỗi commit chạy `git status` kiểm tra; không dùng `git add -f` với file bị chặn.
-4. Lỡ push bí mật: **thu hồi/đổi token ngay** (CVAT, Kaggle…), báo nhóm. Xoá file khỏi commit mới không đủ vì lịch sử Git vẫn còn.
-5. Token, mật khẩu không gửi qua chat nhóm, không ghi vào code, log, database hay tài liệu.
+1. Cần file chứa bí mật mới → **thêm mẫu chặn vào `.gitignore` trước** khi tạo file, rồi bổ sung bảng này.
+2. Trước mỗi commit chạy `git status`; không dùng `git add -f` với file bị chặn.
+3. Lỡ push bí mật: **thu hồi/đổi token ngay**, báo nhóm. Xoá file ở commit sau không đủ vì lịch sử Git vẫn còn.
+4. Token, mật khẩu không gửi qua chat nhóm, không ghi vào code, log, database hay tài liệu.
 
-### 11.8 Thứ không lên repo thì lấy ở đâu (để ai cũng đủ ngữ cảnh)
+### 11.8 Thứ không lên repo thì lấy ở đâu
 
 | Thứ bị chặn | Ai cần | Lấy ở đâu |
 |---|---|---|
-| `.env` | Mọi người | Copy `.env.example` → `.env`, tự điền. Mọi biến đều có trong `.env.example` kèm giải thích |
-| Token CVAT | Backend, Pipeline | Tự tạo Personal Access Token trên `cvat.edufun.ai` bằng tài khoản của mình (admin cấp tài khoản, việc A-02) |
-| `DATABASE_URL` server chung | Backend | Admin nhắn riêng (việc A-07); dùng local thì giữ giá trị mặc định |
-| Ảnh BDD100K | Pipeline | Tải theo `data/README.md`. Backend/Frontend: xin gói 10 ảnh mẫu (A-06) |
-| Danh sách split | Mọi người | **Có trong repo** (`data/splits/`) |
+| `.env` | Mọi người | Copy `.env.example` → `.env` ở gốc repo, tự điền |
+| Token CVAT | Backend, Pipeline | Tự tạo Personal Access Token trên `cvat.edufun.ai` (tài khoản do admin cấp, A-02) |
+| `CVAT_PROJECT_ID` | Backend | Admin gửi (A-02) |
+| `DATABASE_URL` server chung | Backend | Admin nhắn riêng (A-07); chạy local thì giữ mặc định |
+| Ảnh BDD100K | Pipeline | Theo `data/README.md`. Backend/Frontend: gói 10 ảnh mẫu (A-06) |
+| Danh sách split | Mọi người | **Có trong repo** (`data/splits/`, sau C-02) |
 | Model v0 | Pipeline, Backend | `pipeline/scripts/p1_download_models.py` |
 | `qc-1.joblib`, `v1.pt` | Backend | Link trong `models/README.md` |
-| Log/export CVAT thô | Pipeline | `data/cvat_exports/` trên máy chạy Backend; **số liệu cuối nằm trong `experiments/results/` (có commit)** |
-| Ghi chú cá nhân (`CLAUDE.local.md`) | Không ai | Chỉ là cách người đó làm việc với agent. Mọi quyết định của nhóm nằm trong SRS, `CLAUDE.md`, `docs/context/` (có commit) |
+| Export/log CVAT thô | Pipeline | `data/cvat_exports/` trên máy chạy Backend; **số liệu cuối ở `experiments/results/` (có commit)** |
+| `CLAUDE.local.md` | Không ai | Ghi chú cách làm việc cá nhân. Quyết định của nhóm nằm trong SRS, `CLAUDE.md`, `docs/context/` |
 
 ---
 
@@ -710,19 +774,18 @@ Quy tắc đi kèm:
 
 ### 12.1 Bắt buộc
 0. Đăng ký/đăng nhập → Kết nối CVAT bằng access token (trạng thái "đã kết nối", không hiện lại token); người dùng khác không thấy batch của mình.
-1. Tạo batch 50 ảnh trên web → Chạy AI → 3 tab Đỏ/Vàng/Xanh có overlay.
-2. Đẩy lên CVAT (tự động hoặc làm tay) → 4 task; task Pilot có mask gợi ý.
+1. Tạo batch từ split `experiment` trên web → Chạy AI → 3 tab Đỏ/Vàng/Xanh có overlay.
+2. Đẩy lên CVAT (tự động hoặc tay) → các task mục 8.2; task Pilot có mask gợi ý.
 3. Sau thí nghiệm: Lấy kết quả → Đo → trang So sánh đủ mIoU, clicks/object, giây/object, time saved + khối AI so với nhãn cuối.
 4. mIoU mask AI của ảnh Đỏ thấp hơn ảnh Xanh rõ rệt.
 
 ### 12.2 Nên có
-Đường công sức – sai sót (rule vs learned) · oracle box · bảng v0 vs v1 trên phần báo cáo test vàng.
-
-Time saved là **kết quả đo**, không phải con số cam kết. Nếu Pilot không nhanh hơn, báo cáo vẫn trình bày số thật và phân tích lý do.
+Đường công sức – sai sót · oracle box · bảng v0 vs v1 trên `gold_report`.
+Time saved là **kết quả đo**, không phải cam kết. Pilot không nhanh hơn thì vẫn báo số thật và phân tích lý do.
 
 ### 12.3 Kịch bản demo (khoảng 8 phút)
 1. Sơ đồ quy trình (1 phút).
-2. Web: batch thí nghiệm → tab Đỏ, mở một ảnh, giải thích lý do Đỏ → "Mở trong CVAT" (2 phút).
+2. Web: batch thí nghiệm → tab Đỏ, mở một ảnh, giải thích lý do → "Mở trong CVAT" (2 phút).
 3. CVAT: task Pilot có mask, sửa thử một object bằng SAM2 (1 phút).
 4. Trang So sánh: 4 thẻ số, mIoU theo màu (2 phút).
 5. Vòng học: đường công sức, v0 vs v1, oracle box (1 phút).
@@ -735,13 +798,13 @@ Time saved là **kết quả đo**, không phải con số cam kết. Nếu Pilo
 | Rủi ro | Dấu hiệu | Xử lý |
 |---|---|---|
 | CVAT không export được log click | A-03 ngày 3 không ra click | Dự phòng FR-C11 (đếm đỉnh polygon + số lần sửa); báo cáo ghi rõ cách đo |
-| `cvat-sdk` lỗi với server | B-05 lỗi API | Dùng đường làm tay (12, 14) |
-| BDD100K tải chậm | A-01 trễ | Pipeline dùng dữ liệu giả; Backend dùng Pipeline giả |
+| `cvat-sdk` lỗi với server | #11/#13 lỗi | Đường làm tay #12, #14 |
+| BDD100K tải chậm | A-01 trễ | Pipeline dùng dữ liệu giả; Backend dùng chế độ giả |
 | Pipeline CPU chậm | > 45 phút/50 ảnh | Chạy trước qua đêm; giảm batch còn 30 ảnh |
 | Thiếu annotator ngày 7 | A-05 chưa chốt | Đặt lịch ngày 2; tối thiểu 2 người |
-| Model chấm nhãn không hơn rule | AUC thấp | Giữ chế độ rule (FR-C07), báo cáo trung thực |
-| v1 không tốt hơn v0 | `gold_v0_v1` | Giữ v0 active; báo cáo phân tích |
-| Postgres chung không truy cập được | B-01 | Mỗi người chạy Postgres local bằng docker compose |
+| Model chấm nhãn không hơn rule | AUC thấp | Giữ chế độ rule, báo cáo trung thực |
+| v1 không tốt hơn v0 | `gold_v0_v1` | Giữ v0 active; phân tích |
+| Postgres chung không truy cập được | B-01 | Mỗi người chạy local bằng docker compose |
 | Token người dùng thường không tải được log CVAT | A-03 trả 403 | Đo dự phòng FR-C11; hoặc người dùng tự export log trên CVAT rồi upload (endpoint 14) |
 | Lộ token CVAT / tài khoản | Token xuất hiện trong log, DB rõ | SEC-06, 12 + test; lộ thật → người dùng thu hồi token trên CVAT, xóa kết nối |
 | Phần đăng nhập ăn thời gian của 3 điểm chấm | B-11…14 trễ quá ngày 3 | Giữ phạm vi tối thiểu mục 10.1; không thêm quên mật khẩu, xác thực email, OAuth |
@@ -754,9 +817,14 @@ Time saved là **kết quả đo**, không phải con số cam kết. Nếu Pilo
 |---|---|---|
 | 1.0 | 2026-12-06 | Bản đầu theo sơ đồ chốt; chọn PostgreSQL |
 | 1.1 | 2026-12-06 | Ghi phiên bản CVAT 2.76.0 → `cvat-sdk==2.76.0` |
-| 2.0 | 2026-12-06 | Viết lại đầy đủ: thứ bậc tài liệu, ranh giới file, 3 hợp đồng H1–H3, đặc tả Pipeline chi tiết (hợp đồng 1.1.0, file kết quả), 18 API + JSON mẫu, schema DB có kiểu, trang Frontend chi tiết, Cổng D + map trạng thái job, định nghĩa chỉ số, quy tắc thí nghiệm, **bảng chia việc C/B/F/A theo ngày + điểm bàn giao**, kịch bản demo. Thêm từ phân tích repo Labelpilot: luật rider, `test_leak`, tiêu chí duyệt IoU 0.9/0.8, map trạng thái job, đề xuất siết ngưỡng Xanh, tìm lại vật bỏ sót (P2) |
-| 2.1 | 2026-12-06 | Đổi tên thư mục `core/` → **`pipeline/`**, package `m26core` → **`m26pipeline`**, vai trò "Core" → "Pipeline". Backend import `from m26pipeline import ...`. Mã việc vẫn là `C-..` |
-| 2.2 | 2026-12-06 | Thêm mục 11.7 **File bảo mật cấm push** (danh mục + quy tắc); `.gitignore` chặn đủ danh mục, chừa `backend/app/db/schema.sql` |
-| 2.3 | 2026-12-06 | Commit `data/splits/*.txt`; thêm mục 11.8 "thứ không lên repo lấy ở đâu"; `.env.example` thêm `M26_FAKE_PIPELINE`, `VITE_USE_MOCK`; tên split `gold_calib`/`gold_report` |
+| 2.0 | 2026-12-06 | Viết lại đầy đủ: ranh giới, hợp đồng H1–H3, chia việc, kịch bản demo; thêm ý từ Labelpilot |
+| 2.1 | 2026-12-06 | `core/` → `pipeline/`, `m26core` → `m26pipeline`, vai trò "Core" → "Pipeline" |
+| 2.2 | 2026-12-06 | Mục 11.7 file bảo mật cấm push |
+| 2.3 | 2026-12-06 | Commit `data/splits/*.txt`; mục 11.8; biến `M26_FAKE_PIPELINE`, `VITE_USE_MOCK` |
 | 2.4 | 2026-12-06 | Theo kế hoạch Backend (`docs/superpowers/plans/2026-12-06-backend-db.md`): `images.frame_index` → `pilot_frame` + `baseline_frame`; thêm `images.half`, `images.error`, `batches.updated_at`; `cvat_tasks.job_ids/stage/state` → `jobs jsonb` (API giữ nguyên); job theo nửa H1/H2 (8.2, 9.2, file `experiment_H1/H2.txt`); CORS qua `CORS_ORIGINS`; mã lỗi 422/502; Backend được import `m26pipeline.types`, `m26pipeline.config` |
 | 2.5 | 2026-12-06 | **Mô hình người dùng cá nhân**: đăng nhập web (email + mật khẩu), mỗi người nối CVAT của mình bằng access token (mã hóa), batch thuộc về người tạo; bỏ giao job/organization/token hệ thống; Cổng D tự duyệt; Baseline chỉ ở batch thí nghiệm (`baseline`, `baseline_half`), thí nghiệm chéo = 2 người dùng chọn ngược nửa; khối `ai_vs_final` + mốc Baseline; **mục 10.1 Quy chuẩn bảo mật SEC-01…14**; endpoint 19–26; bảng `users`, `sessions`, `cvat_connections`, `login_attempts`; FR-B14…21, F12…14, C-16, B-11…16, F-09…11 |
+| **3.0** | 2026-12-06 | Sửa theo review góc nhìn Backend + Frontend (~75 góp ý): **task CVAT mới** (`pilot_h1/h2`, `baseline_h1/h2`, `review_green`; Xanh tự nhận) để chia chéo H1/H2 được; hợp đồng **1.1.0 đã có trong code**; split `gold_calib/gold_report`; bảng chuyển trạng thái + xử lý khởi động lại; mã HTTP; **JSON mẫu đủ 19 endpoint**; thêm `GET /meta`; bảng `task_frames`, `images.half/error`, khóa duy nhất; cách tính Pilot/GT/thời gian duyệt; chế độ giả rõ ràng; Frontend: `envDir`, màu, định dạng số, nhãn VN, thanh 6 bước, mock đổi trạng thái |
+| 3.1 | 2026-12-06 | Nguồn GT: semantic seg_maps (không có ins_seg trên trang tải), box 100K cho tập train (mục 4.3) |
+| 3.2 | 2026-12-06 | Cổng C: điểm ảnh = 1 − trung bình P(sai), ngưỡng theo chế độ (hiệu chỉnh gold_calib); FR-C11 đo theo người; FR-C13b học lại QC; mẫu Xanh tối thiểu 1 ảnh; Sorting Predefined |
+| **4.0** | 2026-12-07 | **Chốt sơ đồ mới "thêm fine-tune ở 3 điểm, gộp 5 ô"**: fine-tune YOLO-World + decoder SAM2 ở GĐ0 trên seed; khởi động QC từ seed (IoU < 0,7 = sai); học lại YOLO-World + SAM2 + QC chỉ trên nhãn người xác nhận; batch sau ưu tiên ảnh khó; kho GT 3 phần seed / pool / test vàng (gold_calib + gold_report). Hợp đồng 1.2.0: `segment(..., sam_version)`; `p6_rounds.py` |
+| **4.1** | 2026-12-07 | Gộp với SRS **2.4/2.5** của Backend (PR #2, code đã merge): mục 6, 7, 8, 9.2, 10.1, 11.2, 11.3 theo 2.5 – tài khoản web, mỗi người nối CVAT của mình, task `pilot_red/yellow/green` + `baseline` (`baseline_half`), Cổng D tự duyệt, `ai_vs_final`, SEC-01…14; **bỏ** thiết kế task `pilot_h1/h2`, `baseline_h1/h2`, `review_green` của 3.0. Pipeline (mục 0–5, 4.1) giữ 4.0; định nghĩa mIoU/GT giữ 4.0; thêm C-16 |

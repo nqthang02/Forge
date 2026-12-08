@@ -55,6 +55,8 @@ models/**
 !models/README.md
 !models/**/.gitkeep
 experiments/runs/**
+# Ảnh demo v0 vs model (tạo lại bằng pipeline/scripts/p8_demo_compare.py); chỉ commit summary.md/json
+experiments/results/demo_*/**/*.jpg
 !experiments/runs/.gitkeep
 *.pt
 *.pth
@@ -84,6 +86,8 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+# File khóa tạm của Word/Excel khi đang mở tài liệu
+~$*
 
 # Cache cài đặt (pip, file tạm) đặt trên ổ D
 .cache/

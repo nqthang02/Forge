@@ -1,0 +1,246 @@
+{
+  "round": 6,
+  "model_in": "v4",
+  "qc_in": "qc-6",
+  "started": "2026-12-07T08:09:22+00:00",
+  "gd1": {
+    "pool_left": 3864,
+    "valid": 1200,
+    "batch": 300,
+    "rejected": [
+      {
+        "path": "/content/m26/data/raw/bdd100k/images/10k/train/357506e4-3a64f522.jpg",
+        "reason": "blurry"
+      },
+      {
+        "path": "/content/m26/data/raw/bdd100k/images/10k/train/780469a2-55dd835f.jpg",
+        "reason": "blurry"
+      },
+      {
+        "path": "/content/m26/data/raw/bdd100k/images/10k/train/78ac84ba-07bd30c2.jpg",
+        "reason": "blurry"
+      },
+      {
+        "path": "/content/m26/data/raw/bdd100k/images/10k/train/0f20fbcb-5af70001.jpg",
+        "reason": "blurry"
+      },
+      {
+        "path": "/content/m26/data/raw/bdd100k/images/10k/train/781756b0-61e0a182.jpg",
+        "reason": "blurry"
+      },
+      {
+        "path": "/content/m26/data/raw/bdd100k/images/10k/train/bb793416-9423221d.jpg",
+        "reason": "blurry"
+      }
+    ],
+    "selection": "ưu tiên lớp khó (150 ảnh có bicycle/motorcycle/rider/train/truck) + ảnh khó (điểm QC thấp nhất)"
+  },
+  "gd2": {
+    "images": 300,
+    "truly_bad_pct": 55.5,
+    "red": {
+      "images": 223,
+      "pct": 74.3,
+      "miou": 0.4779
+    },
+    "yellow": {
+      "images": 77,
+      "pct": 25.7,
+      "miou": 0.4745
+    },
+    "green": {
+      "images": 0,
+      "pct": 0.0,
+      "miou": null
+    },
+    "need_human_pct": 100.0,
+    "objects": 5151
+  },
+  "gd3": {
+    "images_confirmed": 300,
+    "images_auto_accepted": 0,
+    "ai_objects_wrong_fixed": 4013,
+    "gate_d_green_sample_error_pct": 0.0,
+    "green_leak_error_pct": 0.0,
+    "note": "Mô phỏng: người sửa = nhãn GT BDD100K; không có thời gian/click",
+    "gate_d_alert": false,
+    "gate_d_escalated_all_green": false
+  },
+  "learn": {
+    "candidate": "v7",
+    "base": "v4",
+    "confirmed_images_total": 1692,
+    "card": {
+      "miou": 0.646,
+      "hard_miou": 0.2049,
+      "classes_found": 7,
+      "sam_oracle_miou": 0.8722,
+      "per_class": {
+        "bicycle": 0.1296,
+        "bus": 0.4168,
+        "car": 0.8446,
+        "motorcycle": 0.5053,
+        "pedestrian": 0.4538,
+        "rider": 0.0923,
+        "train": 0.0,
+        "truck": 0.2971
+      },
+      "hard_set": {
+        "images": 160,
+        "hard_miou": 0.2045,
+        "miou": 0.4418,
+        "per_class": {
+          "bicycle": 0.2979,
+          "motorcycle": 0.1684,
+          "rider": 0.2597,
+          "train": 0.0,
+          "truck": 0.2963
+        }
+      }
+    },
+    "prev_model": "v4",
+    "prev_card": {
+      "miou": 0.6455,
+      "hard_miou": 0.1887,
+      "classes_found": 7,
+      "sam_oracle_miou": 0.8743,
+      "per_class": {
+        "bicycle": 0.1125,
+        "bus": 0.437,
+        "car": 0.8447,
+        "motorcycle": 0.3729,
+        "pedestrian": 0.4108,
+        "rider": 0.1634,
+        "train": 0.0,
+        "truck": 0.2949
+      },
+      "hard_set": {
+        "images": 160,
+        "hard_miou": 0.2024,
+        "miou": 0.4277,
+        "per_class": {
+          "bicycle": 0.2948,
+          "motorcycle": 0.1399,
+          "rider": 0.2806,
+          "train": 0.0,
+          "truck": 0.2965
+        }
+      }
+    },
+    "accepted": false,
+    "reason": "chưa đủ bằng chứng tiến bộ (chênh lệch nằm trong mức nhiễu) → giữ model cũ",
+    "delta_ci90": {
+      "miou": [
+        0.0005,
+        -0.0225,
+        0.0245
+      ],
+      "hard_miou": [
+        0.0161,
+        -0.0674,
+        0.0941
+      ],
+      "pedestrian": [
+        0.0431,
+        -0.0012,
+        0.0845
+      ],
+      "rider": [
+        -0.0711,
+        -0.2153,
+        0.0344
+      ],
+      "car": [
+        -0.0002,
+        -0.0163,
+        0.0147
+      ],
+      "truck": [
+        0.0022,
+        -0.0436,
+        0.0513
+      ],
+      "bus": [
+        -0.0202,
+        -0.115,
+        0.0719
+      ],
+      "train": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "motorcycle": [
+        0.1324,
+        -0.0941,
+        0.3738
+      ],
+      "bicycle": [
+        0.0171,
+        -0.1904,
+        0.2329
+      ],
+      "hardset_hard_miou": [
+        0.0021,
+        -0.0186,
+        0.0231
+      ],
+      "hardset_bicycle": [
+        0.0032,
+        -0.0439,
+        0.0514
+      ],
+      "hardset_motorcycle": [
+        0.0285,
+        -0.0217,
+        0.0854
+      ],
+      "hardset_rider": [
+        -0.0209,
+        -0.0611,
+        0.0203
+      ],
+      "hardset_train": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hardset_truck": [
+        -0.0002,
+        -0.0563,
+        0.0555
+      ]
+    }
+  },
+  "qc": {
+    "qc_model": "qc-7",
+    "objects": 51291,
+    "feedback_objects": 27800,
+    "auc_cv": 0.8773,
+    "wrong_rate": 0.7192
+  },
+  "test_risk": {
+    "images": 200,
+    "truly_bad_pct": 39.0,
+    "red": {
+      "images": 26,
+      "pct": 13.0,
+      "miou": 0.4887
+    },
+    "yellow": {
+      "images": 72,
+      "pct": 36.0,
+      "miou": 0.6173
+    },
+    "green": {
+      "images": 102,
+      "pct": 51.0,
+      "miou": 0.7054
+    },
+    "need_human_pct": 49.0
+  },
+  "model_out": "v4",
+  "qc_out": "qc-7",
+  "finished": "2026-12-07T09:05:36+00:00",
+  "minutes": 64.2
+}

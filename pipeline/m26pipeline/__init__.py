@@ -9,6 +9,7 @@ Trạng thái:
     compute_miou, parse_cvat_logs          ⏳ Phần 4
     qc_masks, finetune, evaluate_gold      ⏳ Phần 5
 Hàm chưa xong sẽ báo NotImplementedError (Backend dùng kết quả giả, SRS 6.6).
+compare_ai_final (C-16, 08/12): so mask AI với nhãn cuối (SRS 9.1) – Backend gọi khi Đo.
 Tiện ích: load_config() đọc ngưỡng; mask_to_rle_string / rle_string_to_mask mã hóa mask (dùng cho kết quả giả).
 """
 from m26pipeline.config import load_config
@@ -17,6 +18,7 @@ from m26pipeline.detection.detect import detect
 from m26pipeline.detection.qc_boxes import qc_boxes
 from m26pipeline.export.coco import to_coco
 from m26pipeline.export.overlay import render_overlay
+from m26pipeline.metrics.ai_final import compare_ai_final
 from m26pipeline.metrics.cvat_logs import parse_cvat_logs
 from m26pipeline.metrics.miou import compute_miou
 from m26pipeline.qc.qc_masks import qc_masks
@@ -45,6 +47,7 @@ __all__ = [
     "render_overlay",
     "compute_miou",
     "parse_cvat_logs",
+    "compare_ai_final",
     "finetune",
     "evaluate_gold",
 ]

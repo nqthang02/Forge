@@ -3,8 +3,8 @@
 ```
 models/
 ├── pretrained/      ← v0: yolov8s-worldv2.pt, yolov8s-worldv2-bdd8.pt (đã gắn 8 lớp), sam2.1_t.pt, clip/
-├── qc/              ← model chấm nhãn của Cổng C: qc-1.joblib, ...
-├── finetuned/       ← YOLO-World sau fine-tune: v1.pt, ...
+├── qc/              ← model chấm nhãn của Cổng C: qc-1.joblib (khởi động từ seed, IoU < 0,7 = sai), qc-2… (học lại sau mỗi vòng)
+├── finetuned/       ← YOLO-World sau fine-tune: v1.pt, v2.pt… + decoder SAM2: sam_v1/sam2.1_t.pt, sam_v2/…
 └── ultralytics/     ← cấu hình riêng của ultralytics (tự sinh)
 ```
 
