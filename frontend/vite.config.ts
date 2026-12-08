@@ -1,0 +1,10 @@
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+
+// envDir '..' → đọc .env ở gốc repo (VITE_API_URL, VITE_USE_MOCK).
+export default defineConfig({
+  envDir: "..",
+  plugins: [react(), tailwindcss()],
+  server: { port: 5173, strictPort: true },
+});
