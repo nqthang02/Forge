@@ -206,3 +206,7 @@ Hợp đồng vẫn `1.2.0`, chỉ THÊM (gọi như cũ vẫn chạy):
   (A vẽ tay H1, B vẽ tay H2), thứ tự A Baseline trước / B Pilot trước, task `pilot_red/yellow/green` + `baseline`,
   tự duyệt Cổng D (mọi ảnh Đỏ + ảnh mẫu; toàn bộ Xanh khi báo động). `cvat/README.md` cập nhật bảng task.
 
+
+## 0.8.2 – 08/12
+- `scripts/p9_auto_label.py`: gán nhãn tự động 1 lệnh cho 1 thư mục ảnh (GĐ1 kiểm tra → v8 + sam_v8 → Cổng C qc-8),
+  xuất `index.html` (Đỏ → Vàng → Xanh, đánh dấu ảnh phải duyệt), overlay, `coco_ai.json` (import CVAT). Không đổi hợp đồng.
