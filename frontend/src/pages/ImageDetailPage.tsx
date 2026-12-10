@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useBatch, useBatchGates, useImage, useOverlaySrc } from "../api/hooks";
 import type { ImageAiFinal, ImageDetail, ImageObject, Risk } from "../api/types";
-import { OpenCvatButton, RiskChip } from "../components/domain";
+import { MissingImage, OpenCvatButton, RiskChip } from "../components/domain";
 import { InfoTip } from "../components/InfoTip";
 import { Page } from "../components/Layout";
 import { QueryState } from "../components/StatePanel";
@@ -27,6 +27,7 @@ function ImageView({ image }: { image: ImageDetail }) {
 
   const src = useOverlaySrc(`/images/${image.id}/overlay`);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const objects = [...image.objects].sort(byRisk);
   const shortName = image.file_name.replace(/\.\w+$/, "");
@@ -70,13 +71,15 @@ function ImageView({ image }: { image: ImageDetail }) {
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="relative overflow-hidden rounded-xl bg-[#0b0f19]" style={{ aspectRatio: `${image.width} / ${image.height}` }}>
-          {!loaded && <Skeleton className="absolute inset-0 rounded-none" />}
+          {!loaded && !failed && <Skeleton className="absolute inset-0 rounded-none" />}
+          {failed && <MissingImage />}
           <img
             src={src}
             alt={image.file_name}
             loading="lazy"
             decoding="async"
             onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
             className={`size-full object-contain transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
           />
           <svg className="pointer-events-none absolute inset-0 size-full" viewBox={`0 0 ${image.width} ${image.height}`} preserveAspectRatio="xMidYMid meet">

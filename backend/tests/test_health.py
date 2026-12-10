@@ -2,7 +2,8 @@ def test_health(anon_client):
     r = anon_client.get("/health")
     assert r.status_code == 200
     assert r.json() == {"status": "ok", "contract_version": "1.2.0", "allow_signup": True,
-                        "cvat_allowed_hosts": ["cvat.edufun.ai", "app.cvat.ai"]}
+                        "cvat_allowed_hosts": ["cvat.edufun.ai", "app.cvat.ai"],
+                        "cvat_servers": ["https://cvat.edufun.ai", "https://app.cvat.ai"]}
 
 
 def test_unknown_route_detail(client):

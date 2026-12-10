@@ -31,6 +31,7 @@ class Health(BaseModel):
     contract_version: str
     allow_signup: bool
     cvat_allowed_hosts: list[str]
+    cvat_servers: list[str]  # URL đầy đủ (kể cả http://localhost:8080 khi bật CVAT local)
 
 
 # ---------- 2–5: batch ----------
@@ -281,8 +282,21 @@ class UserOut(BaseModel):
 
 
 class CvatConnectIn(BaseModel):
+    """Hai cách nối: (a) access token, hoặc (b) tài khoản + mật khẩu CVAT – Backend tự tạo access token
+    rồi bỏ mật khẩu ngay (không lưu, không log)."""
     url: str = Field(min_length=8, max_length=200)
-    token: SecretStr = Field(min_length=10, max_length=300)
+    token: SecretStr | None = Field(default=None, min_length=10, max_length=300)
+    username: str | None = Field(default=None, min_length=1, max_length=150)
+    password: SecretStr | None = Field(default=None, min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def _one_way(self) -> "CvatConnectIn":
+        by_login = self.username is not None or self.password is not None
+        if (self.token is None) == (not by_login):
+            raise ValueError("Cần đúng một cách: token, hoặc username + password")
+        if by_login and (not self.username or self.password is None):
+            raise ValueError("Cần cả username và password")
+        return self
 
 
 # ---------- 27: cổng kiểm tra (UX-03) ----------

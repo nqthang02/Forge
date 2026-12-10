@@ -5,6 +5,7 @@ Token rõ chỉ tồn tại trong bộ nhớ khi: người dùng gửi lên (PUT
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
@@ -52,6 +53,60 @@ def save(conn, user_id: int, url: str, token: str) -> dict:
     repo_cvat_conn.upsert(conn, user_id, url=url, token_enc=encrypt_token(token), token_last4=token[-4:],
                           cvat_user_id=me["id"], cvat_username=me["username"])
     return status(conn, user_id)
+
+
+TOKEN_NAME = "M26 web"
+TOKEN_DAYS = 90
+
+
+def wrong_login_message(url: str, username: str) -> str:
+    """CVAT trả CÙNG một lỗi cho sai tên và sai mật khẩu (chống dò mật khẩu) → nói rõ đã gửi gì và cách tự kiểm tra."""
+    kind = "email" if "@" in username else "tên đăng nhập"
+    return (f"CVAT {url} không chấp nhận {kind} “{username}” với mật khẩu vừa nhập. CVAT không cho biết sai tên hay "
+            f"sai mật khẩu. Kiểm tra: (1) đăng nhập thử {url} bằng đúng tên + mật khẩu này; (2) mật khẩu là của CVAT "
+            f"đang chọn (CVAT local khác tài khoản cvat.edufun.ai); (3) bấm “Hiện” để xem mật khẩu, tắt Caps Lock và bộ gõ tiếng Việt.")
+
+
+def create_token_by_login(url: str, username: str, password: str) -> str:
+    """Đăng nhập CVAT bằng tài khoản/mật khẩu rồi tạo Personal Access Token (POST /api/auth/access_tokens).
+
+    Cách 1: HTTP Basic (CVAT bật BasicAuthentication). Cách 2 (dự phòng): POST /api/auth/login → key,
+    gọi tiếp bằng 'Token <key>'. Mật khẩu chỉ nằm trong bộ nhớ của hàm này (SEC-06, SEC-12).
+    """
+    body = {"name": TOKEN_NAME, "read_only": False,
+            "expiry_date": (datetime.now(timezone.utc) + timedelta(days=TOKEN_DAYS)).isoformat()}
+    try:
+        with httpx.Client(base_url=url, timeout=TIMEOUT, follow_redirects=False) as c:
+            r = c.post("/api/auth/access_tokens", json=body, auth=(username, password))
+            if r.status_code in (401, 403):
+                who = {"email": username} if "@" in username else {"username": username}
+                login = c.post("/api/auth/login", json={**who, "password": password})
+                if login.status_code in (400, 401, 403):
+                    raise Invalid(wrong_login_message(url, username))
+                if login.status_code != 200:
+                    raise BadGateway(f"CVAT trả lỗi HTTP {login.status_code} khi đăng nhập")
+                key = login.json().get("key")
+                c.cookies.clear()  # chỉ dùng key, tránh CSRF của phiên cookie
+                if not key:
+                    raise BadGateway("CVAT không trả khóa đăng nhập – hãy dùng access token")
+                r = c.post("/api/auth/access_tokens", json=body, headers=auth_headers(key, "Token"))
+                c.post("/api/auth/logout", headers=auth_headers(key, "Token"))
+            if r.status_code in (401, 403):
+                raise Invalid("CVAT không cho tạo access token bằng tài khoản này – hãy dùng access token")
+            if r.status_code not in (200, 201):
+                raise BadGateway(f"CVAT trả lỗi HTTP {r.status_code} khi tạo access token")
+            return str(r.json()["value"])
+    except httpx.HTTPError as e:
+        log.warning("CVAT %s không phản hồi: %s", url, type(e).__name__)
+        raise BadGateway("Không kết nối được CVAT – kiểm tra URL hoặc thử lại sau") from None
+    except (ValueError, KeyError, TypeError):
+        raise BadGateway("CVAT trả dữ liệu không như mong đợi") from None
+
+
+def save_by_login(conn, user_id: int, url: str, username: str, password: str) -> dict:
+    url = check_cvat_url(url)  # SEC-07: kiểm trước khi gọi mạng
+    token = create_token_by_login(url, username.strip(), password)
+    return save(conn, user_id, url, token)
 
 
 def status(conn, user_id: int) -> dict:

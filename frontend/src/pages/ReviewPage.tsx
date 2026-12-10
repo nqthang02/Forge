@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PAGE_SIZE, useBatch, useBatchGates, useImages, useOverlaySrc } from "../api/hooks";
 import { RISKS, type BatchDetail, type ImageItem, type Risk } from "../api/types";
-import { BatchPicker, OpenCvatButton, RiskChip } from "../components/domain";
+import { BatchPicker, MissingImage, OpenCvatButton, RiskChip } from "../components/domain";
 import { InfoTip } from "../components/InfoTip";
 import { Page } from "../components/Layout";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
@@ -180,17 +180,20 @@ function ImageTile({
 }) {
   const src = useOverlaySrc(image.overlay_url);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   return (
     <article className="card-hover group overflow-hidden rounded-xl border border-line bg-surface">
       <Link to={`/review/images/${image.id}`} className="block">
         <div className="relative aspect-video overflow-hidden bg-[#151b2b]">
-          {!loaded && <Skeleton className="absolute inset-0 rounded-none" />}
+          {!loaded && !failed && <Skeleton className="absolute inset-0 rounded-none" />}
+          {failed && <MissingImage compact />}
           <img
             src={src}
             alt={image.file_name}
             loading="lazy"
             decoding="async"
             onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
             className={`size-full object-cover transition-all duration-300 group-hover:scale-[1.03] ${loaded ? "opacity-100" : "opacity-0"}`}
           />
           <span className="absolute left-2.5 top-2.5">

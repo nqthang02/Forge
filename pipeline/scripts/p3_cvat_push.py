@@ -1,6 +1,7 @@
 """Phần 3 (C-06) – thao tác CVAT qua cvat-sdk: tạo task + import nhãn AI, xuất nhãn, xuất log sự kiện.
 
-Đọc CVAT_URL, CVAT_TOKEN từ .env ở gốc repo (người dùng tự điền; script KHÔNG in token).
+Đọc CVAT_URL + CVAT_TOKEN từ .env ở gốc repo (người dùng tự điền; script KHÔNG in token).
+Không có token → đăng nhập bằng CVAT_USERNAME/CVAT_PASSWORD, hoặc script hỏi tài khoản + mật khẩu khi chạy.
 An toàn: chỉ tạo / đọc task có tên bắt đầu bằng "m26_"; không có lệnh xóa.
 
 Chạy từ thư mục pipeline/:
@@ -40,10 +41,22 @@ def connect():
         if "=" in line and not line.lstrip().startswith("#"):
             k, v = line.split("=", 1)
             env[k.strip()] = v.strip()
-    url, token = env.get("CVAT_URL") or os.environ.get("CVAT_URL"), env.get("CVAT_TOKEN") or os.environ.get("CVAT_TOKEN")
-    if not url or not token:
-        sys.exit("[LỖI] Thiếu CVAT_URL hoặc CVAT_TOKEN trong .env")
-    client = make_client(url, access_token=token)
+    def get(k: str) -> str:
+        return os.environ.get(k) or env.get(k) or ""
+
+    url, token = get("CVAT_URL"), get("CVAT_TOKEN")
+    if not url:
+        sys.exit("[LỖI] Thiếu CVAT_URL trong .env (CVAT local: http://localhost:8080)")
+    if token:
+        client = make_client(url, access_token=token)
+    else:  # không có token → đăng nhập bằng tài khoản (CVAT_USERNAME/CVAT_PASSWORD hoặc gõ khi chạy)
+        import getpass
+
+        user = get("CVAT_USERNAME") or input(f"Tài khoản CVAT ({url}): ").strip()
+        password = get("CVAT_PASSWORD") or getpass.getpass("Mật khẩu CVAT: ")
+        if not user or not password:
+            sys.exit("[LỖI] Cần CVAT_TOKEN, hoặc tài khoản + mật khẩu CVAT")
+        client = make_client(url, credentials=(user, password))
     client.check_server_version(fail_if_unsupported=False)
     return client
 
