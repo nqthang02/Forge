@@ -15,7 +15,7 @@ const WHERE_LABEL: Record<"web" | "cvat" | "kaggle", { text: string; tone: "acce
 };
 
 const QUICK_START = [
-  { step: "1. Nối CVAT", desc: "Dán Personal Access Token từ cvat.edufun.ai để Backend tạo và kéo task giúp bạn.", to: "/settings", cta: "Cài đặt CVAT" },
+  { step: "1. Nối CVAT", desc: "Đăng nhập CVAT (local hoặc online) hoặc dán access token – Backend tạo và kéo task trên đúng CVAT đó.", to: "/settings", cta: "Cài đặt CVAT" },
   { step: "2. Tạo batch", desc: "Chọn split có sẵn hoặc tải 4–50 ảnh .jpg/.png lên để Cổng A kiểm tra hợp lệ.", to: "/batches", cta: "Tới Batch" },
   { step: "3. Chạy AI", desc: "Bấm Chạy AI để YOLO-World + Cổng B + SAM2 + Cổng C chia ảnh thành Đỏ / Vàng / Xanh.", to: "/batches", cta: "Xem Batch" },
   { step: "4. Đẩy lên CVAT", desc: "Backend tự tạo task theo từng màu (và Baseline nếu là batch thí nghiệm) trong CVAT của bạn.", to: "/batches", cta: "Xem Batch" },

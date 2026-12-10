@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useBatch, useBatchAction, useBatchGates, useInvalidImages, useMe, type BatchAction } from "../api/hooks";
 import { RISKS, type BatchDetail, type GatesOut, type Kind } from "../api/types";
-import { BatchStepper, StatusChip } from "../components/domain";
+import { BatchStepper, OtherCvatNotice, StatusChip } from "../components/domain";
 import type { IconName } from "../components/Icon";
 import { Page } from "../components/Layout";
 import { QueryState } from "../components/StatePanel";
@@ -273,6 +273,16 @@ function BatchDetailView({ batch }: { batch: BatchDetail }) {
           </p>
         )}
 
+        {step?.action === "push" && cvatOk && me?.cvat.url && (
+          <p className="mt-5 flex flex-wrap items-center gap-x-2 rounded-lg bg-accent-soft px-4 py-3 t-label text-accent-ink">
+            Sẽ đẩy lên CVAT đang nối: <span className="t-code">{me.cvat.url}</span>
+            {me.cvat.url.startsWith("http://") && <span>(CVAT local)</span>}· tài khoản {me.cvat.cvat_username ?? "–"}.
+            <Link to="/settings" className="underline">
+              Đổi CVAT
+            </Link>
+          </p>
+        )}
+
         {manual && batch.status === "ai_done" && <ManualTasksForm batch={batch} kinds={requiredKinds(batch)} />}
         {manual && batch.status === "in_cvat" && <ManualUploadForm batchId={batch.id} kinds={requiredKinds(batch)} />}
       </Card>
@@ -319,6 +329,7 @@ function ValidationCard({ batch }: { batch: BatchDetail }) {
 
 function CvatTasksCard({ batch }: { batch: BatchDetail }) {
   const tasks = batch.cvat_tasks;
+  const connected = useMe().data?.cvat.url;
   return (
     <Card title="Task CVAT" aside={tasks.length > 0 && <span className="t-small text-ink-3">{STATUS_META[batch.status].label} · cập nhật mỗi 30 giây</span>}>
       {tasks.length === 0 ? (
@@ -352,6 +363,11 @@ function CvatTasksCard({ batch }: { batch: BatchDetail }) {
             ))}
           </tbody>
         </table>
+      )}
+      {tasks.length > 0 && (
+        <div className="mt-3">
+          <OtherCvatNotice taskUrls={tasks.map((t) => t.url)} connected={connected} />
+        </div>
       )}
       {tasks.length > 0 && <p className="mt-3 t-small text-ink-3">Sửa mask và duyệt (Cổng D) làm trong CVAT; xong thì bấm "Lấy kết quả".</p>}
     </Card>
