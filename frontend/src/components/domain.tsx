@@ -197,3 +197,19 @@ export function BatchPicker({ batches, value, onChange }: { batches: BatchSummar
     </label>
   );
 }
+
+/** Ảnh/overlay không tải được (404): DB cloud dùng chung chỉ lưu ĐƯỜNG DẪN, file nằm trong data/ của máy đã tạo batch. */
+export function MissingImage({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-4 text-center text-white/80">
+      <Icon name="alert" size={compact ? 18 : 24} />
+      <p className={compact ? "t-caption" : "t-label"}>Không có file ảnh trên máy này</p>
+      {!compact && (
+        <p className="max-w-md t-small text-white/60">
+          Database dùng chung chỉ lưu đường dẫn; ảnh và overlay nằm trong thư mục data/ của máy đã tạo batch. Batch demo không có ảnh thật.
+          Tạo batch mới trên máy này (tải ảnh lên) để xem ảnh và đẩy lên CVAT.
+        </p>
+      )}
+    </div>
+  );
+}

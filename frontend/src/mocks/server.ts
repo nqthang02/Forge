@@ -316,7 +316,7 @@ type Body = Record<string, unknown> | unknown[] | FormData | undefined;
 type Route = [Method, RegExp, (m: string[], body: Body, q: URLSearchParams) => unknown];
 
 const routes: Route[] = [
-  ["GET", /^\/health$/, () => ({ status: "ok", contract_version: "1.2.0", allow_signup: true, cvat_allowed_hosts: ["cvat.edufun.ai", "app.cvat.ai"] })],
+  ["GET", /^\/health$/, () => ({ status: "ok", contract_version: "1.2.0", allow_signup: true, cvat_allowed_hosts: ["cvat.edufun.ai", "app.cvat.ai"], cvat_servers: ["http://localhost:8080", "https://cvat.edufun.ai", "https://app.cvat.ai"] })],
   ["POST", /^\/auth\/(login|register)$/, () => ((loggedIn = true), { ...user, cvat } satisfies User)],
   ["POST", /^\/auth\/logout$/, () => void (loggedIn = false)],
   ["GET", /^\/auth\/me$/, () => ({ ...user, cvat })],
@@ -325,9 +325,11 @@ const routes: Route[] = [
     "PUT",
     /^\/me\/cvat$/,
     (_, body) => {
-      const { url, token } = body as { url: string; token: string };
-      if (token.length < 10) fail(422, "CVAT từ chối token – kiểm tra lại access token");
-      cvat = { connected: true, url, cvat_username: "an.nguyen", token_last4: token.slice(-4), status: "ok", verified_at: new Date().toISOString() };
+      const { url, token, username, password } = body as { url: string; token?: string; username?: string; password?: string };
+      if (token !== undefined && token.length < 10) fail(422, "CVAT từ chối token – kiểm tra lại access token");
+      if (token === undefined && (!username || !password || password.length < 4)) fail(422, `CVAT ${url} không chấp nhận tên đăng nhập “${username ?? ""}” với mật khẩu vừa nhập. CVAT không cho biết sai tên hay sai mật khẩu.`);
+      const last4 = token ? token.slice(-4) : "m26w";
+      cvat = { connected: true, url, cvat_username: username ?? "an.nguyen", token_last4: last4, status: "ok", verified_at: new Date().toISOString() };
       return cvat;
     },
   ],

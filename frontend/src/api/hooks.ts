@@ -7,6 +7,7 @@ import type {
   BatchDetail,
   BatchSummary,
   Compare,
+  CvatConnectBody,
   CvatStatus,
   ExperimentName,
   Experiments,
@@ -94,7 +95,7 @@ function useSetCvat() {
 export function useConnectCvat() {
   const setCvat = useSetCvat();
   return useMutation({
-    mutationFn: (body: { url: string; token: string }) => api<CvatStatus>("/me/cvat", { method: "PUT", json: body }),
+    mutationFn: (body: CvatConnectBody) => api<CvatStatus>("/me/cvat", { method: "PUT", json: body }),
     onSuccess: setCvat,
   });
 }

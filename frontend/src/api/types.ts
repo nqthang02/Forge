@@ -23,7 +23,12 @@ export interface Health {
   contract_version: string;
   allow_signup: boolean;
   cvat_allowed_hosts: string[];
+  /** URL CVAT đầy đủ để chọn (có http://localhost:8080 khi Backend bật CVAT local). Backend cũ không có trường này. */
+  cvat_servers?: string[];
 }
+
+/** Nối CVAT: access token, hoặc tài khoản + mật khẩu (Backend tự tạo token, không lưu mật khẩu). */
+export type CvatConnectBody = { url: string; token: string } | { url: string; username: string; password: string };
 
 export interface CvatStatus {
   connected: boolean;
