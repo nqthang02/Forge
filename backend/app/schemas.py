@@ -102,6 +102,9 @@ class BatchDetail(BaseModel):
     baseline: bool
     baseline_half: Literal["H1", "H2"] | None
     escalated_all_green: bool = False  # sau khi Đo: báo động Xanh → trang Phân loại cảnh báo, lọc "cần duyệt" gồm mọi ảnh Xanh
+    # Batch thí nghiệm: số ảnh từng màu lên task Pilot, và số ảnh vẽ tay (nửa Baseline). Batch thường: = risk_counts, 0
+    risk_counts_pilot: RiskCounts | None = None
+    baseline_image_count: int = 0
     cvat_project_url: str | None = None  # project CVAT mang tên batch, chứa các task Đỏ/Vàng/Xanh (+ Baseline)
     cvat_tasks: list[CvatTaskOut]
     created_at: UtcDatetime
@@ -134,6 +137,7 @@ class ImageItem(BaseModel):
     night: bool
     in_review_sample: bool
     changed: bool | None = None
+    branch: Branch = "pilot"  # batch thí nghiệm: ảnh nửa Baseline lên task baseline (vẽ tay), không có mẫu duyệt
     overlay_url: str
 
 
@@ -194,6 +198,13 @@ class BranchMetrics(BaseModel):
     seconds_per_object: float | None
     objects: int
     annotators: list[str]
+    # Góc nhìn "ảnh đã mở" (kế hoạch giai đoạn cuối DO-04): chỉ object ở ảnh người làm đã mở; ảnh Xanh tự nhận không tính
+    images: int | None = None
+    images_touched: int | None = None
+    images_auto_accepted: int | None = None
+    objects_touched: int | None = None
+    clicks_per_object_touched: float | None = None
+    seconds_per_object_touched: float | None = None
 
 
 class RiskTime(BaseModel):
@@ -234,6 +245,12 @@ class Compare(BaseModel):
     per_class: dict[str, dict[Branch, float | None]]
     ai_vs_final: AiVsFinal | None
     measured_at: UtcDatetime
+    # Kế hoạch giai đoạn cuối (DO-04, DO-05)
+    time_saved_pct_touched: float | None = None  # time saved khi chỉ tính object ở ảnh người đã mở
+    scope: Literal["experiment_single", "normal_with_reference", "normal_no_reference"] = "experiment_single"
+    warnings: list[str] = []
+    data_quality: dict[Branch, dict] = {}
+    experiment_report: str | None = None  # tên báo cáo gộp (GET /experiments/<tên>) có chứa batch này
 
 
 # ---------- 18 ----------
@@ -326,8 +343,9 @@ class GateC(BaseModel):
     qc_mode: Literal["learned", "rule"] | None
     qc_model: str | None
     thresholds: dict[str, float]
-    counts: RiskCounts
-    sample: RiskCounts
+    counts: RiskCounts  # cả batch (AI chạy trên mọi ảnh)
+    counts_pilot: RiskCounts | None = None  # ảnh lên task Pilot (batch thí nghiệm: trừ nửa Baseline)
+    sample: RiskCounts  # mẫu duyệt Cổng D – chỉ nhánh Pilot
     errors: int
 
 
@@ -354,6 +372,51 @@ class GatesMap(BaseModel):
     B: GateB
     C: GateC
     D: GateD
+
+
+class PreflightIssue(BaseModel):
+    code: str
+    kind: Kind | None = None
+    text: str
+
+
+class PreflightCheck(BaseModel):
+    code: str
+    passed: bool
+    text: str
+
+
+class PreflightOut(BaseModel):
+    """Kiểm tra trước khi Đo (kế hoạch giai đoạn cuối DO-03): errors chặn Đo (409), warnings vẫn đo được."""
+    ok: bool
+    errors: list[PreflightIssue]
+    warnings: list[PreflightIssue]
+    checks: list[PreflightCheck]
+
+
+class ImageAiFinal(BaseModel):
+    kept: int
+    edited: int
+    deleted: int
+    added: int
+
+
+class PerImageRow(BaseModel):
+    image_id: int
+    file_name: str
+    half: Literal["H1", "H2"] | None
+    branch: Branch
+    risk: Risk | None
+    in_review_sample: bool | None
+    touched: bool
+    annotators: list[str]
+    seconds: float
+    clicks: int
+    objects: int | None
+    seconds_per_object: float | None
+    clicks_per_object: float | None
+    miou: float | None
+    ai_vs_final: ImageAiFinal | None
 
 
 class GatesOut(BaseModel):

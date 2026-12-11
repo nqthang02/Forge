@@ -2,7 +2,7 @@
   "method": "GET",
   "path": "/batches/{id}/gates",
   "request": null,
-  "note": "Cần đăng nhập (cookie m26_session). Gọi được ở mọi trạng thái batch (không 409). Cổng chưa tới trả status='pending'.",
+  "note": "Cần đăng nhập (cookie m26_session). Gọi được ở mọi trạng thái batch (không 409). Cổng chưa tới trả status='pending'. C.counts = cả batch; C.counts_pilot và C.sample, D.required_images chỉ tính nhánh Pilot.",
   "response": {
     "batch_id": 12,
     "batch_status": "in_cvat",
@@ -41,6 +41,11 @@
           "sample_green": 0.05
         },
         "counts": {
+          "red": 6,
+          "yellow": 18,
+          "green": 26
+        },
+        "counts_pilot": {
           "red": 6,
           "yellow": 18,
           "green": 26

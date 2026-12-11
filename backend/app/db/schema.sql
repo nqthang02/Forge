@@ -175,3 +175,8 @@ CREATE TABLE IF NOT EXISTS image_ai_final (
 ALTER TABLE batches ADD COLUMN IF NOT EXISTS cvat_project_id int NULL;
 ALTER TABLE batches ADD COLUMN IF NOT EXISTS cvat_project_url text NULL;
 ALTER TABLE cvat_tasks ADD COLUMN IF NOT EXISTS annotations_imported bool NOT NULL DEFAULT false;
+
+-- 11/12 giai đoạn cuối: chất lượng dữ liệu đo (theo nhánh), mIoU nhãn cuối theo ảnh
+ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS data_quality jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE images ADD COLUMN IF NOT EXISTS miou_final real NULL;
+ALTER TABLE images ADD COLUMN IF NOT EXISTS objects_final int NULL;

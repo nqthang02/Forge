@@ -2,7 +2,7 @@
   "method": "GET",
   "path": "/metrics/compare?batch_id=3",
   "request": null,
-  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Cần status measured. baseline_source: this_batch (batch thí nghiệm) | reference (lấy mốc từ batch thí nghiệm gần nhất của chính người dùng) | null. miou null khi không có GT. ai_vs_final null khi Pipeline không có hàm compare_ai_final (chạy thật). approx=true: Pipeline giả, đếm theo IoU box (ghi 'số xấp xỉ'); false: so mask thật. green_alert/escalated_all_green=true → lỗi mẫu Xanh > 5%: hiện 'Mẫu Xanh lỗi quá 5% – duyệt toàn bộ ảnh Xanh' (ảnh Xanh có lỗi không được tự nhận vào dataset).",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Cần status measured. baseline_source: this_batch (batch thí nghiệm) | reference (lấy mốc từ batch thí nghiệm gần nhất của chính người dùng) | null. miou null khi không có GT. ai_vs_final null khi Pipeline không có hàm compare_ai_final (chạy thật). approx=true: Pipeline giả, đếm theo IoU box (ghi 'số xấp xỉ'); false: so mask thật. green_alert/escalated_all_green=true → lỗi mẫu Xanh > 5%: hiện 'Mẫu Xanh lỗi quá 5% – duyệt toàn bộ ảnh Xanh' (ảnh Xanh có lỗi không được tự nhận vào dataset). Bản 11/12: *_touched = chỉ object ở ảnh người làm đã mở (ảnh Xanh tự nhận không tính) – hiện cạnh số chính; scope + warnings: băng cảnh báo phạm vi; data_quality theo nhánh: khung Nguồn số liệu; experiment_report: tên báo cáo gộp (GET /experiments/<tên>) hoặc null.",
   "response": {
     "batch_id": 3,
     "model_version": "v0",
@@ -20,7 +20,13 @@
         "annotators": [
           "A",
           "B"
-        ]
+        ],
+        "images": 25,
+        "images_touched": 25,
+        "images_auto_accepted": 0,
+        "objects_touched": 380,
+        "clicks_per_object_touched": 24.5,
+        "seconds_per_object_touched": 41.2
       },
       "pilot": {
         "miou": 0.74,
@@ -30,10 +36,17 @@
         "annotators": [
           "A",
           "B"
-        ]
+        ],
+        "images": 25,
+        "images_touched": 19,
+        "images_auto_accepted": 6,
+        "objects_touched": 301,
+        "clicks_per_object_touched": 7.9,
+        "seconds_per_object_touched": 19.3
       }
     },
     "time_saved_pct": 64.1,
+    "time_saved_pct_touched": 53.2,
     "pilot_by_risk": {
       "red": {
         "seconds_per_object": 22.0
@@ -84,7 +97,59 @@
       "escalated_all_green": false,
       "approx": false
     },
-    "measured_at": "2026-12-11T15:00:00Z"
+    "measured_at": "2026-12-11T15:00:00Z",
+    "scope": "experiment_single",
+    "warnings": [
+      "Batch đơn: Baseline và Pilot làm trên hai nửa ảnh khác nhau – số công bằng nằm ở báo cáo thí nghiệm gộp"
+    ],
+    "data_quality": {
+      "pilot": {
+        "tasks": [
+          "pilot_red",
+          "pilot_yellow",
+          "pilot_green"
+        ],
+        "jobs_total": 3,
+        "jobs_accepted": 3,
+        "events_total": 1840,
+        "events_client": 1512,
+        "annotators": [
+          "A"
+        ],
+        "images": 25,
+        "images_touched": 19,
+        "images_auto_accepted": 6,
+        "objects_touched": 301,
+        "frames_unmapped": 0,
+        "images_without_events": [],
+        "images_without_events_count": 0,
+        "idle_gap_s": 60.0,
+        "click_rule": "thao tác sửa nhãn phía client (tạo/sửa/xoá/vẽ/gộp/tách); không tính load/zoom/chuyển ảnh/lưu",
+        "preflight_warnings": []
+      },
+      "baseline": {
+        "tasks": [
+          "baseline"
+        ],
+        "jobs_total": 1,
+        "jobs_accepted": 1,
+        "events_total": 1840,
+        "events_client": 1512,
+        "annotators": [
+          "A"
+        ],
+        "images": 25,
+        "images_touched": 25,
+        "images_auto_accepted": 0,
+        "objects_touched": 380,
+        "frames_unmapped": 0,
+        "images_without_events": [],
+        "images_without_events_count": 0,
+        "idle_gap_s": 60.0,
+        "click_rule": "thao tác sửa nhãn phía client (tạo/sửa/xoá/vẽ/gộp/tách); không tính load/zoom/chuyển ảnh/lưu"
+      }
+    },
+    "experiment_report": "experiment_exp1"
   },
   "response_alt": {
     "note": "Batch thường (không Baseline), chưa có batch thí nghiệm nào đã đo",

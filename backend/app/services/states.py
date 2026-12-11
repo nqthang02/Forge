@@ -14,9 +14,11 @@ ALLOWED: dict[str, set[str]] = {
     "cvat_url": {"in_cvat", "results_pulled", "measured"},
     "push": {"ai_done"},
     "manual_tasks": {"ai_done"},
-    "pull": {"in_cvat"},
-    "upload": {"in_cvat"},
-    "measure": {"results_pulled"},
+    # SRS 4.2: lấy lại / upload lại / đo lại được (ghi đè); lấy lại khi đã đo → xoá số đo, về results_pulled
+    "pull": {"in_cvat", "results_pulled", "measured"},
+    "upload": {"in_cvat", "results_pulled", "measured"},
+    "measure": {"results_pulled", "measured"},
+    "preflight": {"results_pulled", "measured"},
     "compare": {"measured"},
 }
 

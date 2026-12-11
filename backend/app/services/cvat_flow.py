@@ -11,7 +11,7 @@ import json
 
 from m26pipeline.types import RLE, ImageQC, MaskResult
 
-from app.db import repo_batches, repo_cvat
+from app.db import repo_batches, repo_cvat, repo_metrics
 from app.errors import BadGateway, Conflict, Invalid, NotFound, TooLarge
 from app.services import cvat_client, cvat_conn, pipeline, states, storage
 from app.services.cvat_client import CvatAuthError
@@ -195,6 +195,14 @@ def frame_url(conn, img: dict, batch: dict, branch: str) -> str:
 MAX_UPLOAD = 50 * 1024 * 1024  # SEC-09
 
 
+def _invalidate_measure(conn, batch: dict) -> None:
+    """File kết quả sắp bị thay → số đo cũ không còn khớp: xoá số đo, batch về results_pulled (SRS 4.2)."""
+    if batch["status"] == "measured":
+        repo_metrics.clear(conn, batch["id"])
+        states.set_status(conn, batch["id"], "results_pulled")
+        batch["status"] = "results_pulled"
+
+
 def _finish_if_complete(conn, batch: dict) -> list[str]:
     tasks = repo_cvat.list_for_batch(conn, batch["id"])
     done = sorted(t["kind"] for t in tasks if t["export_path"] and t["events_path"])
@@ -207,6 +215,7 @@ def pull(conn, batch: dict, user_id: int) -> None:
     """Endpoint 13: export nhãn cuối + log sự kiện của từng task về data/cvat_exports/<batch>/."""
     states.require(batch, "pull")
     client = cvat_client.for_user(conn, user_id)
+    _invalidate_measure(conn, batch)
     try:
         for t in repo_cvat.list_for_batch(conn, batch["id"]):
             ann, ev = storage.export_paths(batch["id"], t["kind"])
@@ -252,6 +261,7 @@ def store_upload(conn, batch: dict, kind: str, annotations: bytes, events: bytes
     if repo_cvat.get(conn, batch["id"], kind) is None:
         raise Invalid(f"Batch này không có task loại {kind}")
     coco, ev = _parse_annotations(annotations), _parse_events(events)
+    _invalidate_measure(conn, batch)
     ann_p, ev_p = storage.export_paths(batch["id"], kind)
     ann_p.write_text(json.dumps(coco), encoding="utf-8")
     ev_p.write_text(json.dumps(ev), encoding="utf-8")

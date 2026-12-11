@@ -39,7 +39,10 @@ def test_gate_b_counts_saved_and_gates_lifecycle(client, db, make_split, fake_on
     g3 = auth_client.get(f"/batches/{bid}/gates").json()["gates"]
     assert g3["D"]["status"] == "running" and g3["D"]["jobs"]["total"] >= 1
 
-    # 4. Kéo & Đo: D done, mỗi ảnh có ai_vs_final (UX-09)
+    # 4. Kéo & Đo: D done, mỗi ảnh có ai_vs_final (UX-09). Log có thao tác (preflight chặn log rỗng)
+    for t in auth_client.get(f"/batches/{bid}").json()["cvat_tasks"]:
+        fake_cvat.exports[t["kind"]] = (None, [{"job_id": 1, "frame": 0, "user": "A", "timestamp": ts, "type": "click"}
+                                               for ts in (0, 5, 9)])
     assert auth_client.post(f"/batches/{bid}/cvat/pull").status_code == 200
     # Sửa nhẹ 1 annotation ở một task pilot để chắc chắn có changed=True
     for task in fake_cvat.tasks.values():
@@ -80,3 +83,26 @@ def test_gate_b_counts_saved_and_gates_lifecycle(client, db, make_split, fake_on
     ch_false = auth_client.get(f"/batches/{bid}/images?changed=false").json()["items"]
     assert all(x["changed"] is True for x in ch_true)
     assert all(x["changed"] is False for x in ch_false)
+
+
+def test_experiment_batch_counts_only_pilot_half(client, db, make_split, fake_on, fake_cvat, connect_cvat,
+                                                 pipeline_not_ready):
+    """DO-09: batch thí nghiệm – mẫu duyệt / Cổng D / tab cần duyệt chỉ tính nhánh Pilot (nửa Baseline vẽ tay)."""
+    make_split("experiment", [f"ex{i:02d}.jpg" for i in range(10)])
+    bid = client.post("/batches", json={"name": "exp", "split": "experiment", "baseline_half": "H1"}).json()["id"]
+    client.post(f"/batches/{bid}/run")
+    db.execute("update images set in_review_sample = true where batch_id = %s and valid", (bid,))  # mọi ảnh "mẫu"
+    imgs = db.execute("select * from images where batch_id = %s and valid", (bid,)).fetchall()
+    pilot = [i for i in imgs if i["half"] != "H1"]
+    d = client.get(f"/batches/{bid}").json()
+    assert sum(d["risk_counts"].values()) == len(imgs)
+    assert sum(d["risk_counts_pilot"].values()) == len(pilot) and d["baseline_image_count"] == len(imgs) - len(pilot)
+    assert d["sample_counts"] == {"yellow": sum(i["risk"] == "yellow" for i in pilot),
+                                  "green": sum(i["risk"] == "green" for i in pilot)}
+    g = client.get(f"/batches/{bid}/gates").json()["gates"]
+    assert g["C"]["counts_pilot"] == d["risk_counts_pilot"] and g["D"]["required_images"] == len(pilot)
+    page = client.get(f"/batches/{bid}/images?sample=true&size=100").json()
+    assert page["total"] == len(pilot) and all(it["branch"] == "pilot" for it in page["items"])
+    base = client.get(f"/batches/{bid}/images?branch=baseline&size=100").json()
+    assert base["total"] == len(imgs) - len(pilot) and not any(it["in_review_sample"] for it in base["items"])
+

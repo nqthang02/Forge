@@ -9,8 +9,10 @@ from app.auth import CurrentUser
 from app.db import repo_batches, repo_images, repo_metrics
 from app.db.session import Conn
 from app.errors import Invalid, TooLarge
-from app.schemas import BatchCreate, BatchDetail, BatchSummary, GatesOut, ImagePage, InvalidImage, StatusOut
-from app.services import batches, cvat_flow, gates, measure, runner, states, uploads
+from app.schemas import (
+    BatchCreate, BatchDetail, BatchSummary, GatesOut, ImagePage, InvalidImage, PreflightOut, StatusOut,
+)
+from app.services import batches, cvat_flow, gates, measure, measure_quality, runner, states, uploads
 
 router = APIRouter(prefix="/batches", tags=["batches"])
 
@@ -87,14 +89,24 @@ def images(
     risk: Literal["red", "yellow", "green"] | None = None,
     sample: bool | None = None,
     changed: bool | None = None,
+    branch: Literal["pilot", "baseline"] | None = None,
     page: int = Query(1, ge=1),
     size: int = Query(24, ge=1, le=100),
 ):
     states.require(repo_batches.get_owned(conn, batch_id, user["id"]), "images")
     total, items = repo_images.page(
-        conn, batch_id, risk, sample, page, size, repo_metrics.escalated(conn, batch_id), changed=changed
+        conn, batch_id, risk, sample, page, size, repo_metrics.escalated(conn, batch_id), changed=changed,
+        branch=branch,
     )
     return {"total": total, "page": page, "size": size, "items": items}
+
+
+@router.get("/{batch_id}/measure/preflight", response_model=PreflightOut)
+def measure_preflight(batch_id: int, user: CurrentUser, conn: Conn):
+    """Kiểm tra trước khi Đo: lỗi chặn Đo (409), cảnh báo vẫn đo và được ghi vào báo cáo."""
+    batch = repo_batches.get_owned(conn, batch_id, user["id"])
+    states.require(batch, "preflight")
+    return measure_quality.preflight(conn, batch)
 
 
 @router.post("/{batch_id}/measure", response_model=StatusOut)
