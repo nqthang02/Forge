@@ -1,12 +1,15 @@
 // Khung "Tạo batch mới" (FR-F03): nguồn ảnh = tập split | tải ảnh lên | thư mục trên server.
 // Backend chạy Cổng A ngay trong request → hiện số hợp lệ / bị loại và lý do.
 import { useState, type FormEvent } from "react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
 import { useCreateBatch, useInvalidImages } from "../api/hooks";
 import { SPLITS, type BatchDetail, type Half, type Split } from "../api/types";
 import { Icon } from "../components/Icon";
 import { Button, ButtonLink, Card, Field, FormError, Segmented, inputClass } from "../components/ui";
 import { INVALID_REASON, SPLIT_LABEL } from "../labels";
 import { fmtInt } from "../lib/format";
+import { DUR, EASE_OUT } from "../lib/motion";
 
 type Source = "split" | "upload" | "dir";
 
@@ -38,8 +41,6 @@ export function CreateBatchPanel({ onClose }: { onClose: () => void }) {
   const [half, setHalf] = useState<Half>("H1");
   const [localError, setLocalError] = useState<string | null>(null);
 
-  if (create.data) return <CreatedResult batch={create.data} onAgain={() => create.reset()} />;
-
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const experiment = { baseline, baseline_half: half };
@@ -61,105 +62,128 @@ export function CreateBatchPanel({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Card className="w-[420px] shrink-0">
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <div>
-          <h2 className="t-title">Tạo batch mới</h2>
-          <p className="t-small text-ink-2">Ảnh được kiểm tra (Cổng A) ngay khi tạo</p>
-        </div>
-
-        <Field label="Tên batch">
-          <input className={inputClass} required maxLength={100} placeholder="vd. lo-12-08" value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-
-        <div className="flex flex-col gap-1.5">
-          <span className="t-label">Nguồn ảnh</span>
-          <Segmented<Source>
-            value={source}
-            onChange={setSource}
-            options={[
-              { value: "split", label: "Tập BDD100K" },
-              { value: "upload", label: "Tải ảnh lên" },
-              { value: "dir", label: "Thư mục server" },
-            ]}
-          />
-        </div>
-
-        {source === "split" && (
-          <Field label="Tập dữ liệu (split)">
-            <select
-              className={inputClass}
-              value={split}
-              onChange={(e) => {
-                const next = e.target.value as Split;
-                setSplit(next);
-                setBaseline(next === "experiment");
-              }}
-            >
-              {SPLITS.map((s) => (
-                <option key={s} value={s}>
-                  {SPLIT_LABEL[s]}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-
-        {source === "upload" && (
-          <label className="flex cursor-pointer items-center gap-3 rounded-[10px] border-[1.5px] border-dashed border-accent bg-accent-soft px-3.5 py-3">
-            <span className="grid size-9 place-items-center rounded-lg bg-surface text-accent">
-              <Icon name="upload" />
-            </span>
-            <span className="flex flex-col">
-              <span className="t-body font-medium">{files.length ? `${files.length} ảnh đã chọn` : "Chọn ảnh từ máy"}</span>
-              <span className="t-small text-ink-2">JPG/PNG · tối đa {MAX_FILES} ảnh, {MAX_MB} MB/ảnh</span>
-            </span>
-            <input
-              type="file"
-              multiple
-              accept=".jpg,.jpeg,.png"
-              className="sr-only"
-              onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
-            />
-          </label>
-        )}
-
-        {source === "dir" && (
-          <Field label="Thư mục ảnh" hint="Tên thư mục con trong data/import/ trên server (M26_IMPORT_ROOT)">
-            <input className={`${inputClass} font-mono`} required placeholder="lo-12-08" value={dir} onChange={(e) => setDir(e.target.value)} />
-          </Field>
-        )}
-
-        <div className="flex flex-col gap-2.5 rounded-[10px] border border-line bg-sunken p-3">
-          <label className="flex items-center gap-2 t-label">
-            <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={baseline} onChange={(e) => setBaseline(e.target.checked)} />
-            Batch thí nghiệm (có Baseline)
-          </label>
-          {baseline && (
-            <div className="flex items-center gap-3">
-              <span className="t-small text-ink-2">Nửa làm Baseline (vẽ tay)</span>
-              <div className="w-32">
-                <Segmented<Half> value={half} onChange={setHalf} options={[{ value: "H1", label: "H1" }, { value: "H2", label: "H2" }]} />
-              </div>
+    <m.div
+      initial={{ opacity: 0, height: 0 }}
+      animate={{ opacity: 1, height: "auto" }}
+      exit={{ opacity: 0, height: 0 }}
+      transition={{ duration: DUR.base, ease: EASE_OUT }}
+      className="shrink-0 overflow-hidden"
+    >
+      {create.data ? (
+        <CreatedResult batch={create.data} onAgain={() => create.reset()} />
+      ) : (
+        <Card className="w-[420px] shrink-0">
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <div>
+              <h2 className="t-title">Tạo batch mới</h2>
+              <p className="t-small text-ink-2">Ảnh được kiểm tra (Cổng A) ngay khi tạo</p>
             </div>
-          )}
-          <p className="t-small text-ink-3">
-            Nửa Baseline vào task <code>baseline</code>, nửa còn lại vào task Pilot. Batch thường chỉ chạy Pilot.
-          </p>
-        </div>
 
-        <FormError error={localError ? new Error(localError) : create.error} />
+            <Field label="Tên batch">
+              <input className={inputClass} required maxLength={100} placeholder="vd. lo-12-08" value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
 
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Hủy
-          </Button>
-          <Button type="submit" variant="primary" loading={create.isPending}>
-            Tạo batch & kiểm tra
-          </Button>
-        </div>
-      </form>
-    </Card>
+            <div className="flex flex-col gap-1.5">
+              <span className="t-label">Nguồn ảnh</span>
+              <Segmented<Source>
+                value={source}
+                onChange={setSource}
+                options={[
+                  { value: "split", label: "Tập BDD100K" },
+                  { value: "upload", label: "Tải ảnh lên" },
+                  { value: "dir", label: "Thư mục server" },
+                ]}
+              />
+            </div>
+
+            {source === "split" && (
+              <Field label="Tập dữ liệu (split)">
+                <select
+                  className={inputClass}
+                  value={split}
+                  onChange={(e) => {
+                    const next = e.target.value as Split;
+                    setSplit(next);
+                    setBaseline(next === "experiment");
+                  }}
+                >
+                  {SPLITS.map((s) => (
+                    <option key={s} value={s}>
+                      {SPLIT_LABEL[s]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+
+            {source === "upload" && (
+              <label className="flex cursor-pointer items-center gap-3 rounded-[10px] border-[1.5px] border-dashed border-accent bg-accent-soft px-3.5 py-3">
+                <span className="grid size-9 place-items-center rounded-lg bg-surface text-accent">
+                  <Icon name="upload" />
+                </span>
+                <span className="flex flex-col">
+                  <span className="t-body font-medium">{files.length ? `${files.length} ảnh đã chọn` : "Chọn ảnh từ máy"}</span>
+                  <span className="t-small text-ink-2">JPG/PNG · tối đa {MAX_FILES} ảnh, {MAX_MB} MB/ảnh</span>
+                </span>
+                <input
+                  type="file"
+                  multiple
+                  accept=".jpg,.jpeg,.png"
+                  className="sr-only"
+                  onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+                />
+              </label>
+            )}
+
+            {source === "dir" && (
+              <Field label="Thư mục ảnh" hint="Tên thư mục con trong data/import/ trên server (M26_IMPORT_ROOT)">
+                <input className={`${inputClass} font-mono`} required placeholder="lo-12-08" value={dir} onChange={(e) => setDir(e.target.value)} />
+              </Field>
+            )}
+
+            <div className="flex flex-col gap-2.5 rounded-[10px] border border-line bg-sunken p-3">
+              <label className="flex items-center gap-2 t-label">
+                <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={baseline} onChange={(e) => setBaseline(e.target.checked)} />
+                Batch thí nghiệm (có Baseline)
+              </label>
+              <AnimatePresence initial={false}>
+                {baseline && (
+                  <m.div
+                    key="baseline-half"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: DUR.base, ease: EASE_OUT }}
+                    className="overflow-hidden"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="t-small text-ink-2">Nửa làm Baseline (vẽ tay)</span>
+                      <div className="w-32">
+                        <Segmented<Half> value={half} onChange={setHalf} options={[{ value: "H1", label: "H1" }, { value: "H2", label: "H2" }]} />
+                      </div>
+                    </div>
+                  </m.div>
+                )}
+              </AnimatePresence>
+              <p className="t-small text-ink-3">
+                Nửa Baseline vào task <code>baseline</code>, nửa còn lại vào task Pilot. Batch thường chỉ chạy Pilot.
+              </p>
+            </div>
+
+            <FormError error={localError ? new Error(localError) : create.error} />
+
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={onClose}>
+                Hủy
+              </Button>
+              <Button type="submit" variant="primary" loading={create.isPending}>
+                Tạo batch & kiểm tra
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+    </m.div>
   );
 }
 

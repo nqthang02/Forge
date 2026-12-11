@@ -43,3 +43,7 @@ def set_export(conn, batch_id: int, kind: str, export_path: str, events_path: st
         "update cvat_tasks set export_path = %s, events_path = %s where batch_id = %s and kind = %s",
         (export_path, events_path, batch_id, kind),
     )
+
+
+def mark_imported(conn, batch_id: int, kind: str) -> None:
+    conn.execute("update cvat_tasks set annotations_imported = true where batch_id = %s and kind = %s", (batch_id, kind))

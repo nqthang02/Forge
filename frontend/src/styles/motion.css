@@ -1,0 +1,104 @@
+/* Animations, Skeleton Shimmer & Hover Micro-interactions (Mercury Motion Tokens) */
+@keyframes m26FadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes m26PopIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes m26Shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* Thẻ thuật ngữ được mở từ link InfoTip (#thuat-ngu-<key>): nháy viền 1,6 giây */
+@keyframes m26Flash {
+  0%,
+  60% {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.anim-fade-up {
+  animation: m26FadeUp var(--dur-slow) var(--ease-out) both;
+}
+
+.anim-pop {
+  animation: m26PopIn var(--dur-base) var(--ease-out) both;
+}
+
+.anim-flash {
+  animation: m26Flash 1.6s var(--ease-out);
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--sunken) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: m26Shimmer 1.4s var(--ease-in-out) infinite;
+}
+
+.card-hover {
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+.card-hover:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.row-hover {
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.row-hover:hover {
+  background-color: var(--sunken);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade-up,
+  .anim-pop,
+  .anim-flash,
+  .skeleton {
+    animation: none !important;
+  }
+  .card-hover,
+  .row-hover {
+    transition: none !important;
+  }
+  .card-hover:hover {
+    transform: none;
+  }
+}
+
+/* Ngăn kéo điều hướng < LG (12/12) */
+@keyframes m26DrawerIn { from { transform: translateX(-100%); } to { transform: none; } }
+.drawer-in { animation: m26DrawerIn var(--dur-slow) var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .drawer-in { animation: none; } }

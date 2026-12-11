@@ -1,21 +1,24 @@
 // Thành phần cơ bản theo hệ "Labelpilot v3" (Figma: Button v3, Chip v3, Field, StatCell).
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Link, type LinkProps } from "react-router-dom";
+import * as m from "motion/react-m";
 import type { Tone } from "../labels";
+import { DUR, EASE_OUT } from "../lib/motion";
 import { Icon, type IconName } from "./Icon";
+import { CountUp } from "./motion";
 
 // ---------- Button ----------
 type Variant = "primary" | "secondary" | "ghost";
 
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-accent text-on-accent shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(16,24,40,0.12)] hover:bg-accent-ink",
-  secondary: "bg-surface text-ink border border-line shadow-card hover:border-line-strong hover:bg-sunken",
+  primary: "bg-accent text-on-accent shadow-accent hover:brightness-110",
+  secondary: "bg-surface text-ink border border-line-strong hover:bg-sunken",
   ghost: "text-ink-2 hover:bg-surface-2",
 };
 
 export const buttonClass = (variant: Variant = "secondary", extra = "") =>
-  `inline-flex items-center justify-center gap-[7px] rounded-[9px] px-3.5 py-[7px] t-body font-medium whitespace-nowrap transition-all duration-150
-   active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]} ${extra}`;
+  `inline-flex items-center justify-center gap-[7px] rounded-lg px-3.5 py-2 t-body font-medium whitespace-nowrap transition-all duration-150
+   active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]} ${extra}`;
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
@@ -24,18 +27,39 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export function Button({ variant, icon, loading, className, children, disabled, type = "button", ...rest }: ButtonProps) {
+  const isArrow = icon === "arrow-right";
+  const extra = [isArrow ? "group" : "", className ?? ""].filter(Boolean).join(" ");
+  const iconClass = [
+    loading ? "animate-spin motion-reduce:animate-none" : "",
+    isArrow && !loading ? "transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <button type={type} className={buttonClass(variant, className)} disabled={disabled || loading} {...rest}>
-      {icon && <Icon name={loading ? "refresh" : icon} className={loading ? "animate-spin" : ""} />}
+    <button
+      type={type}
+      className={buttonClass(variant, extra)}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...rest}
+    >
+      {icon && <Icon name={loading ? "refresh" : icon} className={iconClass} />}
       {children}
     </button>
   );
 }
 
 export function ButtonLink({ variant, icon, className, children, ...rest }: LinkProps & { variant?: Variant; icon?: IconName }) {
+  const isArrow = icon === "arrow-right";
+  const extra = [isArrow ? "group" : "", className ?? ""].filter(Boolean).join(" ");
   return (
-    <Link className={buttonClass(variant, className)} {...rest}>
-      {icon && <Icon name={icon} />}
+    <Link className={buttonClass(variant, extra)} {...rest}>
+      {icon && (
+        <Icon
+          name={icon}
+          className={isArrow ? "transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none" : ""}
+        />
+      )}
       {children}
     </Link>
   );
@@ -68,31 +92,126 @@ export function Chip({ tone = "neutral", dot = true, children }: { tone?: Tone; 
 }
 
 // ---------- Card ----------
+export interface CardMenuItem {
+  label: string;
+  onSelect?: () => void;
+  to?: string;
+}
+
+/** Thẻ chung. Header: tiêu đề + `aside` (1 nhãn/nút ngắn, tự xuống dòng khi chật) + nút ⋯ (`menu`).
+ *  `meta`: dòng phụ dưới tiêu đề cho dữ liệu dài. `divider`: vạch ngăn dưới header (thẻ biểu đồ).
+ *  `fill`: cao bằng ô lưới (các thẻ cùng hàng cao bằng nhau), thân thẻ giãn theo. */
 export function Card({
   title,
   aside,
+  meta,
+  menu,
+  divider = false,
+  fill = false,
   hoverable = false,
   className = "",
+  bodyClassName = "",
   children,
 }: {
   title?: ReactNode;
   aside?: ReactNode;
+  meta?: ReactNode;
+  menu?: CardMenuItem[];
+  divider?: boolean;
+  fill?: boolean;
   hoverable?: boolean;
   className?: string;
+  bodyClassName?: string;
   children: ReactNode;
 }) {
+  const hasHeader = Boolean(title || aside || menu?.length);
   return (
     <section
-      className={`rounded-[14px] border border-line bg-surface px-5 pb-5 pt-[18px] ${hoverable ? "card-hover" : ""} ${className}`}
+      className={`min-w-0 rounded-[14px] border border-line bg-surface ${fill ? "flex h-full flex-col" : ""} ${
+        hoverable ? "card-hover" : ""
+      } ${className}`}
     >
-      {(title || aside) && (
-        <header className="mb-3.5 flex items-center gap-2">
-          <h2 className="flex-1 t-h3">{title}</h2>
-          {aside}
+      {hasHeader && (
+        <header className={`flex items-start gap-3 px-5 pt-[18px] ${divider ? "border-b border-line pb-3.5" : "pb-3.5"}`}>
+          <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-1.5">
+            <div className="min-w-0 flex-1 basis-[12rem]">
+              <h2 className="t-h3 [overflow-wrap:anywhere]">{title}</h2>
+              {meta && <div className="mt-0.5 truncate t-small text-ink-3">{meta}</div>}
+            </div>
+            {aside && <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1">{aside}</div>}
+          </div>
+          {menu && menu.length > 0 && <CardMenu items={menu} />}
         </header>
       )}
-      {children}
+      <div className={`min-w-0 px-5 pb-5 ${hasHeader && divider ? "pt-4" : hasHeader ? "" : "pt-[18px]"} ${fill ? "flex flex-1 flex-col" : ""} ${bodyClassName}`}>
+        {children}
+      </div>
     </section>
+  );
+}
+
+function CardMenu({ items }: { items: CardMenuItem[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative -mr-1.5 -mt-1">
+      <button
+        type="button"
+        aria-label="Tuỳ chọn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className="grid size-8 place-items-center rounded-lg text-ink-2 transition hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        <span aria-hidden className="flex gap-[3px]">
+          <span className="size-1 rounded-full bg-current" />
+          <span className="size-1 rounded-full bg-current" />
+          <span className="size-1 rounded-full bg-current" />
+        </span>
+      </button>
+      {open && (
+        <div
+          id={id}
+          role="menu"
+          className="anim-pop absolute right-0 top-9 z-20 min-w-44 rounded-xl border border-line bg-surface p-1 shadow-md"
+        >
+          {items.map((it) =>
+            it.to ? (
+              <Link key={it.label} role="menuitem" to={it.to} onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 t-body hover:bg-surface-2">
+                {it.label}
+              </Link>
+            ) : (
+              <button
+                key={it.label}
+                role="menuitem"
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  it.onSelect?.();
+                }}
+                className="block w-full rounded-lg px-3 py-2 text-left t-body hover:bg-surface-2"
+              >
+                {it.label}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -115,26 +234,47 @@ export function Meter({
   if (!hasThresholds) {
     return (
       <div className={`h-1.5 overflow-hidden rounded-[3px] bg-surface-2 ${className}`}>
-        <div className={`h-full rounded-[3px] transition-[width] duration-300 ${TONE_BG[tone]}`} style={{ width: `${pct}%` }} />
+        <m.div
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: DUR.slow, ease: EASE_OUT }}
+          className={`h-full origin-left rounded-[3px] transition-[width] duration-300 ${TONE_BG[tone]}`}
+          style={{ width: `${pct}%` }}
+        />
       </div>
     );
   }
   const rPct = Math.max(0, Math.min(100, redBelow * 100));
   const gPct = Math.max(rPct, Math.min(100, greenFrom * 100));
+  const zone = value < redBelow ? "Đỏ" : value >= greenFrom ? "Xanh" : "Vàng";
+  // Ba vùng Đỏ / Vàng / Xanh theo ngưỡng Cổng C + kim chỉ vị trí điểm: nhìn là biết điểm rơi vào vùng nào.
   return (
     <div
-      className={`relative h-2 overflow-hidden rounded-[4px] bg-surface-2 ${className}`}
-      title={`Ngưỡng Đỏ < ${redBelow.toFixed(2)} · Xanh ≥ ${greenFrom.toFixed(2)}`}
+      className={`relative h-3 ${className}`}
+      role="meter"
+      aria-valuemin={0}
+      aria-valuemax={1}
+      aria-valuenow={value}
+      aria-label={`Điểm ${value.toFixed(2)} – vùng ${zone}`}
+      title={`Điểm ${value.toFixed(2)} → vùng ${zone} (Đỏ < ${redBelow.toFixed(2)} · Xanh ≥ ${greenFrom.toFixed(2)})`}
     >
-      <div className="absolute inset-y-0 left-0 bg-red-soft/80" style={{ width: `${rPct}%` }} />
-      <div className="absolute inset-y-0 bg-yellow-soft/80" style={{ left: `${rPct}%`, width: `${gPct - rPct}%` }} />
-      <div className="absolute inset-y-0 right-0 bg-green-soft/80" style={{ left: `${gPct}%` }} />
-      <div
-        className={`relative h-full rounded-[3px] transition-[width] duration-300 ${TONE_BG[tone]}`}
-        style={{ width: `${pct}%` }}
+      <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full">
+        <m.div
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: DUR.slow, ease: EASE_OUT }}
+          className="flex h-full w-full origin-left gap-[2px]"
+        >
+          <span className={`h-full bg-red ${tone === "red" ? "opacity-70" : "opacity-25"}`} style={{ width: `${rPct}%` }} />
+          <span className={`h-full bg-yellow ${tone === "yellow" ? "opacity-70" : "opacity-25"}`} style={{ width: `${gPct - rPct}%` }} />
+          <span className={`h-full flex-1 bg-green ${tone === "green" ? "opacity-70" : "opacity-25"}`} />
+        </m.div>
+      </div>
+      <span
+        aria-hidden
+        className={`absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface shadow-sm transition-[left] duration-300 ${TONE_BG[tone]}`}
+        style={{ left: `${Math.min(Math.max(pct, 3), 97)}%` }}
       />
-      <span className="absolute inset-y-0 w-[2px] bg-red/80" style={{ left: `${rPct}%` }} />
-      <span className="absolute inset-y-0 w-[2px] bg-green/80" style={{ left: `${gPct}%` }} />
     </div>
   );
 }
@@ -190,7 +330,7 @@ export function SkeletonGrid({ count = 6 }: { count?: number }) {
 
 export function SkeletonPage() {
   return (
-    <div className="anim-fade-up flex flex-1 flex-col gap-5 px-8 pb-7 pt-6">
+    <div className="flex flex-1 flex-col gap-5 px-8 pb-7 pt-6">
       <div className="flex flex-col gap-2">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-4 w-96 max-w-full" />
@@ -205,12 +345,35 @@ export function SkeletonPage() {
 }
 
 // ---------- Ô số (StatCell) ----------
-export function StatCell({ label, value, unit, delta }: { label: string; value: ReactNode; unit?: string; delta?: ReactNode }) {
+export interface StatNumeric {
+  value: number | null;
+  format: (n: number) => string;
+  duration?: number;
+}
+
+export function StatCell({
+  label,
+  value,
+  numeric,
+  unit,
+  delta,
+}: {
+  label: string;
+  value?: ReactNode;
+  numeric?: StatNumeric;
+  unit?: string;
+  delta?: ReactNode;
+}) {
+  const content = numeric ? (
+    <CountUp value={numeric.value} format={numeric.format} duration={numeric.duration} />
+  ) : (
+    value
+  );
   return (
     <div className="relative flex min-w-0 flex-1 flex-col items-start gap-2 px-5 py-[18px]">
       <p className="t-small text-ink-2">{label}</p>
       <p className="flex items-baseline gap-2">
-        <span className="t-stat tabular-nums">{value}</span>
+        <span className="t-stat tabular-nums">{content}</span>
         {unit && <span className="t-small text-ink-3">{unit}</span>}
       </p>
       {delta}
@@ -250,21 +413,38 @@ interface SegmentedProps<T extends string> {
 }
 
 export function Segmented<T extends string>({ value, options, onChange }: SegmentedProps<T>) {
+  const id = useId();
+  const layoutId = `seg-${id}`;
   return (
     <div className="flex gap-0.5 rounded-[9px] bg-surface-2 p-[3px]">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          className={`flex flex-1 items-center justify-center gap-1.5 rounded-[7px] py-1.5 t-label transition ${
-            value === o.value ? "bg-surface text-ink shadow-[0_1px_3px_rgba(15,23,41,0.12)]" : "text-ink-3 hover:text-ink"
-          }`}
-        >
-          {o.icon && <Icon name={o.icon} size={15} />}
-          {o.label}
-        </button>
-      ))}
+      {options.map((o) => {
+        const active = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(o.value)}
+            className={`relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 py-1.5 t-label transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 ${
+              active ? "text-ink" : "text-ink-3 hover:text-ink"
+            }`}
+          >
+            {active && (
+              <m.span
+                layoutId={layoutId}
+                data-layout-id={layoutId}
+                aria-hidden
+                transition={{ duration: DUR.base, ease: EASE_OUT }}
+                className="absolute inset-0 rounded-[7px] bg-surface shadow-sm"
+              />
+            )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              {o.icon && <Icon name={o.icon} size={15} />}
+              {o.label}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

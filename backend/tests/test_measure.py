@@ -75,8 +75,15 @@ def test_measure_and_compare_experiment_batch(ready, db, make_split):
     _upload_numbers(c, db, bid)
     assert c.post(f"/batches/{bid}/measure").json() == {"batch_id": bid, "status": "measured"}
     r = c.get(f"/metrics/compare?batch_id={bid}").json()
-    assert_matches_example(r, "16-metrics-compare", ignore={"per_class.", "pilot_by_risk."})
+    assert_matches_example(r, "16-metrics-compare", ignore={"per_class.", "pilot_by_risk.", "data_quality."})
     b, p = r["branches"]["baseline"], r["branches"]["pilot"]
+    # góc nhìn "ảnh đã mở": log giả chỉ có frame 0 mỗi task → mỗi task 1 ảnh đã mở
+    assert p["images_touched"] == len([k for k in r["data_quality"]["pilot"]["tasks"]])
+    assert p["objects_touched"] <= p["objects"] and p["seconds_per_object_touched"] >= p["seconds_per_object"]
+    assert r["time_saved_pct_touched"] <= r["time_saved_pct"]
+    assert r["scope"] == "experiment_single" and "hai nửa ảnh khác nhau" in r["warnings"][0]
+    assert any("chưa chuyển acceptance" in w for w in r["warnings"])  # job giả còn annotation
+    assert r["data_quality"]["pilot"]["events_client"] > 0 and r["experiment_report"] is None
     assert (b["seconds_per_object"], b["clicks_per_object"], b["objects"], b["miou"]) == (41.2, 24.5, 380, 0.71)
     assert (p["seconds_per_object"], p["clicks_per_object"], p["objects"], p["miou"]) == (14.8, 6.1, 392, 0.74)
     assert r["time_saved_pct"] == pytest.approx(64.1, abs=0.05)
@@ -146,12 +153,11 @@ def test_no_event_log_gives_null_not_zero(ready, db, make_split):
         r = ready.post(f"/batches/{bid}/cvat/upload", data={"kind": t["kind"]},
                        files={"annotations": ("a.json", _coco([], 0)), "events": ("e.json", b"[]")})
         assert r.status_code == 200, r.text
-    ready.post(f"/batches/{bid}/measure")
-    r = ready.get(f"/metrics/compare?batch_id={bid}").json()
-    for br in ("baseline", "pilot"):
-        assert r["branches"][br]["clicks_per_object"] is None and r["branches"][br]["seconds_per_object"] is None
-    assert r["time_saved_pct"] is None
-    assert all(v["seconds_per_object"] is None for v in r["pilot_by_risk"].values())
+    r = ready.post(f"/batches/{bid}/measure")  # kiểm tra trước khi Đo: log rỗng là LỖI, không đo ra số 0
+    assert r.status_code == 409 and "Log không có thao tác" in r.json()["detail"]
+    assert ready.get(f"/batches/{bid}").json()["status"] == "results_pulled"
+    pf = ready.get(f"/batches/{bid}/measure/preflight").json()
+    assert pf["ok"] is False and {e["code"] for e in pf["errors"]} == {"events_empty"}
 
 
 def test_compare_and_measure_state_409(ready, db, make_split):
@@ -159,8 +165,21 @@ def test_compare_and_measure_state_409(ready, db, make_split):
     assert ready.get(f"/metrics/compare?batch_id={bid}").status_code == 409
     assert ready.post(f"/batches/{bid}/measure").status_code == 409  # mới in_cvat
     _upload_numbers(ready, db, bid)
+    assert ready.post(f"/batches/{bid}/measure").status_code == 200
+    assert ready.post(f"/batches/{bid}/measure").status_code == 200  # đo lại được (SRS 4.2)
+
+
+def test_reupload_after_measure_clears_numbers(ready, db, make_split):
+    bid = _pushed(ready, make_split)
+    _upload_numbers(ready, db, bid)
     ready.post(f"/batches/{bid}/measure")
-    assert ready.post(f"/batches/{bid}/measure").status_code == 409  # đã measured
+    assert ready.get(f"/metrics/compare?batch_id={bid}").status_code == 200
+    kind = ready.get(f"/batches/{bid}").json()["cvat_tasks"][0]["kind"]
+    r = ready.post(f"/batches/{bid}/cvat/upload", data={"kind": kind},
+                   files={"annotations": ("a.json", _coco([], 0)), "events": ("e.json", b"[]")})
+    assert r.status_code == 200 and r.json()["status"] == "results_pulled"  # số đo cũ không còn khớp
+    assert db.execute("select count(*) n from eval_results where batch_id = %s", (bid,)).fetchone()["n"] == 0
+    assert ready.get(f"/metrics/compare?batch_id={bid}").status_code == 409
 
 
 def test_normal_batch_uses_reference_baseline(ready, db, make_split, import_root):
@@ -267,3 +286,57 @@ def test_merge_coco_unique_ids():
     m = merge_coco([a, b])
     assert [im["id"] for im in m["images"]] == [1, 2] and [x["id"] for x in m["annotations"]] == [1, 2, 3, 4, 5]
     assert {x["image_id"] for x in m["annotations"][2:]} == {2}
+
+
+# ---------------------------------------------------------------- 11/12: preflight, số liệu theo ảnh
+
+
+def test_preflight_ok_with_warnings(ready, db, make_split):
+    bid = _pushed(ready, make_split)
+    assert ready.get(f"/batches/{bid}/measure/preflight").status_code == 409  # mới in_cvat
+    _upload_numbers(ready, db, bid)
+    pf = ready.get(f"/batches/{bid}/measure/preflight").json()
+    assert_matches_example(pf, "28-measure-preflight")
+    assert pf["ok"] and not pf["errors"] and {w["code"] for w in pf["warnings"]} == {"job_not_accepted"}
+
+
+def test_per_image_rows_and_csv(ready, db, make_split):
+    bid = _pushed(ready, make_split)
+    _upload_numbers(ready, db, bid)
+    assert ready.get(f"/metrics/per_image?batch_id={bid}").status_code == 409  # chưa đo
+    ready.post(f"/batches/{bid}/measure")
+    rows = ready.get(f"/metrics/per_image?batch_id={bid}").json()
+    assert_matches_example(rows[:1], "29-metrics-per-image", ignore={"[].ai_vs_final."})
+    imgs = {r["file_name"]: r for r in db.execute("select * from images where batch_id = %s and valid", (bid,)).fetchall()}
+    assert {r["file_name"] for r in rows} == set(imgs)
+    base_half = db.execute("select baseline_half from batches where id = %s", (bid,)).fetchone()["baseline_half"]
+    for r in rows:
+        assert r["branch"] == ("baseline" if imgs[r["file_name"]]["half"] == base_half else "pilot")
+        assert (r["risk"] is None) == (r["branch"] == "baseline")
+        if not r["touched"]:
+            assert r["seconds_per_object"] is None
+    assert sum(r["objects"] or 0 for r in rows if r["branch"] == "pilot") == 392  # khớp số object nhãn cuối
+    csv = ready.get(f"/metrics/per_image.csv?batch_id={bid}")
+    assert csv.status_code == 200 and csv.text.startswith("\ufefffile_name,half,branch")
+    assert len(csv.text.strip().splitlines()) == len(rows) + 1
+
+
+def test_metrics_history_and_summary_review_count(ready, db, make_split):
+    """12/12: GET /metrics/history (#30) – một điểm mỗi batch đã đo; GET /batches có baseline + review_count."""
+    c = ready
+    assert c.get("/metrics/history").json() == []
+    bid = _pushed(c, make_split)
+    _upload_numbers(c, db, bid)
+    c.post(f"/batches/{bid}/measure")
+    h = c.get("/metrics/history").json()
+    assert_matches_example(h, "30-metrics-history")
+    assert [p["batch_id"] for p in h] == [bid]
+    p = h[0]
+    assert p["baseline"] is True and p["time_saved_pct"] == pytest.approx(64.1, abs=0.05)
+    assert (p["miou_pilot"], p["clicks_per_object_pilot"], p["seconds_per_object_pilot"]) == (0.74, 6.1, 14.8)
+    assert 0 < p["review_share"] <= 1
+    s = next(x for x in c.get("/batches").json() if x["id"] == bid)
+    assert s["baseline"] is True and s["baseline_half"] in ("H1", "H2")
+    d = c.get(f"/batches/{bid}").json()  # chi tiết đã tính mẫu duyệt (kể cả khi báo động Xanh → duyệt mọi ảnh Xanh)
+    assert s["review_count"] == d["risk_counts_pilot"]["red"] + d["sample_counts"]["yellow"] + d["sample_counts"]["green"]
+    assert c.get("/metrics/history?limit=0").status_code == 422

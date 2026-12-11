@@ -5,6 +5,7 @@ import { RISKS, type CvatStatus } from "../api/types";
 import { RiskChip } from "../components/domain";
 import { Icon } from "../components/Icon";
 import { Page } from "../components/Layout";
+import { Reveal } from "../components/motion";
 import { useErrorToast, useToast } from "../components/Toast";
 import { Button, Card, Field, FormError, Segmented, inputClass } from "../components/ui";
 import { REVIEW_SAMPLE_PCT } from "../labels";
@@ -16,7 +17,11 @@ export function SettingsPage() {
     <Page crumbs={[{ label: "Cài đặt" }]} title="Cài đặt" subtitle="Kết nối CVAT của bạn, ngưỡng Cổng C và tỉ lệ lấy mẫu duyệt">
       <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-5">
         <QcThresholdsCard />
-        {cvat && <CvatCard cvat={cvat} />}
+        {cvat && (
+          <Reveal delay={0.05}>
+            <CvatCard cvat={cvat} />
+          </Reveal>
+        )}
       </div>
     </Page>
   );

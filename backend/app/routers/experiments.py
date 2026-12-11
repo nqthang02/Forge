@@ -18,11 +18,12 @@ router = APIRouter(tags=["experiments"])
 # Danh sách trắng (SRS FR-B11) – không nhận tên tự do để tránh đọc file ngoài thư mục
 NAMES = {"qc_by_risk", "effort_curve", "oracle_box", "gold_v0_v1", "qc_calibration"}
 COMPARE = re.compile(r"^compare_\d+$")
+EXPERIMENT = re.compile(r"^experiment_[a-z0-9_]{1,40}$")  # báo cáo gộp A + B (scripts/report_experiment)
 
 
 @router.get("/experiments/{name}")
 def experiment(name: str, user: CurrentUser) -> dict:
-    if name not in NAMES and not COMPARE.match(name):
+    if name not in NAMES and not COMPARE.match(name) and not EXPERIMENT.match(name):
         raise NotFound(f"Không có kết quả {name}")
     p = get_settings().repo_root / "experiments" / "results" / f"{name}.json"
     try:

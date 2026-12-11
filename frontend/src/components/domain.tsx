@@ -1,9 +1,11 @@
 // Thành phần nghiệp vụ dùng lại giữa các trang: chip trạng thái, phân bổ rủi ro, thanh 6 bước, nút mở CVAT, chọn batch.
 import { useState } from "react";
+import * as m from "motion/react-m";
 import { fetchCvatUrl } from "../api/hooks";
 import { RISKS, type BatchDetail, type BatchSummary, type Branch, type Risk, type RiskCounts, type Status } from "../api/types";
 import { CURRENT_WEB_STEP, WEB_STEPS, stepLabelWithGate } from "../flow";
 import { RISK_LABEL, STATUS_META } from "../labels";
+import { DUR, EASE_OUT } from "../lib/motion";
 import { Icon } from "./Icon";
 import { useErrorToast } from "./Toast";
 import { Button, Chip, TONE_BG, inputClass } from "./ui";
@@ -19,11 +21,17 @@ export function RiskMix({ counts }: { counts: RiskCounts }) {
   const total = counts.red + counts.yellow + counts.green;
   if (total === 0) return <span className="t-small text-ink-3">chưa chạy AI</span>;
   return (
-    <div className="flex w-full max-w-[166px] gap-0.5" title={RISKS.map((r) => `${RISK_LABEL[r]} ${counts[r]}`).join(" · ")}>
+    <m.div
+      initial={{ scaleX: 0 }}
+      animate={{ scaleX: 1 }}
+      transition={{ duration: DUR.slow, ease: EASE_OUT }}
+      className="flex w-full max-w-[166px] origin-left gap-0.5"
+      title={RISKS.map((r) => `${RISK_LABEL[r]} ${counts[r]}`).join(" · ")}
+    >
       {RISKS.filter((r) => counts[r] > 0).map((r) => (
         <span key={r} className={`h-1.5 rounded-[2px] ${TONE_BG[r]}`} style={{ flexGrow: counts[r] }} />
       ))}
-    </div>
+    </m.div>
   );
 }
 
@@ -97,11 +105,17 @@ export function BatchStepper({
                 clickable ? "cursor-pointer hover:bg-sunken" : "cursor-default"
               } ${isSelected ? "bg-sunken ring-1 ring-accent/40" : ""}`}
             >
-              <span className={`mb-1.5 grid size-8 place-items-center rounded-full border-[1.5px] transition-transform ${clickable ? "group-hover:scale-105" : ""} ${DOT[s]}`}>
+              <span className={`relative mb-1.5 grid size-8 place-items-center rounded-full border-[1.5px] transition-transform ${clickable ? "group-hover:scale-105" : ""} ${DOT[s]}`}>
+                {(s === "active" || s === "running") && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute -inset-1 rounded-full border border-accent/50 animate-pulse motion-reduce:animate-none"
+                  />
+                )}
                 {s === "done" ? (
                   <Icon name="check" size={16} />
                 ) : s === "running" ? (
-                  <Icon name="refresh" size={16} className="animate-spin" />
+                  <Icon name="refresh" size={16} className="animate-spin motion-reduce:animate-none" />
                 ) : s === "error" ? (
                   <Icon name="alert" size={16} />
                 ) : (

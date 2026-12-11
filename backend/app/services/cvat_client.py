@@ -31,7 +31,10 @@ class CvatAuthError(Exception):
 
 
 class CvatClient(Protocol):
-    def ensure_project(self, name: str, labels: list[dict]) -> int: ...
+    def find_projects(self, name: str) -> list[int]: ...
+    def create_project(self, name: str, labels: list[dict]) -> int: ...
+    def project_exists(self, project_id: int) -> bool: ...
+    def project_url(self, project_id: int) -> str: ...
     def create_task(self, name: str, project_id: int, image_paths: list[str]) -> int: ...
     def import_coco(self, task_id: int, coco_path: str) -> None: ...
     def get_jobs(self, task_id: int) -> list[dict]: ...
@@ -39,6 +42,7 @@ class CvatClient(Protocol):
     def export_coco(self, task_id: int, out_path: str) -> None: ...
     def export_events(self, task_id: int, out_path: str) -> None: ...
     def task_url(self, task_id: int) -> str: ...
+    def server_info(self) -> dict: ...
 
 
 def labels() -> list[dict]:
@@ -80,22 +84,64 @@ class SdkCvatClient:
                             headers=cvat_conn.auth_headers(self._token))
 
     # -------------------------------------------------------------- API
-    def ensure_project(self, name: str, labels_: list[dict]) -> int:
+    def find_projects(self, name: str) -> list[int]:
+        """Id các project (của tài khoản này) có đúng tên `name`."""
+        return self._call("tìm project", lambda: [p.id for p in self._sdk().projects.list() if p.name == name])
+
+    def create_project(self, name: str, labels_: list[dict]) -> int:
         def run():
-            c = self._sdk()
-            for p in c.projects.list():
-                if p.name == name:
-                    return p.id
             spec = {"name": name, "labels": [{"name": l["name"], "color": l.get("color"), "type": l.get("type", "any"),
                                                "attributes": []} for l in labels_]}
-            return c.projects.create(spec=spec).id
+            return self._sdk().projects.create(spec=spec).id
 
-        return self._call("tìm/tạo project", run)
+        return self._call("tạo project", run)
+
+    def project_exists(self, project_id: int) -> bool:
+        """Project còn trên CVAT không (người dùng có thể đã xoá tay)."""
+        def run():
+            try:
+                self._sdk().projects.retrieve(project_id)
+                return True
+            except Exception as e:  # noqa: BLE001
+                status = getattr(e, "status", None) or getattr(getattr(e, "response", None), "status_code", None)
+                if status in (403, 404):
+                    return False
+                raise
+
+        return self._call("kiểm tra project", run)
+
+    def project_url(self, project_id: int) -> str:
+        return f"{self.url}/projects/{project_id}"
+
+    def server_info(self) -> dict:
+        """{url, version, sam2} – best-effort: lỗi nào (trừ token hỏng) cũng chỉ để trường đó là None.
+        sam2: server có hàm Nuclio họ SAM (interactor) hay không; None = không hỏi được (vd. chưa cài Nuclio)."""
+        info: dict = {"url": self.url.rstrip("/"), "version": None, "sam2": None}
+        try:
+            with self._http() as c:
+                r = c.get("/api/server/about")
+                if r.status_code == 401:
+                    raise CvatAuthError()
+                if r.is_success:
+                    info["version"] = (r.json() or {}).get("version")
+                r = c.get("/api/lambda/functions")
+                if r.is_success:
+                    fns = r.json()
+                    if isinstance(fns, dict):
+                        fns = fns.get("results", [])
+                    info["sam2"] = any("sam" in f"{f.get('id', '')} {f.get('name', '')}".lower()
+                                       for f in fns if isinstance(f, dict))
+        except CvatAuthError:
+            raise
+        except Exception as e:  # noqa: BLE001 – không chặn đẩy/lấy kết quả vì thiếu thông tin phụ
+            log.warning("Không đọc được thông tin server CVAT: %s", redact(str(e), self._token)[:200])
+        return info
 
     def create_task(self, name: str, project_id: int, image_paths: list[str]) -> int:
         def run():
             task = self._sdk().tasks.create_from_data(
-                spec={"name": name, "project_id": project_id},
+                # segment_size = số ảnh → đúng 1 job/task (SRS 8.2), không để CVAT tự chia
+                spec={"name": name, "project_id": project_id, "segment_size": len(image_paths)},
                 resources=image_paths,
                 data_params={"sorting_method": "predefined", "image_quality": 90},
             )
@@ -109,10 +155,36 @@ class SdkCvatClient:
 
     def get_jobs(self, task_id: int) -> list[dict]:
         def run():
-            jobs = self._sdk().tasks.retrieve(task_id).get_jobs()
-            return sorted(({"id": j.id, "start_frame": j.start_frame, "stop_frame": j.stop_frame,
-                            "stage": str(j.stage), "state": str(j.state)} for j in jobs),
-                          key=lambda j: j["start_frame"])
+            # Gọi trực tiếp /api/jobs với timeout ngắn (4s, không retry 3 lần qua /api/server/about như make_client)
+            # để tránh làm treo GET /batches/{id} khi CVAT tắt hoặc chậm.
+            r = None
+            with httpx.Client(base_url=self.url, timeout=4.0, follow_redirects=False) as c:
+                for scheme in ("Bearer", "Token"):
+                    r = c.get("/api/jobs", params={"task_id": task_id, "page_size": 100},
+                              headers=cvat_conn.auth_headers(self._token, scheme))
+                    if r.status_code != 401:
+                        break
+            assert r is not None
+            if r.status_code == 401:
+                raise CvatAuthError()
+            if r.status_code in (403, 404):
+                raise Invalid(f"CVAT: không có quyền hoặc không tìm thấy (đọc job)")
+            r.raise_for_status()
+            data = r.json()
+            jobs = data.get("results", data) if isinstance(data, dict) else data
+            return sorted(
+                (
+                    {
+                        "id": int(j["id"]),
+                        "start_frame": int(j.get("start_frame", 0)),
+                        "stop_frame": int(j.get("stop_frame", 0)),
+                        "stage": str(j.get("stage") or ""),
+                        "state": str(j.get("state") or ""),
+                    }
+                    for j in jobs
+                ),
+                key=lambda j: j["start_frame"],
+            )
 
         return self._call("đọc job", run)
 

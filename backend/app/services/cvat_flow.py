@@ -2,6 +2,7 @@
 
 - Batch thí nghiệm: ảnh có half = baseline_half chỉ vào task `baseline`, ảnh còn lại chỉ vào 3 task Pilot.
 - Batch thường: chỉ 3 task Pilot (màu không có ảnh thì bỏ). Mỗi task 1 job, hệ thống không giao job.
+- Mỗi batch một project CVAT mang tên batch, chứa các task của batch đó.
 - Task tạo xong được ghi DB ngay → bấm lại sau lỗi chỉ tạo kind còn thiếu.
 """
 from __future__ import annotations
@@ -10,9 +11,9 @@ import json
 
 from m26pipeline.types import RLE, ImageQC, MaskResult
 
-from app.db import repo_cvat
-from app.errors import Conflict, Invalid, NotFound, TooLarge
-from app.services import cvat_client, cvat_conn, pipeline, states, storage
+from app.db import repo_batches, repo_cvat, repo_metrics
+from app.errors import BadGateway, Conflict, Invalid, NotFound, TooLarge
+from app.services import cvat_client, cvat_conn, cvat_server, pipeline, states, storage
 from app.services.cvat_client import CvatAuthError
 
 PILOT_KINDS = ("pilot_red", "pilot_yellow", "pilot_green")
@@ -58,10 +59,52 @@ def _image_qc(conn, img: dict) -> ImageQC:
                    night=img["night"])
 
 
-def _set_frames(conn, kind: str, imgs: list[dict]) -> None:
+def project_name(batch: dict) -> str:
+    """Tên project CVAT = tên batch (CVAT giới hạn 256 ký tự)."""
+    return batch["name"].strip()[:200]
+
+
+def _batch_project(conn, client, batch: dict) -> int:
+    """Project CVAT riêng của batch, tên = tên batch, chứa các task Đỏ/Vàng/Xanh (+ Baseline).
+
+    - Đã tạo ở lần đẩy trước và còn trên CVAT → dùng lại.
+    - Tên đã có project KHÁC trong CVAT của người dùng (batch cũ trùng tên, project tạo tay) → thêm hậu tố
+      " (batch #<id>)" để không trộn task của hai batch vào một project.
+    Id project ghi DB ngay (commit) → bấm lại sau lỗi không tạo project thứ hai.
+    """
+    pid = batch.get("cvat_project_id")
+    same_proj_server = (batch.get("cvat_project_url") or "").rsplit("/projects/", 1)[0] == client.url
+    if pid and same_proj_server and client.project_exists(pid):
+        return pid
+    name = project_name(batch)
+    if client.find_projects(name):
+        name = f"{name} (batch #{batch['id']})"
+        same = client.find_projects(name)
+        pid = same[0] if same else None  # hậu tố có id batch → project này chắc chắn của batch này
+    else:
+        pid = None
+    if pid is None:
+        pid = client.create_project(name, cvat_client.labels())
+    repo_batches.set_cvat_project(conn, batch["id"], pid, client.project_url(pid))
+    batch["cvat_project_id"] = pid
+    batch["cvat_project_url"] = client.project_url(pid)
+    conn.commit()
+    return pid
+
+
+def _frames_from_cvat(conn, client, kind: str, tid: int, imgs: list[dict]) -> None:
+    """Ghi số frame theo ĐÚNG thứ tự ảnh trong task CVAT (không giả định CVAT giữ thứ tự upload).
+    Thiếu ảnh nào → báo lỗi, không ghi gì (link 'Mở trong CVAT' và đo theo frame phụ thuộc vào đây)."""
+    names = client.get_frame_names(tid)
+    frame_of = {n: f for f, n in enumerate(names)}
+    missing = [i["file_name"] for i in imgs if i["file_name"] not in frame_of]
+    if missing or len(names) != len(imgs):
+        raise BadGateway(f"Task CVAT {tid} ({kind}) có {len(names)} ảnh, cần {len(imgs)}"
+                         + (f"; thiếu {', '.join(missing[:3])}" if missing else "")
+                         + " – xoá task trên CVAT rồi đẩy lại")
     col = "baseline_frame" if kind == "baseline" else "pilot_frame"
-    for frame, img in enumerate(imgs):
-        conn.execute(f"update images set {col} = %s where id = %s", (frame, img["id"]))
+    for img in imgs:
+        conn.execute(f"update images set {col} = %s where id = %s", (frame_of[img["file_name"]], img["id"]))
 
 
 def server_of(task: dict) -> str:
@@ -79,8 +122,10 @@ def _missing_files(plan: dict[str, list[dict]]) -> list[str]:
 
 
 def push(conn, batch: dict, user_id: int) -> None:
-    """Đẩy lên ĐÚNG CVAT người dùng đang nối (local hay online). Task cũ nằm trên server khác
-    (vd đẩy dở lên cvat.edufun.ai rồi đổi sang local) không được tính – tạo lại trên server hiện tại."""
+    """Endpoint 11: tạo project mang tên batch + mỗi kind một task (1 job) trên đúng CVAT đang nối,
+    import mask AI vào task Pilot. Task cũ ở server khác không tính – tạo lại trên server hiện tại.
+    Làm lại được sau lỗi: task đã tạo không tạo lại; task Pilot chưa import xong → lần sau import tiếp.
+    """
     states.require(batch, "push")
     client = cvat_client.for_user(conn, user_id)
     server = connected_server(conn, user_id)
@@ -92,21 +137,28 @@ def push(conn, batch: dict, user_id: int) -> None:
         raise Conflict(f"Máy chạy Backend không có {len(missing)} file ảnh của batch (vd {missing[0]}) – ảnh nằm trên "
                        "máy đã tạo batch. Tạo batch trên máy này hoặc chép thư mục data/ sang rồi đẩy lại.")
     try:
-        project_id = client.ensure_project("M26", cvat_client.labels())
+        cvat_server.record(conn, batch, client)
+        project_id = _batch_project(conn, client, batch)
         for kind, imgs in plan.items():
-            old = repo_cvat.get(conn, batch["id"], kind)
-            if old and server_of(old) == server:
-                continue  # đã tạo trên chính server này ở lần trước
-            tid = client.create_task(f"{batch['name']}_{kind}", project_id, [str(storage.from_db(i["path"])) for i in imgs])
-            repo_cvat.upsert(conn, batch["id"], kind, tid, [], client.task_url(tid))
-            _set_frames(conn, kind, imgs)
-            conn.commit()  # chốt task đã tạo → lần bấm sau không tạo trùng
-            if kind != "baseline":
+            row = repo_cvat.get(conn, batch["id"], kind)
+            same_server = row is not None and server_of(row) == server
+            if same_server and row["annotations_imported"]:
+                continue  # đã xong trên chính server này ở lần trước
+            if same_server:
+                tid = row["cvat_task_id"]  # task có rồi trên server này nhưng chưa import xong → làm tiếp
+            else:
+                tid = client.create_task(f"{batch['name']}_{kind}", project_id,
+                                         [str(storage.from_db(i["path"])) for i in imgs])
+                repo_cvat.upsert(conn, batch["id"], kind, tid, [], client.task_url(tid))
+                conn.commit()  # chốt task đã tạo → lần bấm sau không tạo trùng
+            _frames_from_cvat(conn, client, kind, tid, imgs)
+            if kind != "baseline":  # Baseline vẽ tay: không có nhãn gợi ý
                 coco = pipeline.build_coco([_image_qc(conn, i) for i in imgs], {i["file_name"]: i["file_name"] for i in imgs})
                 path = storage.coco_path(batch["id"], kind)
                 path.write_text(json.dumps(coco), encoding="utf-8")
                 client.import_coco(tid, str(path))
             repo_cvat.upsert(conn, batch["id"], kind, tid, client.get_jobs(tid), client.task_url(tid))
+            repo_cvat.mark_imported(conn, batch["id"], kind)
             conn.commit()
     except CvatAuthError:
         raise _auth_failed(conn, user_id) from None
@@ -129,6 +181,7 @@ def attach_manual(conn, batch: dict, user_id: int, items: list) -> None:
         raise Invalid(f"Batch này không có task loại: {', '.join(sorted(extra))}")
     client = cvat_client.for_user(conn, user_id)
     try:
+        cvat_server.record(conn, batch, client)
         for it in items:
             try:
                 jobs = client.get_jobs(it.cvat_task_id)
@@ -166,6 +219,14 @@ def frame_url(conn, img: dict, batch: dict, branch: str) -> str:
 MAX_UPLOAD = 50 * 1024 * 1024  # SEC-09
 
 
+def _invalidate_measure(conn, batch: dict) -> None:
+    """File kết quả sắp bị thay → số đo cũ không còn khớp: xoá số đo, batch về results_pulled (SRS 4.2)."""
+    if batch["status"] == "measured":
+        repo_metrics.clear(conn, batch["id"])
+        states.set_status(conn, batch["id"], "results_pulled")
+        batch["status"] = "results_pulled"
+
+
 def _finish_if_complete(conn, batch: dict) -> list[str]:
     tasks = repo_cvat.list_for_batch(conn, batch["id"])
     done = sorted(t["kind"] for t in tasks if t["export_path"] and t["events_path"])
@@ -180,7 +241,9 @@ def pull(conn, batch: dict, user_id: int) -> None:
     client = cvat_client.for_user(conn, user_id)
     tasks = repo_cvat.list_for_batch(conn, batch["id"])
     require_same_server(conn, tasks, user_id)
+    _invalidate_measure(conn, batch)
     try:
+        cvat_server.record(conn, batch, client)
         for t in tasks:
             ann, ev = storage.export_paths(batch["id"], t["kind"])
             client.export_coco(t["cvat_task_id"], str(ann))
@@ -234,6 +297,7 @@ def store_upload(conn, batch: dict, kind: str, annotations: bytes, events: bytes
     if repo_cvat.get(conn, batch["id"], kind) is None:
         raise Invalid(f"Batch này không có task loại {kind}")
     coco, ev = _parse_annotations(annotations), _parse_events(events)
+    _invalidate_measure(conn, batch)
     ann_p, ev_p = storage.export_paths(batch["id"], kind)
     ann_p.write_text(json.dumps(coco), encoding="utf-8")
     ev_p.write_text(json.dumps(ev), encoding="utf-8")
@@ -267,4 +331,7 @@ def refresh_jobs(conn, batch: dict, user_id: int) -> None:
             conn.execute("update cvat_tasks set jobs = %s, jobs_checked_at = now() where id = %s",
                          (json.dumps(client.get_jobs(t["cvat_task_id"])), t["id"]))
     except Exception as e:  # noqa: BLE001
+        # Ghi nhận đã kiểm tra để cooldown 30s, tránh spam retry treo mọi request khi CVAT tắt/chậm.
+        ids = [t["id"] for t in stale]
+        conn.execute("update cvat_tasks set jobs_checked_at = now() where id = any(%s)", (ids,))
         cvat_client.log.info("Bỏ qua cập nhật trạng thái job batch %s: %s", batch["id"], type(e).__name__)

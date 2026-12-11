@@ -2,7 +2,7 @@
   "method": "GET",
   "path": "/batches/{id}",
   "request": null,
-  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Khi status = ai_running: hỏi lại mỗi 3 giây. cvat_tasks rỗng trước khi đẩy; batch thường (baseline=false) không có task baseline. escalated_all_green=true (sau khi Đo, lỗi mẫu Xanh > 5%) → trang Phân loại hiện 'Mẫu Xanh lỗi quá 5% – duyệt toàn bộ ảnh Xanh'; lọc sample=true khi đó gồm MỌI ảnh Xanh; sample_counts.green = risk_counts.green.",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Khi status = ai_running: hỏi lại mỗi 3 giây. cvat_tasks rỗng trước khi đẩy; batch thường (baseline=false) không có task baseline. escalated_all_green=true (sau khi Đo, lỗi mẫu Xanh > 5%) → trang Phân loại hiện 'Mẫu Xanh lỗi quá 5% – duyệt toàn bộ ảnh Xanh'; lọc sample=true khi đó gồm MỌI ảnh Xanh; sample_counts.green = risk_counts.green. cvat_project_url: project CVAT mang tên batch chứa các task (null trước khi đẩy). risk_counts: cả batch (AI chạy mọi ảnh); risk_counts_pilot: số ảnh từng màu lên task Pilot (batch thí nghiệm trừ nửa Baseline); baseline_image_count: số ảnh vẽ tay; sample_counts chỉ tính nhánh Pilot. cvat_server: server CVAT ghi lúc đẩy/lấy kết quả (url, version, sam2 = có hàm SAM trên Nuclio, null = không rõ; version_first khi server đổi bản giữa chừng) – null trước khi đẩy.",
   "response": {
     "id": 3,
     "name": "exp01",
@@ -19,6 +19,12 @@
       "yellow": 20,
       "green": 16
     },
+    "risk_counts_pilot": {
+      "red": 6,
+      "yellow": 10,
+      "green": 8
+    },
+    "baseline_image_count": 24,
     "sample_counts": {
       "yellow": 4,
       "green": 1
@@ -29,6 +35,8 @@
     "baseline": true,
     "baseline_half": "H1",
     "escalated_all_green": false,
+    "cvat_project_url": "https://cvat.edufun.ai/projects/12",
+    "cvat_server": {"url": "https://cvat.edufun.ai", "version": "2.76.0", "sam2": true, "checked_at": "2026-12-11T03:40:00Z", "version_first": null},
     "cvat_tasks": [
       {
         "kind": "pilot_red",

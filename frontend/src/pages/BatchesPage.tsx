@@ -1,10 +1,12 @@
 // Trang Batch (FR-F02, F03): danh sách + lọc trạng thái + khung "Tạo batch mới".
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { AnimatePresence } from "motion/react";
 import { useBatches } from "../api/hooks";
 import type { BatchSummary, Status } from "../api/types";
 import { RiskMix, StatusChip } from "../components/domain";
 import { Page } from "../components/Layout";
+import { Stagger } from "../components/motion";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
 import { Button } from "../components/ui";
 import { fmtDate, fmtInt } from "../lib/format";
@@ -58,7 +60,9 @@ export function BatchesPage() {
             }
           </QueryState>
         </div>
-        {creating && <CreateBatchPanel onClose={toggleCreate} />}
+        <AnimatePresence initial={false}>
+          {creating && <CreateBatchPanel key="create-batch-panel" onClose={toggleCreate} />}
+        </AnimatePresence>
       </div>
     </Page>
   );
@@ -112,14 +116,14 @@ function BatchTable({ batches }: { batches: BatchSummary[] }) {
               <th className="w-20 px-[18px] text-right font-medium">Tạo</th>
             </tr>
           </thead>
-          <tbody>
+          <Stagger as="tbody">
             {visible.map((b) => (
               <tr
                 key={b.id}
                 tabIndex={0}
                 onClick={() => navigate(`/batches/${b.id}`)}
                 onKeyDown={(e) => e.key === "Enter" && navigate(`/batches/${b.id}`)}
-                className="cursor-pointer border-b border-line last:border-0 hover:bg-sunken focus:bg-sunken focus:outline-none"
+                className="row-hover cursor-pointer border-b border-line last:border-0 focus:bg-sunken focus:outline-none"
               >
                 <td className="px-[18px] py-3">
                   <p className="t-body font-medium">{b.name}</p>
@@ -135,7 +139,7 @@ function BatchTable({ batches }: { batches: BatchSummary[] }) {
                 <td className="px-[18px] text-right t-code">{fmtDate(b.created_at)}</td>
               </tr>
             ))}
-          </tbody>
+          </Stagger>
         </table>
         {visible.length === 0 && <p className="px-5 py-8 text-center t-small text-ink-3">Không có batch ở trạng thái này.</p>}
       </div>

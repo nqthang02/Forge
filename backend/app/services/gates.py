@@ -67,8 +67,9 @@ def build(conn, batch: dict) -> dict:
     avf = (ev_pilot or {}).get("ai_vs_final") or {}
     esc = bool(avf.get("escalated_all_green"))
 
-    sample_green = data["green"] if esc else data["s_green"]
-    req_images = data["red"] + data["s_yellow"] + sample_green
+    # Cổng D chỉ duyệt nhánh Pilot (batch thí nghiệm: nửa Baseline vẽ tay, không có mask AI để duyệt)
+    sample_green = data["p_green"] if esc else data["s_green"]
+    req_images = data["p_red"] + data["s_yellow"] + sample_green
 
     boxes_det = data["boxes_detected"]
     boxes_kept = data["boxes_kept"]
@@ -107,7 +108,8 @@ def build(conn, batch: dict) -> dict:
                 "qc_model": batch["qc_model"],
                 "thresholds": _qc_thresholds(batch["thresholds"] or {}, data["qc_mode"]),
                 "counts": {"red": data["red"], "yellow": data["yellow"], "green": data["green"]},
-                "sample": {"red": data["red"], "yellow": data["s_yellow"], "green": sample_green},
+                "counts_pilot": {"red": data["p_red"], "yellow": data["p_yellow"], "green": data["p_green"]},
+                "sample": {"red": data["p_red"], "yellow": data["s_yellow"], "green": sample_green},
                 "errors": data["errors"],
             },
             "D": {

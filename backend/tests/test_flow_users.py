@@ -25,6 +25,9 @@ def test_two_users_full_flow(anon_client, db, make_split, fake_on, pipeline_not_
             assert c.get(f"/batches/{bid}").json()["status"] == "ai_done"
             assert_matches_example(c.get(f"/batches/{bid}/images").json(), "07-batch-images")
             assert c.post(f"/batches/{bid}/cvat/push").json()["status"] == "in_cvat"
+            for t in c.get(f"/batches/{bid}").json()["cvat_tasks"]:  # log có thao tác (preflight chặn log rỗng)
+                fake_cvat.exports[t["kind"]] = (None, [{"job_id": 1, "frame": 0, "user": email, "timestamp": ts,
+                                                        "type": "click"} for ts in (0, 4)])
             assert c.post(f"/batches/{bid}/cvat/pull").json()["status"] == "results_pulled"
             assert c.post(f"/batches/{bid}/measure").json()["status"] == "measured"
             cmp_ = c.get(f"/metrics/compare?batch_id={bid}").json()

@@ -20,7 +20,8 @@ def test_push_creates_tasks_in_owner_account(client, db, make_split, fake_on, pi
     r = client.post(f"/batches/{bid}/cvat/push")
     assert r.status_code == 200 and r.json() == {"batch_id": bid, "status": "in_cvat"}
     assert all(t.owner == tok for t in fake_cvat.tasks.values())
-    assert fake_cvat.projects[tok] == {"M26": 900}
+    assert fake_cvat.project_names(tok) == {"lo1": 900}  # project mang tên batch
+    assert all(t.project_id == 900 for t in fake_cvat.tasks.values())
     d = client.get(f"/batches/{bid}").json()
     assert_matches_example(d, "04-batch-detail")
     assert {t["kind"] for t in d["cvat_tasks"]} == {n.split("_", 1)[1] for n in fake_cvat.names()}
@@ -147,6 +148,80 @@ def test_manual_tasks_validation(client, make_split, fake_on, pipeline_not_ready
     r = client.put(f"/batches/{bid}/cvat/tasks", json=[{"kind": "baseline", "cvat_task_id": other}])
     assert r.status_code == 422 and "không thuộc tài khoản" in r.json()["detail"]
     assert client.put(f"/batches/{bid}/cvat/tasks", json=[{"kind": "pilot", "cvat_task_id": 1}]).status_code == 422
+
+
+# ---------------------------------------------------------------- 10/12: project theo batch, frame, import lại
+
+
+def test_project_named_after_batch_and_detail_link(client, make_split, fake_on, pipeline_not_ready, fake_cvat,
+                                                   connect_cvat):
+    tok = connect_cvat(client)
+    bid = _batch(client, make_split)
+    client.post(f"/batches/{bid}/cvat/push")
+    d = client.get(f"/batches/{bid}").json()
+    pid = fake_cvat.project_names(tok)["lo1"]
+    assert d["cvat_project_url"] == f"https://cvat.edufun.ai/projects/{pid}"
+    # DO-00 tự động: ghi server CVAT của batch lúc đẩy
+    assert d["cvat_server"]["url"] == "https://cvat.edufun.ai"
+    assert d["cvat_server"]["version"] == "2.76.0" and d["cvat_server"]["sam2"] is True
+    # mỗi kind đúng 1 task, cùng nằm trong project của batch
+    kinds = sorted(t.name for t in fake_cvat.tasks.values() if t.project_id == pid)
+    assert kinds == sorted(f"lo1_{t['kind']}" for t in d["cvat_tasks"])
+
+
+def test_same_batch_name_gets_own_project(client, make_split, fake_on, pipeline_not_ready, fake_cvat, connect_cvat):
+    tok = connect_cvat(client)
+    b1 = _batch(client, make_split)
+    client.post(f"/batches/{b1}/cvat/push")
+    b2 = client.post("/batches", json={"name": "lo1", "split": "experiment"}).json()["id"]
+    client.post(f"/batches/{b2}/run")
+    client.post(f"/batches/{b2}/cvat/push")
+    projects = fake_cvat.project_names(tok)
+    assert set(projects) == {"lo1", f"lo1 (batch #{b2})"}
+    p1, p2 = projects["lo1"], projects[f"lo1 (batch #{b2})"]
+    t1 = {t.id for t in fake_cvat.tasks.values() if t.project_id == p1}
+    t2 = {t.id for t in fake_cvat.tasks.values() if t.project_id == p2}
+    assert t1 and t2 and not t1 & t2  # task hai batch không trộn
+
+
+def test_project_deleted_on_cvat_is_recreated(client, db, make_split, fake_on, pipeline_not_ready, fake_cvat,
+                                              connect_cvat):
+    tok = connect_cvat(client)
+    bid = _batch(client, make_split)
+    fake_cvat.fail_on = {"lo1_baseline"}
+    client.post(f"/batches/{bid}/cvat/push")  # project + vài task đã tạo, baseline lỗi
+    old = fake_cvat.project_names(tok)["lo1"]
+    del fake_cvat.projects[old]  # người dùng xoá project trên CVAT
+    fake_cvat.fail_on = set()
+    client.post(f"/batches/{bid}/cvat/push")
+    assert old not in fake_cvat.project_names(tok).values() and "lo1" in fake_cvat.project_names(tok)
+
+
+def test_frames_follow_cvat_order(client, db, make_split, fake_on, pipeline_not_ready, fake_cvat, connect_cvat):
+    connect_cvat(client)
+    bid = _batch(client, make_split)
+    fake_cvat.reverse_frames = True  # CVAT xếp ảnh khác thứ tự đã gửi
+    client.post(f"/batches/{bid}/cvat/push")
+    for img in _imgs(db, bid):
+        kind = "baseline" if img["half"] == "H1" else f"pilot_{img['risk']}"
+        t = fake_cvat.by_name(f"lo1_{kind}")
+        frame = img["baseline_frame"] if kind == "baseline" else img["pilot_frame"]
+        assert frame == t.images.index(img["file_name"])
+
+
+def test_import_failure_is_retried_without_duplicate_task(client, db, make_split, fake_on, pipeline_not_ready,
+                                                          fake_cvat, connect_cvat):
+    connect_cvat(client)
+    bid = _batch(client, make_split)
+    fake_cvat.fail_on = {"import_coco"}
+    assert client.post(f"/batches/{bid}/cvat/push").status_code == 502
+    n = len(fake_cvat.tasks)
+    assert n == 1 and next(iter(fake_cvat.tasks.values())).coco is None  # task đầu tạo xong, import hỏng
+    fake_cvat.fail_on = set()
+    assert client.post(f"/batches/{bid}/cvat/push").json()["status"] == "in_cvat"
+    pilot = [t for t in fake_cvat.tasks.values() if "pilot" in t.name]
+    assert all(t.coco is not None for t in pilot)  # task cũ được import tiếp
+    assert len(set(fake_cvat.names())) == len(fake_cvat.names())  # không tạo trùng
 
 
 # ---------- Đẩy lên CVAT ĐANG NỐI (local hay online) ----------

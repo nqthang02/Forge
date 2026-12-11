@@ -4,7 +4,8 @@ from pydantic import TypeAdapter, ValidationError
 
 from app.schemas import (
     BatchCreate, BatchDetail, BatchSummary, Compare, CvatConnectIn, CvatStatusOut, CvatUrl, GatesOut, Health,
-    ImageDetail, ImagePage, InvalidImage, LoginIn, ManualTask, ModelOut, RegisterIn, StatusOut, UploadOut, UserOut,
+    ImageDetail, ImagePage, InvalidImage, LoginIn, ManualTask, MetricsHistoryPoint, ModelOut, PerImageRow, PreflightOut, RegisterIn,
+    StatusOut, UploadOut, UserOut,
 )
 from tests.helpers import EXAMPLES_DIR, assert_matches_example, keys_tree, load_example, load_file
 
@@ -32,6 +33,9 @@ SCHEMA_OF = {
     "24-me-cvat-get": CvatStatusOut,
     "26-batch-upload": BatchDetail,
     "27-batch-gates": GatesOut,
+    "28-measure-preflight": PreflightOut,
+    "29-metrics-per-image": list[PerImageRow],
+    "30-metrics-history": list[MetricsHistoryPoint],
 }
 
 
@@ -42,7 +46,7 @@ def test_example_validates(name, model):
 
 def test_28_files_exist():
     names = sorted(p.stem for p in EXAMPLES_DIR.glob("*.json"))
-    assert len(names) == 28 and names[0] == "00-error" and names[-1] == "27-batch-gates"
+    assert len(names) == 31 and names[0] == "00-error" and names[-1] == "30-metrics-history"
 
 
 def test_every_file_has_method_path_request_response():
@@ -54,8 +58,8 @@ def test_every_file_has_method_path_request_response():
 def test_04_keys_exact():
     assert set(load_example("04-batch-detail")) == {
         "id", "name", "status", "split", "progress", "image_count", "invalid_count", "risk_counts",
-        "sample_counts", "model_version", "qc_model", "error", "baseline", "baseline_half", "escalated_all_green",
-        "cvat_tasks", "created_at",
+        "risk_counts_pilot", "baseline_image_count", "sample_counts", "model_version", "qc_model", "error", "baseline", "baseline_half", "escalated_all_green",
+        "cvat_project_url", "cvat_server", "cvat_tasks", "created_at",
     }
 
 
