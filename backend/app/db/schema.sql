@@ -170,3 +170,8 @@ CREATE TABLE IF NOT EXISTS image_ai_final (
   added       int NOT NULL,
   measured_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- 10/12: mỗi batch một project CVAT mang tên batch; task Pilot nhớ đã import nhãn gợi ý chưa (bấm lại sau lỗi thì import tiếp)
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS cvat_project_id int NULL;
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS cvat_project_url text NULL;
+ALTER TABLE cvat_tasks ADD COLUMN IF NOT EXISTS annotations_imported bool NOT NULL DEFAULT false;

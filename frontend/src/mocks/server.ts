@@ -131,7 +131,10 @@ function makeBatch(id: number, name: string, status: Status, count: number, spli
     runStartedAt: null,
     uploaded: new Set(),
   };
-  if (reached(status, "in_cvat")) b.cvat_tasks = makeTasks(b);
+  if (reached(status, "in_cvat")) {
+    b.cvat_tasks = makeTasks(b);
+    b.cvat_project_url = `https://cvat.edufun.ai/projects/${id + 10}`;
+  }
   return b;
 }
 

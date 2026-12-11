@@ -320,10 +320,24 @@ function ValidationCard({ batch }: { batch: BatchDetail }) {
 function CvatTasksCard({ batch }: { batch: BatchDetail }) {
   const tasks = batch.cvat_tasks;
   return (
-    <Card title="Task CVAT" aside={tasks.length > 0 && <span className="t-small text-ink-3">{STATUS_META[batch.status].label} · cập nhật mỗi 30 giây</span>}>
+    <Card
+      title="Task CVAT"
+      aside={
+        tasks.length > 0 && (
+          <span className="flex items-center gap-3 t-small text-ink-3">
+            {STATUS_META[batch.status].label} · cập nhật mỗi 30 giây
+            {batch.cvat_project_url && (
+              <a href={batch.cvat_project_url} target="_blank" rel="noopener noreferrer" className="t-label text-accent-ink hover:underline">
+                Mở project “{batch.name}” ↗
+              </a>
+            )}
+          </span>
+        )
+      }
+    >
       {tasks.length === 0 ? (
         <p className="rounded-[10px] bg-sunken px-4 py-6 text-center t-small text-ink-3">
-          Chưa có task. Sau khi AI xong, bấm "Đẩy lên CVAT" để tạo {requiredKinds(batch).length || "các"} task trong tài khoản CVAT của bạn.
+          Chưa có task. Sau khi AI xong, bấm "Đẩy lên CVAT" để tạo project “{batch.name}” chứa {requiredKinds(batch).length || "các"} task trong tài khoản CVAT của bạn.
         </p>
       ) : (
         <table className="w-full">

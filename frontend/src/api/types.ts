@@ -76,6 +76,8 @@ export interface BatchDetail extends BatchSummary {
   error: string | null;
   baseline: boolean;
   baseline_half: Half | null;
+  /** Project CVAT mang tên batch, chứa các task Đỏ/Vàng/Xanh (+ Baseline); null trước khi đẩy. */
+  cvat_project_url?: string | null;
   cvat_tasks: CvatTask[];
 }
 

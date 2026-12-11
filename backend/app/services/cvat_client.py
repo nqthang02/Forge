@@ -31,7 +31,10 @@ class CvatAuthError(Exception):
 
 
 class CvatClient(Protocol):
-    def ensure_project(self, name: str, labels: list[dict]) -> int: ...
+    def find_projects(self, name: str) -> list[int]: ...
+    def create_project(self, name: str, labels: list[dict]) -> int: ...
+    def project_exists(self, project_id: int) -> bool: ...
+    def project_url(self, project_id: int) -> str: ...
     def create_task(self, name: str, project_id: int, image_paths: list[str]) -> int: ...
     def import_coco(self, task_id: int, coco_path: str) -> None: ...
     def get_jobs(self, task_id: int) -> list[dict]: ...
@@ -80,22 +83,40 @@ class SdkCvatClient:
                             headers=cvat_conn.auth_headers(self._token))
 
     # -------------------------------------------------------------- API
-    def ensure_project(self, name: str, labels_: list[dict]) -> int:
+    def find_projects(self, name: str) -> list[int]:
+        """Id các project (của tài khoản này) có đúng tên `name`."""
+        return self._call("tìm project", lambda: [p.id for p in self._sdk().projects.list() if p.name == name])
+
+    def create_project(self, name: str, labels_: list[dict]) -> int:
         def run():
-            c = self._sdk()
-            for p in c.projects.list():
-                if p.name == name:
-                    return p.id
             spec = {"name": name, "labels": [{"name": l["name"], "color": l.get("color"), "type": l.get("type", "any"),
                                                "attributes": []} for l in labels_]}
-            return c.projects.create(spec=spec).id
+            return self._sdk().projects.create(spec=spec).id
 
-        return self._call("tìm/tạo project", run)
+        return self._call("tạo project", run)
+
+    def project_exists(self, project_id: int) -> bool:
+        """Project còn trên CVAT không (người dùng có thể đã xoá tay)."""
+        def run():
+            try:
+                self._sdk().projects.retrieve(project_id)
+                return True
+            except Exception as e:  # noqa: BLE001
+                status = getattr(e, "status", None) or getattr(getattr(e, "response", None), "status_code", None)
+                if status in (403, 404):
+                    return False
+                raise
+
+        return self._call("kiểm tra project", run)
+
+    def project_url(self, project_id: int) -> str:
+        return f"{self.url}/projects/{project_id}"
 
     def create_task(self, name: str, project_id: int, image_paths: list[str]) -> int:
         def run():
             task = self._sdk().tasks.create_from_data(
-                spec={"name": name, "project_id": project_id},
+                # segment_size = số ảnh → đúng 1 job/task (SRS 8.2), không để CVAT tự chia
+                spec={"name": name, "project_id": project_id, "segment_size": len(image_paths)},
                 resources=image_paths,
                 data_params={"sorting_method": "predefined", "image_quality": 90},
             )

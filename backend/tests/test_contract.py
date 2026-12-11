@@ -55,7 +55,7 @@ def test_04_keys_exact():
     assert set(load_example("04-batch-detail")) == {
         "id", "name", "status", "split", "progress", "image_count", "invalid_count", "risk_counts",
         "sample_counts", "model_version", "qc_model", "error", "baseline", "baseline_half", "escalated_all_green",
-        "cvat_tasks", "created_at",
+        "cvat_project_url", "cvat_tasks", "created_at",
     }
 
 

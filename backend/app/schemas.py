@@ -102,6 +102,7 @@ class BatchDetail(BaseModel):
     baseline: bool
     baseline_half: Literal["H1", "H2"] | None
     escalated_all_green: bool = False  # sau khi Đo: báo động Xanh → trang Phân loại cảnh báo, lọc "cần duyệt" gồm mọi ảnh Xanh
+    cvat_project_url: str | None = None  # project CVAT mang tên batch, chứa các task Đỏ/Vàng/Xanh (+ Baseline)
     cvat_tasks: list[CvatTaskOut]
     created_at: UtcDatetime
 

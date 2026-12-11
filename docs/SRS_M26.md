@@ -532,7 +532,10 @@ frontend/src/
 - SAM2 trong CVAT qua Nuclio (FR-V01, P1). Analytics/log sự kiện bật và export được (FR-V02, **P0, kiểm tra ngày 3**).
 
 ### 8.2 Task
-Mỗi batch, project `M26`, 4 task:
+Mỗi batch **một project CVAT riêng, tên = tên batch** (10/12; trước đây dùng chung project `M26`), chứa tối đa 4 task:
+- Tên đã có project khác trong CVAT của người dùng (batch cũ trùng tên, project tạo tay) → thêm hậu tố ` (batch #<id>)`.
+- Id project lưu ở `batches.cvat_project_id`; bấm "Đẩy lên CVAT" lại dùng đúng project đó (bị xoá trên CVAT thì tạo lại).
+- Link project trả trong `GET /batches/{id}` → `cvat_project_url`.
 
 | Kind | Tên task | Ảnh | Nhãn gợi ý | Ai làm |
 |---|---|---|---|---|
@@ -543,6 +546,10 @@ Mỗi batch, project `M26`, 4 task:
 
 - Nhãn: `cvat/labels.json`, kiểu **`any`** (Pilot nhận mask, Baseline vẽ polygon).
 - Thứ tự frame trong task Pilot: theo `qc_score` tăng dần (ảnh rủi ro nhất trước). Task Baseline: theo tên file.
+- Sau khi tạo task, Backend **đọc lại danh sách ảnh của task từ CVAT** để ghi `pilot_frame` / `baseline_frame` (không giả định
+  CVAT giữ thứ tự upload); số ảnh lệch → báo lỗi, không ghi. Mỗi task đặt `segment_size` = số ảnh → đúng 1 job.
+- Đẩy lại sau lỗi: task đã tạo không tạo lại; task Pilot đã tạo nhưng import nhãn lỗi (`cvat_tasks.annotations_imported = false`)
+  → lần bấm sau import tiếp vào task cũ.
 - **2.5 (thay quy tắc 2.4):** task tạo trong tài khoản CVAT của chủ batch, **mỗi task 1 job**, hệ thống không giao job. Batch thí nghiệm: ảnh có `half = baseline_half` chỉ vào task `baseline`, ảnh còn lại chỉ vào 3 task Pilot (không ai làm một ảnh hai lần). Batch thường: không có task `baseline`. Màu không có ảnh thì không tạo task màu đó. Người dùng có thể tự chia sẻ task trong CVAT của họ – ngoài phạm vi hệ thống.
 - Import/export: **COCO 1.0**, mask RLE.
 - Annotator Baseline **không dùng** công cụ AI; Pipeline kiểm tra sự kiện AI tool trong log và loại job vi phạm.

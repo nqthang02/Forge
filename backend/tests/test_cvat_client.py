@@ -18,10 +18,23 @@ def test_for_user_uses_own_token(two_users, db, fake_cvat, connect_cvat):
     assert (ca.token, cb.token) == (ta, tb) and ca.url == "https://cvat.edufun.ai"
 
 
-def test_fake_project_created_once(fake_cvat):
-    c = fake_cvat.factory("https://cvat.edufun.ai", "t1")
-    assert c.ensure_project("M26", []) == c.ensure_project("M26", [])
-    assert fake_cvat.factory("https://cvat.edufun.ai", "t2").ensure_project("M26", []) != 0
+def test_fake_projects_per_owner(fake_cvat):
+    c1 = fake_cvat.factory("https://cvat.edufun.ai", "t1")
+    pid = c1.create_project("lo1", [])
+    assert c1.find_projects("lo1") == [pid] and c1.project_exists(pid)
+    c2 = fake_cvat.factory("https://cvat.edufun.ai", "t2")
+    assert c2.find_projects("lo1") == [] and not c2.project_exists(pid)  # không thấy project người khác
+
+
+def test_sdk_project_exists_false_on_404(monkeypatch):
+    c = SdkCvatClient("https://cvat.edufun.ai", "tok")
+
+    class _Projects:
+        def retrieve(self, pid):
+            raise _Boom(404, "not found")
+
+    monkeypatch.setattr(c, "_sdk", lambda: type("S", (), {"projects": _Projects()})())
+    assert c.project_exists(5) is False
 
 
 def test_fake_other_owner_cannot_read(fake_cvat):

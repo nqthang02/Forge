@@ -15,13 +15,15 @@ class FakeCvat:
     """Một 'server CVAT' dùng chung; mỗi lần FACTORY(url, token) trả một FakeClient gắn token."""
 
     def __init__(self):
-        self.projects: dict[str, dict[str, int]] = {}      # token → {tên project: id}
+        self.projects: dict[int, SimpleNamespace] = {}      # id → project (id, name, owner)
+        self.next_project = 900
         self.tasks: dict[int, SimpleNamespace] = {}         # id → task
         self.next_id = 141
         self.fail_on: set[str] = set()                      # tên method hoặc tên task → BadGateway
         self.revoked: set[str] = set()                      # token bị thu hồi → CvatAuthError
         self.exports: dict[str, tuple[dict, list]] = {}    # kind → (coco, events) trả về khi export
         self.job_state = ("annotation", "new")
+        self.reverse_frames = False                         # mô phỏng CVAT không giữ thứ tự upload
 
     def factory(self, url: str, token: str) -> "FakeClient":
         return FakeClient(self, url, token)
@@ -31,6 +33,9 @@ class FakeCvat:
 
     def names(self) -> list[str]:
         return [t.name for t in self.tasks.values()]
+
+    def project_names(self, token: str) -> dict[str, int]:
+        return {p.name: p.id for p in self.projects.values() if p.owner == token}
 
 
 class FakeClient:
@@ -49,17 +54,32 @@ class FakeClient:
             raise Invalid("CVAT: không có quyền hoặc không tìm thấy (task)")
         return t
 
-    def ensure_project(self, name, labels):
-        self._check("ensure_project")
-        p = self.srv.projects.setdefault(self.token, {})
-        return p.setdefault(name, 900 + len(p))
+    def find_projects(self, name):
+        self._check("find_projects")
+        return [p.id for p in self.srv.projects.values() if p.owner == self.token and p.name == name]
+
+    def create_project(self, name, labels):
+        self._check("create_project")
+        pid = self.srv.next_project
+        self.srv.next_project += 1
+        self.srv.projects[pid] = SimpleNamespace(id=pid, name=name, owner=self.token, labels=labels)
+        return pid
+
+    def project_exists(self, project_id):
+        self._check("project_exists")
+        p = self.srv.projects.get(project_id)
+        return p is not None and p.owner == self.token
+
+    def project_url(self, project_id):
+        return f"{self.url}/projects/{project_id}"
 
     def create_task(self, name, project_id, image_paths):
         self._check("create_task", name)
         tid = self.srv.next_id
         self.srv.next_id += 1
+        images = [Path(p).name for p in image_paths]
         self.srv.tasks[tid] = SimpleNamespace(id=tid, name=name, project_id=project_id, owner=self.token,
-                                              images=[Path(p).name for p in image_paths], coco=None)
+                                              images=images[::-1] if self.srv.reverse_frames else images, coco=None)
         return tid
 
     def import_coco(self, task_id, coco_path):
