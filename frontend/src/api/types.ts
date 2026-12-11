@@ -23,6 +23,7 @@ export interface Health {
   contract_version: string;
   allow_signup: boolean;
   cvat_allowed_hosts: string[];
+  allow_insecure_cvat?: boolean;
 }
 
 export interface CvatStatus {

@@ -7,6 +7,7 @@ from m26pipeline.config import load_config
 from m26pipeline.types import Box
 
 RIDER_VEHICLES = ("bicycle", "motorcycle")
+COEXISTING_PAIRS = {frozenset(("rider", "motorcycle")), frozenset(("rider", "bicycle"))}
 
 
 def box_iou(a: list[float], b: list[float]) -> float:
@@ -23,11 +24,19 @@ def box_iou(a: list[float], b: list[float]) -> float:
 def _nms(boxes: list[Box], iou_thr: float, cross_iou: float) -> list[Box]:
     """NMS: cùng lớp dùng iou_thr, khác lớp dùng cross_iou (một vật bị gán 2 lớp, vd car/truck).
 
+    Cặp đồng tồn tại (rider + motorcycle/bicycle) KHÔNG bị cross_iou xóa nhau khi chồng lớn (góc nhìn sau/trước).
     Giữ box điểm cao hơn. Thứ tự kết quả: điểm giảm dần.
     """
     kept: list[Box] = []
     for b in sorted(boxes, key=lambda x: x.score, reverse=True):
-        if all(box_iou(k.bbox, b.bbox) <= (iou_thr if k.label == b.label else cross_iou) for k in kept):
+        ok = True
+        for k in kept:
+            if k.label != b.label and frozenset((k.label, b.label)) in COEXISTING_PAIRS:
+                continue
+            if box_iou(k.bbox, b.bbox) > (iou_thr if k.label == b.label else cross_iou):
+                ok = False
+                break
+        if ok:
             kept.append(b)
     return kept
 

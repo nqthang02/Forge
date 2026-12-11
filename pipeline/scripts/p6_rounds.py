@@ -16,11 +16,17 @@ Vòng R:
        Học lại sau batch: YOLO-World + SAM2 (từ gốc, trên seed + nhãn đã xác nhận) + QC (seed + phản hồi)
        → v(K+1) chỉ được dùng khi tốt hơn trên test vàng → Báo cáo → vòng tiếp
 
+08/12 – IDD (India Driving Dataset, đường đông xe máy giống VN): vòng ≥ --idd-from (mặc định 8) lấy batch từ pool
+IDD (mặc định trọn 3.000 ảnh) và đi ĐỦ GĐ1→GĐ4 như mọi vòng (người sửa mô phỏng bằng GT IDD, chỉ học nhãn đã xác
+nhận). Học lại = seed + MỌI nhãn đã xác nhận (BDD 7 vòng + IDD). Test IDD 300 ảnh (từ split val của IDD) CHỈ chấm.
+Luật nhận khi có IDD: test vàng BDD không kém đi thật VÀ test IDD tốt hơn thật (khoảng tin cậy 90%).
+
 Không có người thật nên KHÔNG có thời gian / click; chỉ đo khối lượng (ảnh, object phải sửa).
 Sao lưu sau MỖI giai đoạn (ckpt/state.pkl + model) → --resume chạy tiếp ở Kaggle hoặc Colab.
 
     python scripts/p6_rounds.py prepare                         # máy local: pool + GT pool
     python scripts/p6_rounds.py extend                          # 07/12: + ảnh chưa dùng, test lớp khó
+    python scripts/p6_rounds.py idd --src ../data/raw/idd       # 08/12: IDD → 3.000 ảnh pool IDD + 300 ảnh test IDD
     python scripts/p6_rounds.py run --rounds 4                  # GPU (runtime.device=cuda)
     python scripts/p6_rounds.py run --rounds 1 --smoke          # thử nhanh trên CPU
 """
@@ -41,10 +47,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from m26pipeline import CLASSES, compute_miou, detect, load_config, qc_boxes, qc_masks, segment, to_coco, validate_images  # noqa: E402
-from m26pipeline.config import FINETUNED_DIR, PROCESSED_DIR, QC_MODELS_DIR, RAW_BDD_DIR, REPO_ROOT, SPLITS_DIR  # noqa: E402
+from m26pipeline.config import DATA_DIR, FINETUNED_DIR, PROCESSED_DIR, QC_MODELS_DIR, RAW_BDD_DIR, REPO_ROOT, SPLITS_DIR  # noqa: E402
 from m26pipeline.data.bdd100k import subset_coco  # noqa: E402
 from m26pipeline.data.split import read_split  # noqa: E402
-from m26pipeline.metrics.miou import per_image_iou  # noqa: E402
+from m26pipeline.metrics.miou import is_crowd, per_image_iou  # noqa: E402
 from m26pipeline.training.qc_train import label_objects, train_qc  # noqa: E402
 from m26pipeline.types import Box, ImageQC, category_id, to_dict  # noqa: E402
 
@@ -58,6 +64,13 @@ HARD_TEST_N = 160  # test LỚP KHÓ (07/12): ảnh 10K-train chưa dùng có ri
 SCAN_MAX = 1200    # vòng ≥ 2: chấm sơ bộ tối đa chừng này ảnh pool (ngẫu nhiên theo vòng) để chọn batch khó
 TRAIN_DIR = RAW_BDD_DIR / "images" / "10k" / "train"
 VAL_DIR = RAW_BDD_DIR / "images" / "10k" / "val"
+IDD_DIR = DATA_DIR / "raw" / "idd_m26" / "images"   # ảnh IDD đã chuyển (JPEG rộng 1280, tên idd_*.jpg)
+IDD_TRAIN_N, IDD_TEST_N = 3000, 300
+
+
+def img_path(name: str) -> Path:
+    """Ảnh train/pool: tên idd_* ở thư mục IDD, còn lại là ảnh BDD 10K-train."""
+    return IDD_DIR / name if name.startswith("idd_") else TRAIN_DIR / name
 
 
 def now() -> str:
@@ -124,6 +137,83 @@ def cmd_extend(a) -> None:
     (PROCESSED_DIR / "det_coco_pool.json").write_text(json.dumps(_merge(det_old, gt_x)), encoding="utf-8")
     hc = {c: sum(1 for an in subset_coco(seg, hard)["annotations"] if cat[an["category_id"]] == c) for c in sorted(rare)}
     print(f"test lớp khó {len(hard)} ảnh (vùng: {hc}) · pool {len(old_pool)} + {len(extra)} = {len(pool)} ảnh")
+
+
+def cmd_idd(a) -> None:
+    """08/12: IDD Segmentation → pool IDD (IDD_TRAIN_N ảnh từ split train) + test IDD (IDD_TEST_N ảnh từ split val,
+    CHỈ chấm). Chỉ lấy khung có vật thuộc 8 lớp; chọn ngẫu nhiên cố định (seed 42). Ảnh → JPEG rộng 1280 ở
+    data/raw/idd_m26/images/; nhãn → data/processed/gt_coco_idd_{pool,test}.json; data/splits/idd_{pool,test}.txt."""
+    from m26pipeline.data.idd import convert, find_root, has_objects, list_frames
+
+    if (SPLITS_DIR / "idd_pool.txt").is_file() and not a.force:
+        raise SystemExit("Đã chuẩn bị IDD rồi (data/splits/idd_pool.txt) – thêm --force để làm lại.")
+    root = find_root(a.src)
+    picks = {}
+    for split, n in (("train", a.n_train), ("val", a.n_test)):
+        frames = list_frames(root, split)
+        ok = [f for f in frames if has_objects(jload(f["json"]))]
+        random.Random(42).shuffle(ok)
+        if len(ok) < n:
+            raise SystemExit(f"IDD {split}: chỉ có {len(ok)} khung có vật thuộc 8 lớp (cần {n})")
+        picks[split] = ok[:n]
+        print(f"IDD {split}: {len(frames)} khung có nhãn · {len(ok)} có vật thuộc 8 lớp → lấy {n}", flush=True)
+    out = {}
+    for split, key in (("train", "pool"), ("val", "test")):
+        t = time.time()
+        coco = convert(picks[split], split, IDD_DIR)
+        names = [im["file_name"] for im in coco["images"]]
+        (SPLITS_DIR / f"idd_{key}.txt").write_text("\n".join(names) + "\n", encoding="utf-8")
+        (PROCESSED_DIR / f"gt_coco_idd_{key}.json").write_text(json.dumps(coco), encoding="utf-8")
+        cat = {c["id"]: c["name"] for c in coco["categories"]}
+        cnt = {c: sum(1 for an in coco["annotations"] if cat[an["category_id"]] == c and not an["iscrowd"]) for c in CLASSES}
+        out[key] = set(names)
+        print(f"  idd_{key}: {len(names)} ảnh · {len(coco['annotations'])} vùng ({round(time.time() - t)} giây) · {cnt}",
+              flush=True)
+    assert not out["pool"] & out["test"], "RÒ DỮ LIỆU: pool IDD trùng test IDD"
+    print(f"Xong → {IDD_DIR} + data/processed/gt_coco_idd_*.json + data/splits/idd_*.txt")
+
+
+def det_from_gt(gt: dict) -> dict:
+    """Box YOLO từ GT mask (như extend): bỏ crowd, vùng < 5 px hoặc diện tích < 100."""
+    d = {**gt, "annotations": [dict(an, segmentation=[]) for an in gt["annotations"] if not is_crowd(an)
+                               and an["bbox"][2] >= 5 and an["bbox"][3] >= 5 and an.get("area", 1e9) >= 100]}
+    return d
+
+
+def label_chunked(items: list[dict], gt: dict, wrong_iou: float, chunk: int = 200, n_features: int = 4):
+    """label_objects theo từng phần `chunk` ảnh: GT mask giải nén từng phần (08/12 – batch 3.000 ảnh IDD giải nén một
+    lần cần ≈20 GB RAM → Colab giết tiến trình). Kết quả y hệt gọi một lần."""
+    info, Xs, ys = [], [], []
+    for i in range(0, len(items), chunk):
+        part = items[i:i + chunk]
+        inf, X, y = label_objects(part, subset_coco(gt, [it["image"] for it in part]), wrong_iou, n_features=n_features)
+        info += inf
+        Xs.append(X)
+        ys.append(y)
+    return info, (np.concatenate(Xs) if Xs else np.zeros((0, n_features))), (np.concatenate(ys) if ys else np.zeros(0, int))
+
+
+def link_images(names: list[str], dst: Path) -> Path:
+    """Gom ảnh BDD + IDD vào 1 thư mục (liên kết cứng; không được thì chép) cho finetune (nhận 1 images_dir)."""
+    dst.mkdir(parents=True, exist_ok=True)
+    for n in names:
+        d = dst / n
+        if not d.exists():
+            try:
+                os.link(img_path(n), d)
+            except OSError:
+                shutil.copy2(img_path(n), d)
+    return dst
+
+
+def sam_samples(gt: dict) -> list:
+    """Mẫu train decoder SAM2 từ GT mask, ảnh BDD và IDD ở 2 thư mục khác nhau."""
+    from m26pipeline.training.sam_finetune import samples_from_coco
+
+    idd = [im["file_name"] for im in gt["images"] if im["file_name"].startswith("idd_")]
+    bdd = [im["file_name"] for im in gt["images"] if not im["file_name"].startswith("idd_")]
+    out = samples_from_coco(subset_coco(gt, bdd), str(TRAIN_DIR)) if bdd else []
+    return out + (samples_from_coco(subset_coco(gt, idd), str(IDD_DIR)) if idd else [])
 
 
 # ---------------------------------------------------------------- tiện ích pipeline
@@ -227,11 +317,14 @@ def _boot(pa: dict, pb: dict, keys: list[str], seed: int = 42) -> dict:
 
 
 def accept_boot(cur_items: list[dict], prev_items: list[dict], gt: dict, cur: dict, prev: dict, base: dict,
-                hard_pair: tuple | None = None) -> tuple[bool, str, dict]:
+                hard_pair: tuple | None = None, idd_pair: tuple | None = None, idd_only: bool = True) -> tuple[bool, str, dict]:
     """Luật nhận model CÓ KIỂM CHỨNG NHIỄU (từ vòng 3, 07/12): lấy mẫu lại ảnh test vàng BOOT_N lần (ghép cặp 2 model
     trên cùng ảnh) → khoảng tin cậy 90% của chênh lệch. "Tốt hơn thật" = cận dưới > 0; "kém đi thật" = cận trên < 0
-    VÀ sụt quá ngưỡng (tổng/lớp khó 0,01; từng lớp 0,05). Nhận khi: hơn v0, không chỉ số nào kém đi thật,
-    và (tổng HOẶC lớp khó tốt hơn thật, HOẶC bắt thêm lớp). Chỉ CHẤM trên test vàng, không train/chỉnh gì trên đó."""
+    VÀ sụt quá ngưỡng (tổng/lớp khó 0,01; từng lớp 0,05). Nhận khi: hơn v0, không chỉ số nào kém đi thật trên MỌI tập
+    test được chấm, và có ít nhất 1 chỉ số chính tốt hơn thật (hoặc bắt thêm lớp).
+    - idd_only=True (vòng thuần IDD, vd vòng 8–9): bắt buộc test IDD tốt hơn thật.
+    - idd_only=False (vòng cân bằng lại BDD+IDD, vd vòng 10): kiểm chống sụt cả 3 tập test (BDD vàng, lớp khó 160,
+      test IDD) và nhận khi tốt hơn thật ở BDD HOẶC lớp khó HOẶC test IDD."""
     pa, pb = per_image_iou(ai_coco(cur_items), gt), per_image_iou(ai_coco(prev_items), gt)
     keys = ["miou", "hard_miou", *CLASSES]
     ci = _boot(pa, pb, keys)
@@ -239,16 +332,28 @@ def accept_boot(cur_items: list[dict], prev_items: list[dict], gt: dict, cur: di
         hc, hp, hg = hard_pair
         hb = _boot(per_image_iou(ai_coco(hc), hg), per_image_iou(ai_coco(hp), hg), ["hard_miou", *HARD])
         ci.update({f"hardset_{k}": v for k, v in hb.items()})
+    if idd_pair:  # test IDD (08/12): chống sụt trên test IDD + kiểm tra tiến bộ miền đường đông xe máy
+        ic, ip, ig = idd_pair
+        ib = _boot(per_image_iou(ai_coco(ic), ig), per_image_iou(ai_coco(ip), ig), ["miou", "hard_miou", *HARD])
+        ci.update({f"idd_{k}": v for k, v in ib.items()})
     if cur["miou"] <= base["miou"]:
         return False, "không hơn v0", ci
-    tight = ("miou", "hard_miou", "hardset_hard_miou")
+    tight = ("miou", "hard_miou", "hardset_hard_miou", "idd_miou", "idd_hard_miou")
     worse = [k for k in ci if ci[k][2] < 0 and ci[k][0] < -(0.01 if k in tight else 0.05)]
     if worse:
         return False, f"kém đi thật (ngoài mức nhiễu) ở: {', '.join(worse)}", ci
+    if idd_pair and idd_only:
+        if ci["idd_miou"][1] > 0:
+            return True, "test IDD tốt hơn thật (ngoài mức nhiễu), test vàng BDD không kém đi", ci
+        if ci["idd_hard_miou"][1] > 0:
+            return True, "lớp khó trên test IDD tốt hơn thật, test vàng BDD không kém đi", ci
+        return False, "test IDD chưa tốt hơn thật (trong mức nhiễu) → giữ model cũ", ci
     if ci["miou"][1] > 0:
-        return True, "mIoU tổng tốt hơn thật (ngoài mức nhiễu)", ci
+        return True, "mIoU tổng BDD tốt hơn thật (ngoài mức nhiễu), không chỉ số nào kém đi", ci
     if ci["hard_miou"][1] > 0 or ci.get("hardset_hard_miou", [0, 0])[1] > 0:
-        return True, "lớp khó tốt hơn thật (ngoài mức nhiễu), tổng không kém đi", ci
+        return True, "lớp khó BDD tốt hơn thật (ngoài mức nhiễu), không chỉ số nào kém đi", ci
+    if idd_pair and (ci["idd_miou"][1] > 0 or ci["idd_hard_miou"][1] > 0):
+        return True, "test IDD tốt hơn thật (ngoài mức nhiễu), BDD vàng & lớp khó không kém đi", ci
     if cur["classes_found"] > prev["classes_found"]:
         return True, "bắt thêm lớp mới, không chỉ số nào kém đi", ci
     return False, "chưa đủ bằng chứng tiến bộ (chênh lệch nằm trong mức nhiễu) → giữ model cũ", ci
@@ -328,10 +433,31 @@ def cmd_run(a) -> None:
     hard_names = (read_split(str(SPLITS_DIR), "gold_hard") if (SPLITS_DIR / "gold_hard.txt").is_file() else [])[: (3 if sm else None)]
     hard_paths = [TRAIN_DIR / n for n in hard_names]
     gt_hard = subset_coco(jload(PROCESSED_DIR / "gt_coco_gold_hard.json"), hard_names) if hard_names else None
+    has_idd = (SPLITS_DIR / "idd_pool.txt").is_file()
+    # 08/12: pool IDD có thể nạp nhiều đợt: idd_pool.txt (đợt 1, 3.000 ảnh) + idd_pool2.txt (đợt 2, 2.000 ảnh mới)…
+    # Ảnh đã dùng ở vòng trước nằm trong S["used"] → vòng sau tự lấy phần mới.
+    idd_parts = ["idd_pool"] + sorted((p.stem for p in SPLITS_DIR.glob("idd_pool[0-9]*.txt")),
+                                      key=lambda s: int(s[len("idd_pool"):])) if has_idd else []
+    idd_pool, gt_idd_pool = [], None
+    for part in idd_parts:
+        names = read_split(str(SPLITS_DIR), part)[: (8 if sm else None)]
+        g = subset_coco(jload(PROCESSED_DIR / f"gt_coco_{part}.json"), names)
+        assert not set(names) & set(idd_pool), f"{part} trùng đợt IDD trước"
+        idd_pool += names
+        gt_idd_pool = g if gt_idd_pool is None else _merge(gt_idd_pool, g)
+    idd_test_names = read_split(str(SPLITS_DIR), "idd_test")[: (3 if sm else None)] if has_idd else []
+    idd_test_paths = [IDD_DIR / n for n in idd_test_names]
+    gt_idd_test = subset_coco(jload(PROCESSED_DIR / "gt_coco_idd_test.json"), idd_test_names) if has_idd else None
+    if has_idd:  # GT pool IDD gộp vào kho GT pool (người sửa mô phỏng + học lại dùng chung 1 đường)
+        gt_pool, det_pool = _merge(gt_pool, gt_idd_pool), _merge(det_pool, det_from_gt(gt_idd_pool))
+        assert not set(idd_test_names) & (set(idd_pool) | set(seed_names) | set(pool_all)), "RÒ DỮ LIỆU: test IDD trùng dữ liệu train"
+        assert not set(idd_pool) & set(pool_all), "pool IDD trùng pool BDD"
+        print(f"IDD: pool {len(idd_pool)} ảnh ({' + '.join(idd_parts)}) (vòng ≥ {a.idd_from}) · test IDD {len(idd_test_names)} ảnh (chỉ chấm)", flush=True)
+    forbidden = test_set | set(hard_names) | set(idd_test_names)  # Cổng A: ảnh test không bao giờ vào batch
     assert not (set(seed_names) | set(pool_all)) & set(hard_names), "RÒ DỮ LIỆU: seed/pool trùng test lớp khó"
     assert not (set(seed_names) | set(pool_all)) & test_set, "RÒ DỮ LIỆU: seed/pool trùng test vàng"
     assert not set(seed_names) & set(pool_all), "seed trùng pool"
-    batch_n = 4 if sm else BATCH
+    batch_n = 4 if sm else a.bdd_batch
     det_by_name = {i["file_name"]: i for i in det_pool["images"]}
     det_by_img: dict[int, list] = {}
     for an in det_pool["annotations"]:
@@ -365,24 +491,32 @@ def cmd_run(a) -> None:
             ent.append((n, im["height"], im["width"], [(cat_name[x["category_id"]], x["bbox"]) for x in det_by_img.get(im["id"], [])]))
         return ent
 
-    def learn(ver: str, extra_det: list, extra_gt: dict | None, base: str = "v0") -> None:
-        """Fine-tune YOLO-World + decoder SAM2 trên seed (+ TOÀN BỘ nhãn người đã xác nhận), xuất phát từ `base`
-        (v0 = học lại từ gốc; model đang dùng = học tiếp, tốc độ học nhỏ hơn, ít epoch hơn)."""
+    def learn_yolo(ver: str, extra_det: list, base: str = "v0") -> None:
+        """Fine-tune YOLO-World trên seed (+ TOÀN BỘ nhãn người đã xác nhận), xuất phát từ `base`."""
         warm = base != "v0"
-        kw = dict(yolo_kw, epochs=a.warm_epochs, optimizer="AdamW", lr0=WARM_LR, warmup_epochs=1) if warm else yolo_kw
+        kw = dict(yolo_kw, epochs=a.warm_epochs, optimizer="AdamW", lr0=WARM_LR, warmup_epochs=1, patience=10) if warm else yolo_kw
         train_coco = _merge(seed_det, boxes_coco(extra_det)) if extra_det else seed_det
         tc = out_dir / f"train_{ver}_coco.json"
         tc.parent.mkdir(parents=True, exist_ok=True)
         tc.write_text(json.dumps(train_coco), encoding="utf-8")
         print(f"  fine-tune YOLO-World {ver} từ {base}: {len(train_coco['images'])} ảnh, {kw['epochs']} epoch", flush=True)
-        best = finetune(str(tc), base, str(runs / f"yolo_{ver}"), images_dir=str(TRAIN_DIR), **kw)
+        tr_names = [im["file_name"] for im in train_coco["images"]]
+        img_dir = link_images(tr_names, runs / f"imgs_{ver}") if any(n.startswith("idd_") for n in tr_names) else TRAIN_DIR
+        best = finetune(str(tc), base, str(runs / f"yolo_{ver}"), images_dir=str(img_dir), **kw)
         FINETUNED_DIR.mkdir(parents=True, exist_ok=True)
         shutil.copy(best, FINETUNED_DIR / f"{ver}.pt")
+
+    def learn_sam(ver: str, extra_gt: dict | None, base: str = "v0") -> None:
+        """Fine-tune decoder SAM2 trên seed (+ TOÀN BỘ nhãn người đã xác nhận), xuất phát từ `base`."""
         samples = samples_from_coco(seed_gt, str(TRAIN_DIR))
         if extra_gt and extra_gt["images"]:
-            samples += samples_from_coco(extra_gt, str(TRAIN_DIR))
+            samples += sam_samples(extra_gt)
         print(f"  fine-tune decoder SAM2 {ver} từ {base}: {len(samples)} ảnh, {a.sam_epochs} epoch", flush=True)
         finetune_sam(samples, ver, base, epochs=a.sam_epochs, log_every=10 if sm else 500)
+
+    def learn(ver: str, extra_det: list, extra_gt: dict | None, base: str = "v0") -> None:
+        learn_yolo(ver, extra_det, base=base)
+        learn_sam(ver, extra_gt, base=base)
 
     def eval_hard(ver: str) -> None:
         """Chấm thêm trên test LỚP KHÓ (nếu có; chỉ chấm). Gọi lại an toàn: đã chấm thì bỏ qua."""
@@ -397,6 +531,19 @@ def cmd_run(a) -> None:
         print(f"  {ver} trên test lớp khó ({len(hard_names)} ảnh): lớp khó {S['cards'][ver]['hard_set']['hard_miou']} "
               f"· {pc}", flush=True)
 
+    def eval_idd(ver: str) -> None:
+        """Chấm thêm trên test IDD (nếu có; chỉ chấm). Gọi lại an toàn: đã chấm thì bỏ qua."""
+        S.setdefault("idd_items", {})
+        if not has_idd or ver in S["idd_items"]:
+            return
+        S["idd_items"][ver] = run_images(idd_test_paths, ver, "test IDD ")
+        r = compute_miou(ai_coco(S["idd_items"][ver]), gt_idd_test)
+        pc = {c: round(r.per_class.get(c, 0.0), 4) for c in CLASSES}
+        S["cards"][ver]["idd_set"] = {"images": len(idd_test_names), "miou": round(r.miou, 4),
+                                      "hard_miou": round(float(np.mean([pc[c] for c in HARD])), 4), "per_class": pc}
+        c = S["cards"][ver]["idd_set"]
+        print(f"  {ver} trên test IDD ({len(idd_test_names)} ảnh): mIoU {c['miou']} · lớp khó {c['hard_miou']} · {pc}", flush=True)
+
     def evaluate(ver: str) -> None:
         S["test_items"][ver] = run_images(test_paths, ver, "test vàng ")
         S["cards"][ver] = card(S["test_items"][ver], gt_test, test_paths, ver)
@@ -404,6 +551,7 @@ def cmd_run(a) -> None:
         print(f"  thẻ điểm {ver} (test vàng {len(test_paths)} ảnh): mIoU {c['miou']} · lớp khó {c['hard_miou']} · "
               f"{c['classes_found']}/8 lớp · SAM2 oracle {c['sam_oracle_miou']}", flush=True)
         eval_hard(ver)
+        eval_idd(ver)
 
     # ================= GĐ0 – chuẩn bị (1 lần)
     if step("gd0_v0"):
@@ -455,16 +603,22 @@ def cmd_run(a) -> None:
         k = lambda st: f"r{R}_{st}"  # noqa: E731
         C = S["cur"]
         used = set(S["used"])
-        remaining = [n for n in pool_all if n not in used]
+        on_idd = has_idd and R >= a.idd_from and (a.idd_to <= 0 or R <= a.idd_to)  # 09/12: hỗ trợ quay lại pool BDD sau vòng idd_to
+        remaining = [n for n in (idd_pool if on_idd else pool_all) if n not in used]
+        r_batch = (min(a.idd_batch, 8) if sm else a.idd_batch) if on_idd else batch_n
         if step(k("gd1")):  # GĐ1 – tạo batch + kiểm tra (vòng ≥ 2 ưu tiên ảnh khó)
             if not remaining:
                 print(f"[HẾT POOL] dừng sau vòng {R - 1}", flush=True)
                 break
-            print(f"\n== VÒNG {R}: model {S['active']}, QC {S['qc']} · pool còn {len(remaining)}", flush=True)
-            v = validate_images([str(TRAIN_DIR / n) for n in remaining], forbidden_names=test_set)
+            print(f"\n== VÒNG {R}: model {S['active']}, QC {S['qc']} · pool {'IDD' if on_idd else 'BDD'} còn {len(remaining)}",
+                  flush=True)
+            v = validate_images([str(img_path(n)) for n in remaining], forbidden_names=forbidden)
             valid = [Path(p) for p in v.valid]
             C.clear()
-            if R == 1:
+            if len(valid) <= r_batch:  # batch = trọn phần còn lại (vòng IDD: cả 3.000 ảnh) → không cần chọn
+                C["paths"], C["items"] = valid, None
+                how = f"toàn bộ {len(valid)} ảnh hợp lệ còn lại của pool {'IDD' if on_idd else 'BDD'}"
+            elif R == 1:
                 C["paths"], C["items"], how = valid[:batch_n], None, "ngẫu nhiên (vòng đầu)"
             else:
                 if len(valid) > SCAN_MAX:  # pool lớn (07/12: +3.864 ảnh) → chấm sơ bộ một mẫu ngẫu nhiên cố định theo vòng
@@ -475,12 +629,12 @@ def cmd_run(a) -> None:
                 # Ưu tiên LỚP KHÓ (07/12): ~60% batch = ảnh AI thấy lớp khó (theo dự đoán, không nhìn GT), điểm QC thấp
                 # trước; phần còn lại = ảnh điểm QC thấp nhất bất kể lớp.
                 has_hard = [it for it in scan if any(o["label"] in HARD for o in it["objects"])]
-                pick = has_hard[: int(batch_n * HARD_SHARE)]
+                pick = has_hard[: int(r_batch * HARD_SHARE)]
                 chosen = {it["image"] for it in pick}
-                pick += [it for it in scan if it["image"] not in chosen][: batch_n - len(pick)]
+                pick += [it for it in scan if it["image"] not in chosen][: r_batch - len(pick)]
                 C["items"] = pick
                 C["paths"] = [Path(it["path"]) for it in C["items"]]
-                how = (f"ưu tiên lớp khó ({min(len(has_hard), int(batch_n * HARD_SHARE))} ảnh có {'/'.join(HARD)}) "
+                how = (f"ưu tiên lớp khó ({min(len(has_hard), int(r_batch * HARD_SHARE))} ảnh có {'/'.join(HARD)}) "
                        f"+ ảnh khó (điểm QC thấp nhất)")
             C["rec"] = {"round": R, "model_in": S["active"], "qc_in": S["qc"], "started": now(),
                         "gd1": {"pool_left": len(remaining), "valid": len(valid), "batch": len(C["paths"]),
@@ -502,7 +656,7 @@ def cmd_run(a) -> None:
             confirmed, green_ok = [], []
             fixed_wrong = gs_wrong = gs_obj = ga_wrong = ga_obj = 0
             # so với GT MỘT lần cho cả batch (trước: gọi từng ảnh → giải nén GT cả batch 300 lần, GĐ3 ~30–45 phút)
-            info_b, X_b, y_b = label_objects(C["items"], gt_b, wrong_iou)
+            info_b, X_b, y_b = label_chunked(C["items"], gt_b, wrong_iou)
             img_of = np.array([d["image"] for d in info_b])
             lab = {it["image"]: (X_b[img_of == it["image"]].reshape(-1, 4), y_b[img_of == it["image"]])
                    for it in C["items"]}
@@ -530,7 +684,7 @@ def cmd_run(a) -> None:
                           "ai_objects_wrong_fixed": fixed_wrong,
                           "gate_d_green_sample_error_pct": round(100 * gs_wrong / max(1, gs_obj), 1),
                           "green_leak_error_pct": round(100 * ga_wrong / max(1, ga_obj), 1),
-                          "note": "Mô phỏng: người sửa = nhãn GT BDD100K; không có thời gian/click"}
+                          "note": f"Mô phỏng: người sửa = nhãn GT {'IDD' if on_idd else 'BDD100K'}; không có thời gian/click"}
             rec["gd3"]["gate_d_alert"] = alert
             rec["gd3"]["gate_d_escalated_all_green"] = alert   # báo động → đã duyệt + sửa toàn bộ Xanh
             # Xuất dataset của batch: ảnh đã xác nhận = nhãn GT; Xanh tự nhận = nhãn AI
@@ -539,10 +693,16 @@ def cmd_run(a) -> None:
             jsave(out_dir / f"labels_round{R}_coco.json", boxes_coco(ent))
             save(k("gd3"))
         cand = f"{tag}v{R + 1}"
-        if step(k("learn")):  # GĐ4 – Học lại sau batch: YOLO-World + SAM2 (chỉ nhãn đã xác nhận)
+        if step(k("learn")) and step(k("learn_yolo")):  # GĐ4a – Học lại YOLO-World rồi sao lưu ngay (trước SAM2)
             base = S["active"] if R >= WARM_FROM else "v0"
             S["learn_base"] = base
-            learn(cand, det_entries(S["confirmed"]), subset_coco(gt_pool, S["confirmed"]), base=base)
+            learn_yolo(cand, det_entries(S["confirmed"]), base=base)
+            S["pending"] = cand
+            save(k("learn_yolo"))
+        if step(k("learn")):  # GĐ4b – Học lại decoder SAM2 (chỉ nhãn đã xác nhận) rồi hoàn tất mốc learn
+            base = S.get("learn_base") or (S["active"] if R >= WARM_FROM else "v0")
+            S["learn_base"] = base
+            learn_sam(cand, subset_coco(gt_pool, S["confirmed"]), base=base)
             S["pending"] = cand
             save(k("learn"))
         if step(k("eval")):  # v(K+1) chỉ dùng khi tốt hơn trên test vàng
@@ -550,9 +710,13 @@ def cmd_run(a) -> None:
             prev = S["active"]
             eval_hard(prev)    # model cũ chưa chấm test lớp khó (bản sao lưu trước 07/12) → chấm bù
             eval_hard("v0")
+            eval_idd(prev)
+            eval_idd("v0")
             hard_pair = (S["hard_items"][cand], S["hard_items"][prev], gt_hard) if hard_names else None
+            idd_pair = (S["idd_items"][cand], S["idd_items"][prev], gt_idd_test) if (has_idd and R >= a.idd_from) else None
             ok, why, boot = accept_boot(S["test_items"][cand], S["test_items"][prev], gt_test,
-                                        S["cards"][cand], S["cards"][prev], S["base"], hard_pair)
+                                        S["cards"][cand], S["cards"][prev], S["base"], hard_pair, idd_pair,
+                                        idd_only=on_idd)
             rec["learn"] = {"candidate": cand, "base": S.get("learn_base", "v0"),
                             "confirmed_images_total": len(S["confirmed"]), "card": S["cards"][cand],
                             "prev_model": prev, "prev_card": S["cards"][prev], "accepted": ok, "reason": why,
@@ -573,11 +737,16 @@ def cmd_run(a) -> None:
         if step(k("report")):  # Báo cáo vòng: model + QC đang dùng trên test vàng (chỉ chấm)
             ti = S["test_items"][S["active"]]
             rec["test_risk"] = risk_report(ti, gate_c(ti, S["qc"], S["thr"]), gt_test)
+            if has_idd:  # Cổng C có còn đúng trên đường đông xe máy? (Đỏ phải có mIoU thấp thật)
+                eval_idd(S["active"])
+                tj = S["idd_items"][S["active"]]
+                rec["test_risk_idd"] = risk_report(tj, gate_c(tj, S["qc"], S["thr"]), gt_idd_test)
             rec["model_out"], rec["qc_out"], rec["finished"] = S["active"], S["qc"], now()
             rec["minutes"] = round((time.time() - t0) / 60, 1)
             S["history"].append(rec)
             jsave(out_dir / f"round_{R}.json", rec)
-            print(json.dumps({x: rec[x] for x in ("gd2", "gd3", "qc", "test_risk")}, ensure_ascii=False), flush=True)
+            print(json.dumps({x: rec[x] for x in ("gd2", "gd3", "qc", "test_risk", "test_risk_idd") if x in rec},
+                             ensure_ascii=False), flush=True)
             S["cur"] = {}
             write_summary(out_dir, S)
             snapshot_round(out_dir, R, tag, ck, fresh=True)
@@ -597,6 +766,9 @@ def write_summary(out_dir: Path, S: dict) -> None:
                      "candidate_miou": c["miou"], "candidate_hard_miou": c["hard_miou"],
                      "candidate_sam_oracle": c["sam_oracle_miou"],
                      "candidate_hardset_hard_miou": (c.get("hard_set") or {}).get("hard_miou"),
+                     "candidate_idd_miou": (c.get("idd_set") or {}).get("miou"),
+                     "candidate_idd_hard_miou": (c.get("idd_set") or {}).get("hard_miou"),
+                     "test_risk_idd": h.get("test_risk_idd"),
                      "accepted": lr.get("accepted", h.get("v1_accepted")),
                      "test_risk": h.get("test_risk"), "batch": h.get("gd2"), "gd3": h.get("gd3")})
     jsave(out_dir / "summary.json", {"generated_at": now(), "process": "sơ đồ chốt 07/12 (fine-tune 3 điểm)",
@@ -687,6 +859,12 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("prepare").set_defaults(fn=cmd_prepare)
     sub.add_parser("extend").set_defaults(fn=cmd_extend)
+    i = sub.add_parser("idd")
+    i.add_argument("--src", required=True, help="thư mục đã giải nén IDD Segmentation (có gtFine/, leftImg8bit/)")
+    i.add_argument("--n-train", type=int, default=IDD_TRAIN_N)
+    i.add_argument("--n-test", type=int, default=IDD_TEST_N)
+    i.add_argument("--force", action="store_true")
+    i.set_defaults(fn=cmd_idd)
     r = sub.add_parser("run")
     r.add_argument("--rounds", type=int, default=4)
     r.add_argument("--epochs", type=int, default=30, help="epoch YOLO-World")
@@ -698,6 +876,10 @@ def main() -> None:
     r.add_argument("--runs", default="", help="thư mục tạm cho dữ liệu YOLO + log train")
     r.add_argument("--ckpt", default="", help="thư mục sao lưu (mặc định <out>/ckpt)")
     r.add_argument("--resume", action="store_true", help="chạy tiếp từ bản sao lưu")
+    r.add_argument("--idd-from", type=int, default=8, help="từ vòng này lấy batch từ pool IDD (nếu đã chạy lệnh idd)")
+    r.add_argument("--idd-to", type=int, default=0, help="vòng IDD cuối cùng (0 = không giới hạn; đặt 9 để vòng 10 quay lại pool BDD)")
+    r.add_argument("--idd-batch", type=int, default=IDD_TRAIN_N, help="số ảnh IDD mỗi vòng IDD")
+    r.add_argument("--bdd-batch", type=int, default=BATCH, help=f"số ảnh BDD mỗi vòng BDD (mặc định {BATCH})")
     r.add_argument("--smoke", action="store_true", help="dữ liệu tí hon, 1 epoch – chỉ để thử code trên CPU")
     r.set_defaults(fn=cmd_run)
     a = ap.parse_args()

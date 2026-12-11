@@ -14,15 +14,32 @@ from pathlib import Path
 import numpy as np
 
 from m26pipeline.config import FINETUNED_DIR, PRETRAINED_DIR, load_config
-from m26pipeline.utils.rle import rle_string_to_mask
+from m26pipeline.metrics.miou import is_crowd
+from m26pipeline.utils.rle import counts_to_string, rle_string_to_mask
 
 IMGSZ = 1024
 LOW = 256
+SAM_CANDIDATES = ("sam2.1_b.pt", "sam2.1_s.pt", "sam2.1_t.pt")
 
 
-def sam_path(version: str) -> Path:
-    name = load_config()["segment"]["model"]
-    return PRETRAINED_DIR / name if version == "v0" else FINETUNED_DIR / f"sam_{version}" / name
+def sam_path(version: str, model_name: str | None = None) -> Path:
+    """Đường dẫn file SAM2 cho `version`.
+
+    Hỗ trợ chạy song song nhiều biến thể (vd v12 dùng sam2.1_t.pt, v13 dùng sam2.1_s.pt):
+    nếu không truyền `model_name`, ưu tiên tên trong default.yaml rồi tự dò file `sam2.1_*.pt` trong `sam_<version>/`.
+    """
+    cfg_name = model_name or load_config()["segment"]["model"]
+    if version == "v0":
+        return PRETRAINED_DIR / cfg_name
+    folder = FINETUNED_DIR / f"sam_{version}"
+    exact = folder / cfg_name
+    if model_name or exact.is_file():
+        return exact
+    for cand in SAM_CANDIDATES:
+        p = folder / cand
+        if p.is_file():
+            return p
+    return exact
 
 
 def jitter_box(b: list[float], w: int, h: int, rng: random.Random, lo: float = 0.05, hi: float = 0.10) -> list[float]:
@@ -49,13 +66,17 @@ def _target(mask: np.ndarray) -> np.ndarray:
 
 
 def samples_from_coco(coco: dict, images_dir: str, min_area: int = 100) -> list[tuple[str, int, int, list]]:
-    """COCO mask GT → [(đường dẫn ảnh, h, w, [(bbox, rle counts)])], bỏ iscrowd và vật quá nhỏ."""
+    """COCO mask GT → [(đường dẫn ảnh, h, w, [(bbox, rle counts str)])], bỏ crowd và vật quá nhỏ."""
     by_img: dict[int, list] = {}
     for a in coco["annotations"]:
         seg = a.get("segmentation")
-        if a.get("iscrowd") or not isinstance(seg, dict) or a.get("area", 0) < min_area:
+        if is_crowd(a) or not isinstance(seg, dict) or a.get("area", 0) < min_area:
             continue
-        by_img.setdefault(a["image_id"], []).append((a["bbox"], seg["counts"]))
+        raw_cnt = seg.get("counts")
+        cnt = counts_to_string(raw_cnt) if isinstance(raw_cnt, list) else raw_cnt
+        if not isinstance(cnt, str):
+            continue
+        by_img.setdefault(a["image_id"], []).append((a["bbox"], cnt))
     out = []
     for im in coco["images"]:
         if im["id"] in by_img:
@@ -64,8 +85,13 @@ def samples_from_coco(coco: dict, images_dir: str, min_area: int = 100) -> list[
 
 
 def finetune_sam(samples: list[tuple[str, int, int, list]], out_version: str, base_version: str = "v0",
-                 epochs: int = 2, lr: float = 1e-5, max_obj: int = 16, seed: int = 42, log_every: int = 200) -> str:
-    """Train decoder SAM2 trên `samples` (xem samples_from_coco) → lưu sam_<out_version>. Trả đường dẫn file."""
+                 epochs: int = 2, lr: float = 1e-5, max_obj: int = 16, seed: int = 42, log_every: int = 200,
+                 ckpt_dir: str | None = None) -> str:
+    """Train decoder SAM2 trên `samples` (xem samples_from_coco) → lưu sam_<out_version>. Trả đường dẫn file.
+
+    base_version: "v0", "v11"… hoặc tên/đường dẫn file pretrained .pt (vd "sam2.1_s.pt", "sam2.1_b.pt").
+    ckpt_dir: nếu truyền (vd thư mục trên Drive), tự động lưu checkpoint sau MỖI epoch và khôi phục tiếp khi chạy lại.
+    """
     import torch
     import torch.nn.functional as F
     from ultralytics import SAM
@@ -73,7 +99,17 @@ def finetune_sam(samples: list[tuple[str, int, int, list]], out_version: str, ba
     dev = load_config()["runtime"]["device"]
     rng = random.Random(seed)
     torch.manual_seed(seed)
-    sam = SAM(str(sam_path(base_version)))
+    if base_version.endswith(".pt"):
+        base_p = Path(base_version)
+        src = str(base_p) if base_p.is_file() else (
+            str(PRETRAINED_DIR / base_p.name) if (PRETRAINED_DIR / base_p.name).is_file() else base_version
+        )
+        out_model_name = base_p.name
+    else:
+        bp = sam_path(base_version)
+        src = str(bp)
+        out_model_name = bp.name
+    sam = SAM(src)
     first = samples[0]
     sam.predict(first[0], bboxes=[[0, 0, 10, 10]], device=dev, verbose=False)  # khởi tạo predictor
     p = sam.predictor
@@ -85,8 +121,19 @@ def finetune_sam(samples: list[tuple[str, int, int, list]], out_version: str, ba
         prm.requires_grad_(True)
     opt = torch.optim.AdamW([q for q in dec.parameters() if q.requires_grad], lr=lr, weight_decay=1e-4)
 
-    step, run = 0, []
-    for ep in range(epochs):
+    ep_ckpt = (Path(ckpt_dir) / f"sam_{out_version}_ep.pt") if ckpt_dir else None
+    start_ep, step, run = 0, 0, []
+    if ep_ckpt and ep_ckpt.is_file():
+        ck = torch.load(ep_ckpt, map_location=dev, weights_only=False)
+        dec.load_state_dict(ck["dec"])
+        opt.load_state_dict(ck["opt"])
+        start_ep = int(ck.get("ep", 0))
+        step = int(ck.get("step", 0))
+        if "rng" in ck:
+            rng.setstate(ck["rng"])
+        print(f"    [khôi phục SAM2] tiếp từ epoch {start_ep + 1}/{epochs} (đã qua {step} bước)", flush=True)
+
+    for ep in range(start_ep, epochs):
         order = list(range(len(samples)))
         rng.shuffle(order)
         for i in order:
@@ -125,11 +172,19 @@ def finetune_sam(samples: list[tuple[str, int, int, list]], out_version: str, ba
             if step % log_every == 0:
                 print(f"    SAM2 decoder ep{ep + 1} bước {step}: loss {np.mean(run[-log_every:]):.4f}", flush=True)
             p.reset_image()
+        if ep_ckpt:
+            ep_ckpt.parent.mkdir(parents=True, exist_ok=True)
+            tmp = ep_ckpt.with_name(ep_ckpt.name + ".tmp")
+            torch.save({"ep": ep + 1, "dec": dec.state_dict(), "opt": opt.state_dict(),
+                        "step": step, "rng": rng.getstate()}, tmp)
+            tmp.replace(ep_ckpt)
+            print(f"    [sao lưu SAM2 epoch {ep + 1}/{epochs}] → {ep_ckpt}", flush=True)
     dec.eval()
-    out = sam_path(out_version)
+    out = sam_path(out_version, model_name=out_model_name)
     out.parent.mkdir(parents=True, exist_ok=True)
     # lưu fp16 (như file gốc, ~78 MB); load_state_dict tự đổi về kiểu của model
     torch.save({"model": {k: (v.detach().cpu().half() if v.is_floating_point() else v.detach().cpu())
                           for k, v in model.state_dict().items()}}, out)
-    print(f"    SAM2 decoder → {out} (loss cuối {np.mean(run[-50:]):.4f}, {step} bước)", flush=True)
+    tail = f"{np.mean(run[-50:]):.4f}" if run else "khôi phục đủ epoch"
+    print(f"    SAM2 decoder → {out} (loss cuối {tail}, {step} bước)", flush=True)
     return str(out)

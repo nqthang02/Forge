@@ -13,8 +13,8 @@ import numpy as np
 
 from m26pipeline.config import QC_MODELS_DIR
 from m26pipeline.metrics.miou import _class_masks, _index
-from m26pipeline.qc.qc_masks import features
-from m26pipeline.types import RLE, MaskResult
+from m26pipeline.qc.qc_masks import extract_features, features
+from m26pipeline.types import CLASSES, RLE, MaskResult
 from m26pipeline.utils.rle import rle_string_to_mask
 
 BOX_PAD = 0.10
@@ -45,35 +45,57 @@ def mask_vs_gt_iou(m: MaskResult, gt_masks: dict[str, np.ndarray], crowd: np.nda
     return int((g & p).sum()) / union if union else 0.0
 
 
-def label_objects(results: list[dict], gt_coco: dict, wrong_iou: float) -> tuple[list[dict], np.ndarray, np.ndarray]:
-    """results: list {"image", "objects": [MaskResult dict]} (đầu ra p2). Trả (thông tin object, X, y)."""
+def label_objects(
+    results: list[dict], gt_coco: dict, wrong_iou: float, n_features: int = 4
+) -> tuple[list[dict], np.ndarray, np.ndarray]:
+    """results: list {"image", "objects": [MaskResult dict]} (đầu ra p2). Trả (thông tin object, X, y).
+
+    n_features: 4 (mặc định, qc-1..qc-12) hoặc 6 (qc-13: thêm class_id + neighbor_iou).
+    """
     gts = gt_class_masks(gt_coco)
     info, X, y = [], [], []
     for item in results:
         if item["image"] not in gts:
             continue
         gm, crowd = gts[item["image"]]
-        for o in item["objects"]:
-            m = MaskResult(**{**o, "mask": RLE(**o["mask"])})
+        ms = [MaskResult(**{**o, "mask": RLE(**o["mask"])}) for o in item["objects"]]
+        feats = extract_features(ms, n_features=n_features)
+        for m, f in zip(ms, feats):
             iou = mask_vs_gt_iou(m, gm, crowd)
             info.append({"image": item["image"], "label": m.label, "iou_gt": round(iou, 4)})
-            X.append(features(m))
+            X.append(f)
             y.append(1 if iou < wrong_iou else 0)
-    return info, np.array(X, dtype=float).reshape(-1, 4), np.array(y, dtype=int)
+    return info, np.array(X, dtype=float).reshape(-1, n_features), np.array(y, dtype=int)
 
 
 def train_qc(X: np.ndarray, y: np.ndarray, name: str = "qc-1", folds: int = 5) -> dict:
-    """Hồi quy logistic (cân bằng lớp), AUC cross-validation, lưu models/qc/<name>.joblib. Trả thông số."""
+    """Hồi quy logistic (cân bằng lớp), AUC cross-validation, lưu models/qc/<name>.joblib. Trả thông số.
+
+    Nếu X có 6 cột (qc-13: 4 đặc trưng cơ bản + class_id + neighbor_iou), tự động OneHotEncode cột class_id
+    (cột 4) và chuẩn hóa 5 cột số còn lại để mô hình học ngưỡng riêng cho từng lớp (xe máy/rider/ô tô…).
+    """
     import joblib
+    from sklearn.compose import ColumnTransformer
     from sklearn.linear_model import LogisticRegression
-    from sklearn.model_selection import StratifiedKFold, cross_val_predict
     from sklearn.metrics import roc_auc_score
+    from sklearn.model_selection import StratifiedKFold, cross_val_predict
     from sklearn.pipeline import make_pipeline
-    from sklearn.preprocessing import StandardScaler
+    from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
     if len(set(y.tolist())) < 2:
         raise ValueError("Cần cả object đúng lẫn sai để train model chấm nhãn")
-    model = make_pipeline(StandardScaler(), LogisticRegression(class_weight="balanced", max_iter=1000))
+    n_feat = int(X.shape[1])
+    if n_feat >= 6:
+        num_cols = [c for c in range(n_feat) if c != 4]
+        pre = ColumnTransformer(
+            transformers=[
+                ("num", StandardScaler(), num_cols),
+                ("cls", OneHotEncoder(categories=[list(range(len(CLASSES)))], handle_unknown="ignore"), [4]),
+            ]
+        )
+        model = make_pipeline(pre, LogisticRegression(class_weight="balanced", max_iter=1000))
+    else:
+        model = make_pipeline(StandardScaler(), LogisticRegression(class_weight="balanced", max_iter=1000))
     k = min(folds, int(np.bincount(y).min()))
     cv_prob = cross_val_predict(model, X, y, cv=StratifiedKFold(k, shuffle=True, random_state=42),
                                 method="predict_proba")[:, 1] if k >= 2 else None
@@ -81,7 +103,7 @@ def train_qc(X: np.ndarray, y: np.ndarray, name: str = "qc-1", folds: int = 5) -
     QC_MODELS_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, QC_MODELS_DIR / f"{name}.joblib")
     return {
-        "qc_model": name, "objects": int(len(y)), "wrong_rate": round(float(y.mean()), 4),
+        "qc_model": name, "n_features": n_feat, "objects": int(len(y)), "wrong_rate": round(float(y.mean()), 4),
         "auc_cv": round(float(roc_auc_score(y, cv_prob)), 4) if cv_prob is not None else None,
         "cv_folds": k, "cv_prob": cv_prob.tolist() if cv_prob is not None else None,
     }

@@ -13,7 +13,9 @@ validate:
 
 detect:                   # Phần 2
   model: yolov8s-worldv2-bdd8.pt   # v0 = YOLO-World gốc đã gắn 8 lớp (p1_download_models.py tạo ra)
-  conf_threshold: 0.10    # ngưỡng thấp để ít bỏ sót
+  conf_threshold: 0.10    # ngưỡng thấp mặc định để ít bỏ sót
+  imgsz: 960              # độ phân giải suy luận (v12 train 960; v13 Gói A hỗ trợ 960/1280 tùy chỉnh)
+  class_conf_thresholds: {}  # ngưỡng conf riêng cho 8 lớp (tối ưu trên seed/val, không đụng test)
   tiling: false           # bật để bắt vật nhỏ (cắt ảnh thành ô)
 
 qc_boxes:                 # Phần 2 – Cổng B

@@ -21,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from m26pipeline import CLASSES, detect, qc_boxes, segment  # noqa: E402
-from m26pipeline.config import OUTPUTS_DIR, SPLIT_IMAGE_DIRS, SPLITS_DIR  # noqa: E402
+from m26pipeline.config import OUTPUTS_DIR, SPLIT_IMAGE_DIRS, SPLITS_DIR, active_models  # noqa: E402
 from m26pipeline.data.split import read_split  # noqa: E402
 from m26pipeline.types import to_dict  # noqa: E402
 
@@ -37,11 +37,12 @@ def list_images(args) -> tuple[str, list[Path]]:
 
 
 def main() -> None:
+    default_model, _ = active_models()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--split", default="experiment")
     ap.add_argument("--dir", help="thư mục ảnh bất kỳ (thay cho --split)")
     ap.add_argument("--n", type=int, default=20)
-    ap.add_argument("--model", default="v0")
+    ap.add_argument("--model", default=default_model, help=f"phiên bản detector+SAM2 (mặc định: {default_model})")
     args = ap.parse_args()
 
     tag, files = list_images(args)
@@ -63,7 +64,7 @@ def main() -> None:
         boxes = qc_boxes(raw, (h, w))
         t_det += time.time() - t
         t = time.time()
-        masks = segment(str(path), boxes)
+        masks = segment(str(path), boxes, sam_version=args.model)
         t_seg += time.time() - t
 
         n_raw += len(raw)

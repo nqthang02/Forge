@@ -8,16 +8,47 @@ from pathlib import Path
 from m26pipeline.types import CLASSES
 
 
-def load_coco(folder: Path) -> dict | None:
-    """annotations.json hoặc zip export COCO 1.0 của CVAT (annotations/instances_default.json)."""
-    for f in sorted(folder.glob("annotations*")):
-        if f.suffix == ".json":
-            return json.loads(f.read_text(encoding="utf-8"))
-        if f.suffix == ".zip":
-            with zipfile.ZipFile(f) as z:
-                name = next(n for n in z.namelist() if n.endswith(".json"))
-                return json.loads(z.read(name))
+def _read_coco_file(f: Path) -> dict:
+    if f.suffix.lower() == ".json":
+        return json.loads(f.read_text(encoding="utf-8"))
+    if f.suffix.lower() == ".zip":
+        with zipfile.ZipFile(f) as z:
+            name = next(n for n in z.namelist() if n.endswith(".json"))
+            return json.loads(z.read(name))
+    raise ValueError(f"Định dạng COCO không hỗ trợ: {f}")
+
+
+def load_coco(folder: Path | str) -> dict | None:
+    """Đọc 1 file COCO (.json/.zip) hoặc thư mục chứa annotations*.{json,zip} export từ CVAT."""
+    p = Path(folder)
+    if p.is_file():
+        return _read_coco_file(p)
+    if p.is_dir():
+        for f in sorted(p.glob("annotations*")):
+            if f.suffix.lower() in {".json", ".zip"}:
+                return _read_coco_file(f)
     return None
+
+
+def load_coco_many(paths: list[Path | str]) -> dict:
+    """Đọc và gộp nhiều file .json/.zip (hoặc thư mục chứa các file .json/.zip) thành 1 bộ COCO chuẩn 8 lớp."""
+    files: list[Path] = []
+    for raw in paths:
+        p = Path(raw)
+        if p.is_file():
+            files.append(p)
+        elif p.is_dir():
+            jsons = sorted(p.glob("*.json"))
+            if jsons:
+                files.extend(jsons)
+            else:
+                files.extend(sorted(p.glob("*.zip")))
+        else:
+            raise FileNotFoundError(f"Không tìm thấy đường dẫn COCO: {p}")
+    if not files:
+        raise FileNotFoundError(f"Không thấy file .json/.zip nào trong: {paths}")
+    parts = [_read_coco_file(f) for f in files]
+    return merge_coco(parts)
 
 
 def merge_coco(parts: list[dict]) -> dict:

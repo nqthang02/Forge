@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-07T17:06:48+00:00",
-  "model_version": "v8",
+  "generated_at": "2026-12-10T07:48:25+00:00",
+  "model_version": "v12",
   "split": "gold_calib+gold_report (test vàng 200 ảnh, chỉ chấm)",
   "v0": {
     "miou": 0.5286,
@@ -18,40 +18,60 @@
       "truck": 0.193
     }
   },
-  "v8": {
-    "miou": 0.6578,
-    "hard_miou": 0.2125,
+  "v12": {
+    "miou": 0.6667,
+    "hard_miou": 0.2732,
     "classes_found": 7,
-    "sam_oracle_miou": 0.8751,
+    "sam_oracle_miou": 0.8787,
+    "idd_miou": 0.6043,
     "per_class": {
-      "bicycle": 0.1205,
-      "bus": 0.4089,
-      "car": 0.854,
-      "motorcycle": 0.4505,
-      "pedestrian": 0.4546,
-      "rider": 0.1522,
+      "bicycle": 0.3821,
+      "bus": 0.435,
+      "car": 0.8476,
+      "motorcycle": 0.3611,
+      "pedestrian": 0.5098,
+      "rider": 0.272,
       "train": 0.0,
-      "truck": 0.3394
+      "truck": 0.3506
     },
     "hard_set": {
       "images": 160,
-      "hard_miou": 0.2438,
-      "miou": 0.4659,
+      "hard_miou": 0.274,
+      "miou": 0.5071,
       "per_class": {
-        "bicycle": 0.3867,
-        "motorcycle": 0.1752,
-        "rider": 0.327,
+        "bicycle": 0.376,
+        "motorcycle": 0.2722,
+        "rider": 0.3513,
         "train": 0.0,
-        "truck": 0.3299
+        "truck": 0.3706
+      }
+    },
+    "idd_set": {
+      "images": 300,
+      "miou": 0.6043,
+      "hard_miou": 0.3969,
+      "per_class": {
+        "pedestrian": 0.3856,
+        "rider": 0.509,
+        "car": 0.7727,
+        "truck": 0.6964,
+        "bus": 0.5753,
+        "train": 0.0,
+        "motorcycle": 0.5224,
+        "bicycle": 0.2568
       }
     }
   },
-  "active": "v8",
-  "active_sam": "sam_v8",
-  "active_qc": "qc-8",
+  "qc-12": {
+    "auc_cv": 0.8571,
+    "objects": 141356
+  },
+  "active": "v12",
+  "active_sam": "sam_v12",
+  "active_qc": "qc-12",
   "thresholds": {
     "learned_red_below": 0.3729,
     "learned_green_from": 0.5076
   },
-  "note": "Bộ model = v8.pt + sam_v8/sam2.1_t.pt + qc-8.joblib (p6_rounds, 7 vòng). Backend: detect(model_version=active), segment(sam_version=active), qc_masks(qc_model=active_qc)."
+  "note": "Bộ model mặc định = v12.pt (YOLO26-L · 40 epoch) + sam_v12/sam2.1_t.pt + qc-12.joblib (9.092 ảnh BDD+IDD, Vong11_40e). Backend: detect(model_version=active), segment(sam_version=active), qc_masks(qc_model=active_qc)."
 }

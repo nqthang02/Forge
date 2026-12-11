@@ -17,4 +17,5 @@ def health() -> dict:
         "contract_version": m26pipeline.CONTRACT_VERSION,
         "allow_signup": s.allow_signup,
         "cvat_allowed_hosts": s.cvat_allowed_hosts,
+        "allow_insecure_cvat": s.allow_insecure_cvat,
     }

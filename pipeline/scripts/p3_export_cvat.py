@@ -26,7 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from m26pipeline import CLASSES, load_config, qc_masks, render_overlay, to_coco  # noqa: E402
-from m26pipeline.config import OUTPUTS_DIR, SPLIT_IMAGE_DIRS  # noqa: E402
+from m26pipeline.config import OUTPUTS_DIR, SPLIT_IMAGE_DIRS, active_models  # noqa: E402
 from m26pipeline.qc.qc_masks import _unit_hash  # noqa: E402
 from m26pipeline.types import RLE, MaskResult, to_dict  # noqa: E402
 
@@ -38,11 +38,13 @@ def split_halves(qcs: list) -> dict[str, str]:
 
 
 def main() -> None:
+    _, default_qc = active_models()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--split", default="experiment")
     ap.add_argument("--dir", help="thư mục ảnh đã chạy p2 bằng --dir")
-    ap.add_argument("--qc-model", default=None, help='vd "qc-1"; bỏ trống = chế độ rule')
+    ap.add_argument("--qc-model", default=default_qc, help=f'mặc định: {default_qc or "rule"}; truyền "" để chạy chế độ rule')
     args = ap.parse_args()
+    qc_model = args.qc_model or None
 
     tag = Path(args.dir).name if args.dir else args.split
     img_root = Path(args.dir) if args.dir else SPLIT_IMAGE_DIRS[args.split]
@@ -57,7 +59,7 @@ def main() -> None:
     for item in json.loads(src.read_text(encoding="utf-8")):
         masks = [MaskResult(**{**o, "mask": RLE(**o["mask"])}) for o in item["objects"]]
         path = img_root / item["image"]
-        q = qc_masks(item["image"], masks, [], th, qc_model=args.qc_model, image_path=str(path))
+        q = qc_masks(item["image"], masks, [], th, qc_model=qc_model, image_path=str(path))
         qcs.append(q)
         sizes[item["image"]] = tuple(item["size"])
         render_overlay(str(path), {"pred": q.objects}, str(out / "overlay" / f"{Path(item['image']).stem}.png"))

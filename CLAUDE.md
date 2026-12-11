@@ -3,6 +3,8 @@
 File này giúp Claude Code (và thành viên mới) nắm nhanh ngữ cảnh. Cập nhật mục **Tiến độ** sau mỗi buổi làm.
 
 > **Đọc thêm khi bắt đầu phiên mới (theo thứ tự):** `docs/SRS_M26.md` (SRS chung) →
+> `docs/context/nhat-ky-phien-2026-12-10.md` (hoàn tất v12 YOLO26-L 40ep, đặt làm mặc định toàn hệ thống) →
+> `docs/context/nhat-ky-phien-2026-12-09.md` (vòng 8–9 BDD+IDD, sửa Cổng B/tiling, chuẩn bị vòng 10 & 200 ảnh Việt Nam) →
 > `docs/context/nhat-ky-phien-2026-12-07.md` (sơ đồ chốt MỚI: fine-tune 3 điểm, chạy vòng trên Kaggle) →
 > `docs/context/nhat-ky-phien-2026-12-06.md` (sơ đồ chốt, bỏ DINO, PostgreSQL, CVAT 2.76.0) →
 > `docs/context/nhat-ky-phien-2026-12-05.md` (phiên đầu). Mỗi nhật ký có mục **những đề xuất đã bị gạt đi (đừng đề xuất lại)**.
@@ -101,6 +103,13 @@ Rủi ro cần kiểm tra sớm: CVAT đã bật ghi log sự kiện chưa (cầ
   → **SRS 4.1**. Pipeline: `compare_ai_final` (C-16), ngưỡng Cổng C chốt từ seed, `p7_prepare_pilot.py` (`gold_v0_v1.json`
   active v8, `experiment_H1/H2.txt`). 53 test qua. **Chờ Nam sửa 7 lỗi**: `docs/ban-giao/yeu-cau-sua-backend-2026-12-08.docx`
   (chặn: `segment` thiếu `sam_version`, chọn model theo `gold_v0_v1.json`). Kế tiếp: thí nghiệm Baseline vs Pilot trên CVAT.
+- ✅ 2026-12-09: hoàn tất **Vòng 8–10 (9.092 ảnh = 4.092 BDD + 5.000 IDD)**. `v11` đạt kỷ lục trên toàn bộ tập đo lớn
+  (Test IDD **0,575**, `gold_hard` 160 ảnh **0,257**, SAM2 oracle **0,8777**, gộp 500 BDD+IDD **60,1%** vs v0 44,0%),
+  nhưng `accept_boot` chặn duy nhất do 5 ảnh `rider` test vàng → active tự động `v9 + qc-11`. Đã sửa Cổng B (miễn trừ cặp
+  đồng tồn tại `rider` + xe hai bánh), cài `tiling` tùy chọn, thêm `p9_eval_vn.py` chấm 200 ảnh VN, và chuẩn bị nhánh nâng cấp
+  Detector **`v12 (yolo26l.pt)` + `sam_v12` + `qc-12`** (`p6_v12_yolo26.py`, `colab_v12_yolo26.ipynb`, giữ nguyên backup YOLO-World).
+  Chi tiết: `docs/context/nhat-ky-phien-2026-12-09.md`.
+- ✅ 2026-12-10: hoàn tất **Vòng 11 (`v12` YOLO26-L · 18ep & 40ep + `sam_v12` + `qc-12`)** trên 9.092 ảnh BDD+IDD — cả 2 mốc đều **NHẬN ✅** trước cả `v11` và `v9`. Bản `v12 (40ep)` phá mốc 60% IDD (**60,43%**), kỷ lục Gộp 500 (**62,93%**, +18,94% vs v0), SAM2 oracle **87,87%**, BDD vàng **66,67%** (cần người 32,0%, IDD cần người 69,0%). Đã cài đặt **`v12 + sam_v12 + qc-12`** làm bộ model **mặc định toàn hệ thống** (`gold_v0_v1.json`, `qc_by_risk.json`, `config.active_models()`, `p2/p3/p8/p9`, web Backend/Frontend). Chính thức ngưng train BDD/IDD, chuyển sang test & chấm 200 ảnh Việt Nam. Chi tiết: `docs/context/nhat-ky-phien-2026-12-10.md`.
 
 ## 8. Tài liệu liên quan
 - `docs/SRS_M26.md`: **SRS chung v2.0** – yêu cầu, ranh giới file, hợp đồng H1–H3, **chia việc C/B/F/A theo ngày** (mục 11).

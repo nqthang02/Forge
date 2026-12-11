@@ -1,0 +1,306 @@
+{
+  "round": 8,
+  "model_in": "v8",
+  "qc_in": "qc-8",
+  "started": "2026-12-08T10:03:26+00:00",
+  "gd1": {
+    "pool_left": 3000,
+    "valid": 3000,
+    "batch": 3000,
+    "rejected": [],
+    "selection": "toàn bộ 3000 ảnh hợp lệ còn lại của pool IDD"
+  },
+  "gd2": {
+    "images": 3000,
+    "truly_bad_pct": 78.8,
+    "red": {
+      "images": 630,
+      "pct": 21.0,
+      "miou": 0.3179
+    },
+    "yellow": {
+      "images": 1176,
+      "pct": 39.2,
+      "miou": 0.3679
+    },
+    "green": {
+      "images": 1194,
+      "pct": 39.8,
+      "miou": 0.3964
+    },
+    "need_human_pct": 60.2,
+    "objects": 38862
+  },
+  "gd3": {
+    "images_confirmed": 3000,
+    "images_auto_accepted": 0,
+    "ai_objects_wrong_fixed": 27040,
+    "gate_d_green_sample_error_pct": 52.8,
+    "green_leak_error_pct": 0.0,
+    "note": "Mô phỏng: người sửa = nhãn GT IDD; không có thời gian/click",
+    "gate_d_alert": true,
+    "gate_d_escalated_all_green": true
+  },
+  "learn": {
+    "candidate": "v9",
+    "base": "v8",
+    "confirmed_images_total": 4992,
+    "card": {
+      "miou": 0.6474,
+      "hard_miou": 0.2733,
+      "classes_found": 7,
+      "sam_oracle_miou": 0.8772,
+      "per_class": {
+        "bicycle": 0.2114,
+        "bus": 0.392,
+        "car": 0.84,
+        "motorcycle": 0.4678,
+        "pedestrian": 0.432,
+        "rider": 0.346,
+        "train": 0.0,
+        "truck": 0.3414
+      },
+      "hard_set": {
+        "images": 160,
+        "hard_miou": 0.2328,
+        "miou": 0.4556,
+        "per_class": {
+          "bicycle": 0.3609,
+          "motorcycle": 0.2045,
+          "rider": 0.3052,
+          "train": 0.0,
+          "truck": 0.2933
+        }
+      },
+      "idd_set": {
+        "images": 300,
+        "miou": 0.5294,
+        "hard_miou": 0.3213,
+        "per_class": {
+          "pedestrian": 0.2981,
+          "rider": 0.4491,
+          "car": 0.7154,
+          "truck": 0.5647,
+          "bus": 0.4451,
+          "train": 0.0,
+          "motorcycle": 0.462,
+          "bicycle": 0.1308
+        }
+      }
+    },
+    "prev_model": "v8",
+    "prev_card": {
+      "miou": 0.6578,
+      "hard_miou": 0.2125,
+      "classes_found": 7,
+      "sam_oracle_miou": 0.8751,
+      "per_class": {
+        "bicycle": 0.1205,
+        "bus": 0.4089,
+        "car": 0.854,
+        "motorcycle": 0.4505,
+        "pedestrian": 0.4546,
+        "rider": 0.1522,
+        "train": 0.0,
+        "truck": 0.3394
+      },
+      "hard_set": {
+        "images": 160,
+        "hard_miou": 0.2438,
+        "miou": 0.4659,
+        "per_class": {
+          "bicycle": 0.3867,
+          "motorcycle": 0.1752,
+          "rider": 0.327,
+          "train": 0.0,
+          "truck": 0.3299
+        }
+      },
+      "idd_set": {
+        "images": 300,
+        "miou": 0.4005,
+        "hard_miou": 0.2109,
+        "per_class": {
+          "pedestrian": 0.2269,
+          "rider": 0.2721,
+          "car": 0.5914,
+          "truck": 0.4582,
+          "bus": 0.3215,
+          "train": 0.0,
+          "motorcycle": 0.2604,
+          "bicycle": 0.064
+        }
+      }
+    },
+    "accepted": true,
+    "reason": "test IDD tốt hơn thật (ngoài mức nhiễu), test vàng BDD không kém đi",
+    "delta_ci90": {
+      "miou": [
+        -0.0104,
+        -0.0321,
+        0.0126
+      ],
+      "hard_miou": [
+        0.0608,
+        0.0092,
+        0.1185
+      ],
+      "pedestrian": [
+        -0.0227,
+        -0.0659,
+        0.0218
+      ],
+      "rider": [
+        0.1938,
+        0.0117,
+        0.4095
+      ],
+      "car": [
+        -0.014,
+        -0.029,
+        -0.0002
+      ],
+      "truck": [
+        0.002,
+        -0.043,
+        0.052
+      ],
+      "bus": [
+        -0.0168,
+        -0.1102,
+        0.0807
+      ],
+      "train": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "motorcycle": [
+        0.0173,
+        -0.1114,
+        0.1369
+      ],
+      "bicycle": [
+        0.0909,
+        -0.0069,
+        0.2425
+      ],
+      "hardset_hard_miou": [
+        -0.011,
+        -0.0346,
+        0.0131
+      ],
+      "hardset_bicycle": [
+        -0.0258,
+        -0.0747,
+        0.0188
+      ],
+      "hardset_motorcycle": [
+        0.0293,
+        -0.0356,
+        0.0883
+      ],
+      "hardset_rider": [
+        -0.0218,
+        -0.0714,
+        0.0309
+      ],
+      "hardset_train": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hardset_truck": [
+        -0.0366,
+        -0.104,
+        0.0336
+      ],
+      "idd_miou": [
+        0.1289,
+        0.1141,
+        0.1439
+      ],
+      "idd_hard_miou": [
+        0.1104,
+        0.0893,
+        0.1329
+      ],
+      "idd_bicycle": [
+        0.0668,
+        -0.0159,
+        0.1605
+      ],
+      "idd_motorcycle": [
+        0.2016,
+        0.1752,
+        0.2265
+      ],
+      "idd_rider": [
+        0.1771,
+        0.1517,
+        0.2005
+      ],
+      "idd_train": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "idd_truck": [
+        0.1065,
+        0.0747,
+        0.1401
+      ]
+    }
+  },
+  "qc": {
+    "qc_model": "qc-9",
+    "objects": 95666,
+    "feedback_objects": 72175,
+    "auc_cv": 0.8584,
+    "wrong_rate": 0.712
+  },
+  "test_risk": {
+    "images": 200,
+    "truly_bad_pct": 39.0,
+    "red": {
+      "images": 37,
+      "pct": 18.5,
+      "miou": 0.5795
+    },
+    "yellow": {
+      "images": 69,
+      "pct": 34.5,
+      "miou": 0.6025
+    },
+    "green": {
+      "images": 94,
+      "pct": 47.0,
+      "miou": 0.7072
+    },
+    "need_human_pct": 53.0
+  },
+  "test_risk_idd": {
+    "images": 300,
+    "truly_bad_pct": 46.0,
+    "red": {
+      "images": 146,
+      "pct": 48.7,
+      "miou": 0.4666
+    },
+    "yellow": {
+      "images": 77,
+      "pct": 25.7,
+      "miou": 0.5443
+    },
+    "green": {
+      "images": 77,
+      "pct": 25.7,
+      "miou": 0.6335
+    },
+    "need_human_pct": 74.4
+  },
+  "model_out": "v9",
+  "qc_out": "qc-9",
+  "finished": "2026-12-08T12:41:14+00:00",
+  "minutes": 119.9
+}

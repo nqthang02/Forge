@@ -68,17 +68,22 @@ function CvatCard({ cvat }: { cvat: CvatStatus }) {
 }
 
 function ConnectForm({ defaultUrl, onDone, onCancel }: { defaultUrl: string | null; onDone: () => void; onCancel?: () => void }) {
-  const hosts = useHealth().data?.cvat_allowed_hosts ?? [];
+  const health = useHealth().data;
+  const hosts = health?.cvat_allowed_hosts ?? [];
+  const urls = [
+    ...hosts.map((h) => `https://${h}`),
+    ...(health?.allow_insecure_cvat ? ["http://localhost:8080"] : []),
+  ];
   const connect = useConnectCvat();
   const toast = useToast();
-  const [host, setHost] = useState(defaultUrl?.replace(/^https?:\/\//, "") ?? "");
+  const [url, setUrl] = useState(defaultUrl ?? "");
   const [token, setToken] = useState("");
-  const selected = host || hosts[0] || "";
+  const selected = url && urls.includes(url) ? url : urls[0] || "";
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     connect.mutate(
-      { url: `https://${selected}`, token: token.trim() },
+      { url: selected, token: token.trim() },
       {
         // Không giữ token trong state sau khi gửi (SEC-06).
         onSettled: () => setToken(""),
@@ -93,10 +98,10 @@ function ConnectForm({ defaultUrl, onDone, onCancel }: { defaultUrl: string | nu
   return (
     <form onSubmit={submit} className="flex flex-col gap-3.5">
       <Field label="Máy chủ CVAT">
-        <select className={inputClass} value={selected} onChange={(e) => setHost(e.target.value)}>
-          {hosts.map((h) => (
-            <option key={h} value={h}>
-              https://{h}
+        <select className={inputClass} value={selected} onChange={(e) => setUrl(e.target.value)}>
+          {urls.map((u) => (
+            <option key={u} value={u}>
+              {u === "http://localhost:8080" ? `${u} (CVAT local)` : u}
             </option>
           ))}
         </select>
