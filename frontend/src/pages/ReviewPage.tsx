@@ -72,7 +72,9 @@ function ReviewBoard({ batch }: { batch: BatchDetail }) {
   const greenFrom = gates?.C.thresholds.green_from;
 
   const total = RISKS.reduce((s, r) => s + batch.risk_counts[r], 0);
-  const sampleCount = batch.risk_counts.red + batch.sample_counts.yellow + batch.sample_counts.green;
+  // Mẫu duyệt chỉ có ở nhánh Pilot (batch thí nghiệm: nửa Baseline vẽ tay, không duyệt mẫu).
+  const pilotRed = (batch.risk_counts_pilot ?? batch.risk_counts).red;
+  const sampleCount = pilotRed + batch.sample_counts.yellow + batch.sample_counts.green;
   const filter = {
     ...(tab === "sample" ? { sample: true } : { risk: tab }),
     ...(batch.status === "measured" && onlyChanged ? { changed: true } : {}),
@@ -215,8 +217,14 @@ function ImageTile({
       </Link>
       <div className="flex items-center gap-2 px-3.5 pb-3 pt-2">
         <span className="inline-flex items-center gap-1">
-          {image.in_review_sample ? <Chip tone="accent">Mẫu duyệt</Chip> : <Chip tone="neutral">Tự nhận</Chip>}
-          <InfoTip term={image.in_review_sample ? "review_sample" : "auto_accept"} />
+          {image.branch === "baseline" ? (
+            <Chip tone="neutral">Baseline · vẽ tay</Chip>
+          ) : (
+            <>
+              {image.in_review_sample ? <Chip tone="accent">Mẫu duyệt</Chip> : <Chip tone="neutral">Tự nhận</Chip>}
+              <InfoTip term={image.in_review_sample ? "review_sample" : "auto_accept"} />
+            </>
+          )}
         </span>
         {image.changed === true && <Chip tone="yellow" dot={false}>Có sửa</Chip>}
         {image.night && <span className="t-small text-ink-3">đêm</span>}

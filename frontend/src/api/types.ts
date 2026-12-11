@@ -76,6 +76,10 @@ export interface BatchDetail extends BatchSummary {
   error: string | null;
   baseline: boolean;
   baseline_half: Half | null;
+  /** Số ảnh từng màu lên task Pilot (batch thí nghiệm: trừ nửa Baseline); batch thường = risk_counts. */
+  risk_counts_pilot?: RiskCounts | null;
+  /** Số ảnh vẽ tay (nửa Baseline) – 0 với batch thường. */
+  baseline_image_count?: number;
   /** Project CVAT mang tên batch, chứa các task Đỏ/Vàng/Xanh (+ Baseline); null trước khi đẩy. */
   cvat_project_url?: string | null;
   cvat_tasks: CvatTask[];
@@ -113,6 +117,8 @@ export interface ImageItem {
   night: boolean;
   in_review_sample: boolean;
   changed: boolean | null;
+  /** Batch thí nghiệm: ảnh nửa Baseline lên task baseline (vẽ tay), không có mẫu duyệt. */
+  branch?: Branch;
   overlay_url: string;
 }
 
@@ -210,6 +216,136 @@ export interface BranchMetrics {
   seconds_per_object: number | null;
   objects: number;
   annotators: string[];
+  /** Góc nhìn "ảnh đã mở": chỉ object ở ảnh người làm đã mở (ảnh Xanh tự nhận không tính). */
+  images?: number | null;
+  images_touched?: number | null;
+  images_auto_accepted?: number | null;
+  objects_touched?: number | null;
+  clicks_per_object_touched?: number | null;
+  seconds_per_object_touched?: number | null;
+}
+
+export type CompareScope = "experiment_single" | "normal_with_reference" | "normal_no_reference";
+
+export interface PreflightIssue {
+  code: string;
+  kind: Kind | null;
+  text: string;
+}
+
+/** Kiểm tra trước khi Đo: errors chặn Đo (409), warnings vẫn đo và được ghi vào báo cáo. */
+export interface Preflight {
+  ok: boolean;
+  errors: PreflightIssue[];
+  warnings: PreflightIssue[];
+  checks: { code: string; passed: boolean; text: string }[];
+}
+
+/** Chất lượng dữ liệu đo của một nhánh (khung "Nguồn số liệu"). */
+export interface DataQuality {
+  tasks: Kind[];
+  jobs_total: number;
+  jobs_accepted: number;
+  events_total: number;
+  events_client: number;
+  annotators: string[];
+  images: number;
+  images_touched: number;
+  images_auto_accepted: number;
+  objects_touched: number;
+  frames_unmapped: number;
+  images_without_events: string[];
+  images_without_events_count: number;
+  idle_gap_s: number;
+  click_rule: string;
+  preflight_warnings?: PreflightIssue[];
+}
+
+export interface PerImageRow {
+  image_id: number;
+  file_name: string;
+  half: Half | null;
+  branch: Branch;
+  risk: Risk | null;
+  in_review_sample: boolean | null;
+  touched: boolean;
+  annotators: string[];
+  seconds: number;
+  clicks: number;
+  objects: number | null;
+  seconds_per_object: number | null;
+  clicks_per_object: number | null;
+  miou: number | null;
+  ai_vs_final: { kept: number; edited: number; deleted: number; added: number } | null;
+}
+
+export interface ExperimentBranch {
+  images: number;
+  images_touched: number;
+  objects: number;
+  objects_touched: number;
+  seconds: number;
+  clicks: number;
+  seconds_per_object: number | null;
+  clicks_per_object: number | null;
+  seconds_per_object_touched: number | null;
+  clicks_per_object_touched: number | null;
+  miou: number | null;
+  annotators: string[];
+}
+
+export interface ExperimentSummary {
+  baseline: ExperimentBranch;
+  pilot: ExperimentBranch;
+  time_saved_pct: number | null;
+  time_saved_pct_touched: number | null;
+  clicks_change_pct: number | null;
+  miou_delta: number | null;
+}
+
+export type Verdict = "not_ready" | "fail_quality" | "fail_effort" | "pass_partial" | "pass_consistent";
+
+export interface Spread {
+  p25: number;
+  median: number;
+  p75: number;
+  min: number;
+  max: number;
+}
+
+/** Báo cáo thí nghiệm gộp A + B (experiments/results/experiment_<tên>.json – scripts/report_experiment). */
+export interface ExperimentReport {
+  name: string;
+  created_at: string;
+  batches: number[];
+  images: number;
+  annotators: string[];
+  model_version: string;
+  qc_model: string | null;
+  pooled: ExperimentSummary;
+  by_annotator: Record<string, ExperimentSummary & { batch_id: number; baseline_half: Half; warnings: string[] }>;
+  verdict: { result: Verdict; reasons: string[] };
+  paired_images: {
+    file_name: string;
+    objects: number | null;
+    risk: Risk | null;
+    baseline: { annotator: string; seconds_per_object: number | null; clicks_per_object: number | null; miou: number | null };
+    pilot: {
+      annotator: string;
+      seconds_per_object: number | null;
+      clicks_per_object: number | null;
+      miou: number | null;
+      touched: boolean;
+      in_review_sample: boolean | null;
+    };
+  }[];
+  share_images_faster: number | null;
+  comparable_images: number;
+  spread: { baseline_spo: Spread | null; pilot_spo: Spread | null };
+  pilot_by_risk: Record<Risk, { images: number; objects: number; seconds_per_object: number | null; miou: number | null;
+    ai_vs_final: AiFinalCounts }>;
+  data_quality: { issues: string[]; pairs: number; comparable_pairs: number };
+  caveats: string[];
 }
 
 export interface AiFinalCounts {
@@ -237,6 +373,12 @@ export interface Compare {
     green_alert: boolean;
   } | null;
   measured_at: string;
+  time_saved_pct_touched?: number | null;
+  scope?: CompareScope;
+  warnings?: string[];
+  data_quality?: Partial<Record<Branch, DataQuality>>;
+  /** Tên báo cáo gộp có chứa batch này (đọc qua GET /experiments/<tên>). */
+  experiment_report?: string | null;
 }
 
 export interface ModelVersion {

@@ -2,6 +2,8 @@
 // các hành động ghi đổi trạng thái batch y như Backend (SRS 4.2) để chạy trọn luồng không cần server.
 import { ApiError, type Method } from "../api/client";
 import type {
+  PerImageRow,
+  Preflight,
   BatchDetail,
   BatchSummary,
   Compare,
@@ -204,7 +206,59 @@ function detail(b: MockBatch): BatchDetail {
     ...summary(b),
     progress: { done, total: images.length },
     sample_counts: { yellow: sample("yellow"), green: sample("green") },
+    risk_counts_pilot: {
+      red: pilotImages(b, done).filter((i) => i.risk === "red").length,
+      yellow: pilotImages(b, done).filter((i) => i.risk === "yellow").length,
+      green: pilotImages(b, done).filter((i) => i.risk === "green").length,
+    },
+    baseline_image_count: b.baseline ? b.images.filter((i) => i.half === b.baseline_half).length : 0,
   };
+}
+
+/** Ảnh lên task Pilot (batch thí nghiệm: trừ nửa Baseline). */
+function pilotImages(b: MockBatch, done = tick(b)) {
+  return aiImages(b, done).filter((i) => !b.baseline || i.half !== b.baseline_half);
+}
+
+function preflight(b: MockBatch): Preflight {
+  const notAccepted = b.cvat_tasks.filter((t) => t.stage !== "acceptance");
+  return {
+    ok: true,
+    errors: [],
+    warnings: notAccepted.map((t) => ({ code: "job_not_accepted", kind: t.kind, text: `Task ${t.kind} chưa chuyển sang acceptance` })),
+    checks: [
+      { code: "files", passed: true, text: `Đủ nhãn cuối + log của ${b.cvat_tasks.length} task` },
+      { code: "annotations", passed: true, text: "File nhãn cuối đọc được (COCO 1.0)" },
+      { code: "events", passed: true, text: "Log có thao tác client" },
+    ],
+  };
+}
+
+function perImage(b: MockBatch): PerImageRow[] {
+  return b.images.map((i, k) => {
+    const baseline = !!b.baseline && i.half === b.baseline_half;
+    const touched = baseline || i.in_review_sample || i.risk !== "green";
+    const objects = i.objects.length;
+    const seconds = touched ? Math.round(objects * (baseline ? 40 : i.risk === "red" ? 22 : 9) * (0.8 + (k % 5) / 10)) : 0;
+    const clicks = touched ? Math.round(objects * (baseline ? 24 : 5)) : 0;
+    return {
+      image_id: i.id,
+      file_name: i.file_name,
+      half: i.half,
+      branch: baseline ? "baseline" : "pilot",
+      risk: baseline ? null : i.risk,
+      in_review_sample: baseline ? null : i.in_review_sample,
+      touched,
+      annotators: touched ? ["A"] : [],
+      seconds,
+      clicks,
+      objects,
+      seconds_per_object: touched ? seconds / objects : null,
+      clicks_per_object: touched ? clicks / objects : null,
+      miou: 0.6 + ((k * 37) % 30) / 100,
+      ai_vs_final: baseline ? null : { kept: objects - 1, edited: 1, deleted: 0, added: 0 },
+    };
+  });
 }
 
 function compare(b: MockBatch): Compare {
@@ -219,6 +273,10 @@ function compare(b: MockBatch): Compare {
       pilot: { miou: 0.74, clicks_per_object: 6.1, seconds_per_object: 14.8, objects: 392, annotators: ["A", "B"] },
     },
     time_saved_pct: 64.1,
+    time_saved_pct_touched: 58.3,
+    scope: b.baseline ? "experiment_single" : ref ? "normal_with_reference" : "normal_no_reference",
+    warnings: b.baseline ? ["Một người làm cả hai nhánh trên hai nửa ảnh khác nhau – xem báo cáo gộp A + B."] : [],
+    experiment_report: b.baseline ? "experiment_exp1" : null,
     pilot_by_risk: { red: { seconds_per_object: 22 }, yellow: { seconds_per_object: 9.5 }, green: { seconds_per_object: 3.1 } },
     per_class: {
       car: { baseline: 0.8, pilot: 0.82 },
@@ -313,7 +371,10 @@ function requireCvat() {
   if (!cvat.connected || cvat.status !== "ok") fail(409, "Chưa kết nối CVAT hoặc token đã hỏng – vào trang Kết nối CVAT");
 }
 
-const toItem = ({ batch_id, objects, half, ...item }: MockImage): ImageItem => item;
+const toItem = ({ batch_id, objects, half, ...item }: MockImage): ImageItem => {
+  const b = batches.find((x) => x.id === batch_id);
+  return { ...item, branch: b?.baseline && half === b.baseline_half ? "baseline" : "pilot" };
+};
 
 type Body = Record<string, unknown> | unknown[] | FormData | undefined;
 type Route = [Method, RegExp, (m: string[], body: Body, q: URLSearchParams) => unknown];
@@ -550,6 +611,12 @@ const routes: Route[] = [
       return compare(b);
     },
   ],
+  ["GET", /^\/batches\/(\d+)\/measure\/preflight$/, ([id]) => {
+    const b = findBatch(id);
+    if (!reached(b.status, "results_pulled")) fail(409, `Batch ${b.id} chưa lấy kết quả`);
+    return preflight(b);
+  }],
+  ["GET", /^\/metrics\/per_image$/, (_, __, q) => perImage(findBatch(q.get("batch_id") ?? 0))],
   ["GET", /^\/experiments\/(\w+)$/, ([name]) => EXPERIMENTS[name] ?? fail(404, `Chưa có ${name}`)],
   [
     "GET",

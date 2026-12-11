@@ -12,7 +12,8 @@ import { Button, ButtonLink, Card, Meter, Skeleton } from "../components/ui";
 import { CURRENT_WEB_STEP, WEB_STEPS } from "../flow";
 import { INVALID_REASON, KIND_LABEL, STATUS_META, jobStateLabel, reached } from "../labels";
 import { fmtDate, fmtInt } from "../lib/format";
-import { ManualTasksForm, ManualUploadForm } from "./ManualForms";
+import { FinishCard } from "./FinishCard";
+import { ManualTasksForm } from "./ManualForms";
 
 export function BatchDetailPage() {
   const id = Number(useParams().id);
@@ -30,7 +31,8 @@ const ACTION: Partial<Record<BatchDetail["status"], { action: BatchAction; label
 
 /** Các kind task batch cần (màu có ảnh + baseline nếu là batch thí nghiệm). */
 export function requiredKinds(batch: BatchDetail): Kind[] {
-  const pilot = RISKS.filter((r) => batch.risk_counts[r] > 0).map((r) => `pilot_${r}` as Kind);
+  const counts = batch.risk_counts_pilot ?? batch.risk_counts; // batch thí nghiệm: chỉ ảnh của nửa Pilot
+  const pilot = RISKS.filter((r) => counts[r] > 0).map((r) => `pilot_${r}` as Kind);
   return batch.baseline ? [...pilot, "baseline"] : pilot;
 }
 
@@ -185,7 +187,7 @@ function BatchDetailView({ batch }: { batch: BatchDetail }) {
   const step = ACTION[batch.status];
   const cvatOk = me?.cvat.connected === true && me.cvat.status === "ok";
   const blockedByCvat = step?.action === "push" && !cvatOk;
-  const hasManual = batch.status === "ai_done" || batch.status === "in_cvat";
+  const hasManual = batch.status === "ai_done"; // upload tay kết quả nằm trong thẻ "Hoàn tất & đo"
 
   const run = () =>
     step &&
@@ -274,8 +276,9 @@ function BatchDetailView({ batch }: { batch: BatchDetail }) {
         )}
 
         {manual && batch.status === "ai_done" && <ManualTasksForm batch={batch} kinds={requiredKinds(batch)} />}
-        {manual && batch.status === "in_cvat" && <ManualUploadForm batchId={batch.id} kinds={requiredKinds(batch)} />}
       </Card>
+
+      <FinishCard batch={batch} kinds={requiredKinds(batch)} />
 
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-5">
         <ValidationCard batch={batch} />
