@@ -64,17 +64,39 @@ def _set_frames(conn, kind: str, imgs: list[dict]) -> None:
         conn.execute(f"update images set {col} = %s where id = %s", (frame, img["id"]))
 
 
+def server_of(task: dict) -> str:
+    """Gốc CVAT (vd http://localhost:8080) của task đã lưu, lấy từ url `{server}/tasks/{id}`."""
+    return (task.get("url") or "").rsplit("/tasks/", 1)[0]
+
+
+def connected_server(conn, user_id: int) -> str | None:
+    return cvat_conn.status(conn, user_id)["url"]
+
+
+def _missing_files(plan: dict[str, list[dict]]) -> list[str]:
+    files = [storage.from_db(i["path"]) for imgs in plan.values() for i in imgs]
+    return [p.name for p in files if p is None or not p.is_file()]
+
+
 def push(conn, batch: dict, user_id: int) -> None:
+    """Đẩy lên ĐÚNG CVAT người dùng đang nối (local hay online). Task cũ nằm trên server khác
+    (vd đẩy dở lên cvat.edufun.ai rồi đổi sang local) không được tính – tạo lại trên server hiện tại."""
     states.require(batch, "push")
     client = cvat_client.for_user(conn, user_id)
+    server = connected_server(conn, user_id)
     plan = plan_tasks(batch, _images(conn, batch["id"]))
     if not plan:
         raise Conflict("Batch không có ảnh nào có kết quả AI để đẩy lên CVAT")
+    missing = _missing_files(plan)
+    if missing:
+        raise Conflict(f"Máy chạy Backend không có {len(missing)} file ảnh của batch (vd {missing[0]}) – ảnh nằm trên "
+                       "máy đã tạo batch. Tạo batch trên máy này hoặc chép thư mục data/ sang rồi đẩy lại.")
     try:
         project_id = client.ensure_project("M26", cvat_client.labels())
         for kind, imgs in plan.items():
-            if repo_cvat.get(conn, batch["id"], kind):
-                continue  # đã tạo ở lần trước
+            old = repo_cvat.get(conn, batch["id"], kind)
+            if old and server_of(old) == server:
+                continue  # đã tạo trên chính server này ở lần trước
             tid = client.create_task(f"{batch['name']}_{kind}", project_id, [str(storage.from_db(i["path"])) for i in imgs])
             repo_cvat.upsert(conn, batch["id"], kind, tid, [], client.task_url(tid))
             _set_frames(conn, kind, imgs)
@@ -156,8 +178,10 @@ def pull(conn, batch: dict, user_id: int) -> None:
     """Endpoint 13: export nhãn cuối + log sự kiện của từng task về data/cvat_exports/<batch>/."""
     states.require(batch, "pull")
     client = cvat_client.for_user(conn, user_id)
+    tasks = repo_cvat.list_for_batch(conn, batch["id"])
+    require_same_server(conn, tasks, user_id)
     try:
-        for t in repo_cvat.list_for_batch(conn, batch["id"]):
+        for t in tasks:
             ann, ev = storage.export_paths(batch["id"], t["kind"])
             client.export_coco(t["cvat_task_id"], str(ann))
             client.export_events(t["cvat_task_id"], str(ev))
@@ -166,6 +190,15 @@ def pull(conn, batch: dict, user_id: int) -> None:
     except CvatAuthError:
         raise _auth_failed(conn, user_id) from None
     _finish_if_complete(conn, batch)
+
+
+def require_same_server(conn, tasks: list[dict], user_id: int) -> None:
+    """Task nằm trên CVAT khác với CVAT đang nối → 409 (id task của server này vô nghĩa với server kia)."""
+    server = connected_server(conn, user_id)
+    other = sorted({server_of(t) for t in tasks} - {server})
+    if other:
+        raise Conflict(f"Task của batch nằm trên CVAT {', '.join(other)} nhưng bạn đang nối {server} – "
+                       "vào Cài đặt nối lại CVAT đó để kéo kết quả")
 
 
 def _parse_annotations(raw: bytes) -> dict:
@@ -222,6 +255,10 @@ def refresh_jobs(conn, batch: dict, user_id: int) -> None:
              and (jobs_checked_at is null or jobs_checked_at < now() - make_interval(secs => %s))""",
         (batch["id"], REFRESH_SECONDS),
     ).fetchall()
+    if not stale:
+        return
+    server = connected_server(conn, user_id)
+    stale = [t for t in stale if server_of(t) == server]  # task trên CVAT khác: giữ dữ liệu cũ
     if not stale:
         return
     try:

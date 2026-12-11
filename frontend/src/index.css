@@ -2,56 +2,62 @@
 
 /* Token màu Figma "LP v3" – Light / Dark (cùng tên token). */
 :root {
-  --bg: #f1f3f6;
+  /* Tông trung tính, dịu: khung xám rất nhạt, nội dung trên tấm trắng, viền mảnh thay cho bóng.
+     Một màu nhấn chàm dịu; Đỏ/Vàng/Xanh chỉ dùng cho rủi ro. */
+  --bg: #f3f4f6;
   --surface: #ffffff;
-  --surface-2: #e9edf2;
-  --sunken: #f6f7f9;
-  --border: #dde3ea;
-  --border-strong: #c4cdd8;
-  --ink: #0f1728;
-  --ink-2: #475467;
-  --ink-3: #7b8698;
-  --accent: #3354ff;
-  --accent-ink: #2239c9;
-  --accent-soft: #e7ebff;
+  --surface-2: #f1f2f5;
+  --sunken: #f8f9fa;
+  --border: #e7e9ee;
+  --border-strong: #d4d8e0;
+  --ink: #1b1e27;
+  --ink-2: #5b6172;
+  --ink-3: #8b91a1;
+  --accent: #5b63d3;
+  --accent-ink: #3f47b2;
+  --accent-soft: #eff0fc;
   --on-accent: #ffffff;
-  --red: #e5484d;
-  --red-ink: #b4232a;
-  --red-soft: #fdebec;
-  --yellow: #e2a21b;
-  --yellow-ink: #8a5a00;
-  --yellow-soft: #fcf3dc;
-  --green: #2c9f68;
-  --green-ink: #16754a;
-  --green-soft: #e2f4eb;
-  --toast: #0f1728;
+  --red: #d9534f;
+  --red-ink: #a8302c;
+  --red-soft: #fcefee;
+  --yellow: #d6992a;
+  --yellow-ink: #85590a;
+  --yellow-soft: #fcf5e6;
+  --green: #3a9a6c;
+  --green-ink: #1f6e4a;
+  --green-soft: #eaf6f0;
+  --toast: #1b1e27;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.035);
+  --shadow-pop: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px -8px rgba(16, 24, 40, 0.1);
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --bg: #0a0e15;
-  --surface: #111723;
-  --surface-2: #182031;
-  --sunken: #0d121c;
-  --border: #222c3e;
-  --border-strong: #33405a;
-  --ink: #e9eef6;
-  --ink-2: #a9b4c6;
-  --ink-3: #6f7b90;
-  --accent: #7189ff;
-  --accent-ink: #aebbff;
-  --accent-soft: #1a2350;
-  --on-accent: #0a0e1a;
-  --red: #ff6369;
-  --red-ink: #ff9ea2;
-  --red-soft: #3b151a;
-  --yellow: #f5b940;
-  --yellow-ink: #f7cf7f;
-  --yellow-soft: #33270e;
-  --green: #3dd68c;
-  --green-ink: #80e3b3;
-  --green-soft: #0e2f21;
-  --toast: #1f2838;
+  --bg: #0f1115;
+  --surface: #16181d;
+  --surface-2: #1e2128;
+  --sunken: #131519;
+  --border: #252930;
+  --border-strong: #343944;
+  --ink: #eceef2;
+  --ink-2: #a4a9b5;
+  --ink-3: #727887;
+  --accent: #8f96f0;
+  --accent-ink: #bcc0f7;
+  --accent-soft: #22254a;
+  --on-accent: #10121f;
+  --red: #f07470;
+  --red-ink: #f5a5a2;
+  --red-soft: #351b1c;
+  --yellow: #e8b55a;
+  --yellow-ink: #f0cd8c;
+  --yellow-soft: #322813;
+  --green: #5cc493;
+  --green-ink: #91dbb6;
+  --green-soft: #15291f;
+  --toast: #242833;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-pop: 0 12px 28px -10px rgba(0, 0, 0, 0.6);
   color-scheme: dark;
 }
 
@@ -79,8 +85,10 @@
   --color-green-ink: var(--green-ink);
   --color-green-soft: var(--green-soft);
   --color-toast: var(--toast);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
   --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque", "Be Vietnam Pro", sans-serif;
+  --font-display: "Be Vietnam Pro", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
@@ -88,22 +96,22 @@
 @utility t-display {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 30px;
-  line-height: 36px;
-  letter-spacing: -0.6px;
+  font-size: 26px;
+  line-height: 34px;
+  letter-spacing: -0.5px;
 }
 @utility t-stat {
   font-family: var(--font-display);
   font-weight: 500;
-  font-size: 30px;
-  line-height: 34px;
+  font-size: 26px;
+  line-height: 32px;
   letter-spacing: -0.6px;
 }
 @utility t-title {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 20px;
-  line-height: 26px;
+  font-size: 17px;
+  line-height: 24px;
   letter-spacing: -0.2px;
 }
 @utility t-h3 {
@@ -137,7 +145,7 @@
 }
 
 body {
-  background: var(--bg);
+  background-color: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 14px;
@@ -196,17 +204,20 @@ body {
 }
 
 .card-hover:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   border-color: var(--border-strong);
-  box-shadow: 0 8px 20px -10px rgba(15, 23, 40, 0.16);
+  box-shadow: var(--shadow-pop);
 }
 
-.row-hover {
-  transition: background-color 150ms ease, transform 150ms ease;
+::selection {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
-.row-hover:hover {
-  background-color: var(--sunken);
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 @media (prefers-reduced-motion: reduce) {

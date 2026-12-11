@@ -1,9 +1,9 @@
 // Phân loại (Cổng C) (FR-F06, UX-08, UX-10): 3 tab Đỏ/Vàng/Xanh + tab mẫu duyệt Cổng D, lọc ảnh có sửa, lazy loading + skeleton.
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { PAGE_SIZE, useBatch, useBatchGates, useImages, useOverlaySrc } from "../api/hooks";
+import { PAGE_SIZE, useBatch, useBatchGates, useImages, useMe, useOverlaySrc } from "../api/hooks";
 import { RISKS, type BatchDetail, type ImageItem, type Risk } from "../api/types";
-import { BatchPicker, MissingImage, OpenCvatButton, RiskChip } from "../components/domain";
+import { BatchPicker, MissingImage, OpenCvatButton, RiskChip, taskServer } from "../components/domain";
 import { InfoTip } from "../components/InfoTip";
 import { Page } from "../components/Layout";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
@@ -51,11 +51,20 @@ export function ReviewPage() {
 
 /** Mở cả task Đỏ trên CVAT (nếu batch đã lên CVAT). */
 function RedTaskButton({ batch }: { batch?: BatchDetail }) {
+  const connected = useMe().data?.cvat.url;
   const task = batch?.cvat_tasks.find((t) => t.kind === "pilot_red");
   if (!task) return null;
+  const server = taskServer(task.url);
+  const other = server !== connected;
   return (
-    <a href={task.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-[7px] rounded-lg bg-accent px-3.5 py-2 t-body font-medium text-on-accent">
-      Mở task Đỏ trong CVAT ↗
+    <a
+      href={task.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={other ? `Task nằm trên ${server}, khác CVAT bạn đang nối (${connected ?? "chưa nối"})` : task.url}
+      className={`inline-flex items-center gap-[7px] rounded-lg px-3.5 py-2 t-body font-medium ${other ? "bg-yellow-soft text-yellow-ink" : "bg-accent text-on-accent"}`}
+    >
+      {other ? `Mở task Đỏ trên ${server.replace(/^https?:\/\//, "")} ↗` : "Mở task Đỏ trong CVAT ↗"}
     </a>
   );
 }
@@ -182,7 +191,7 @@ function ImageTile({
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
-    <article className="card-hover group overflow-hidden rounded-xl border border-line bg-surface">
+    <article className="card-hover group overflow-hidden rounded-[14px] border border-line bg-surface">
       <Link to={`/review/images/${image.id}`} className="block">
         <div className="relative aspect-video overflow-hidden bg-[#151b2b]">
           {!loaded && !failed && <Skeleton className="absolute inset-0 rounded-none" />}

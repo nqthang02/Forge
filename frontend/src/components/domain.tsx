@@ -213,3 +213,24 @@ export function MissingImage({ compact = false }: { compact?: boolean }) {
     </div>
   );
 }
+
+/** Gốc CVAT của link task: "https://cvat.edufun.ai/tasks/12" → "https://cvat.edufun.ai". */
+export const taskServer = (url: string) => url.split("/tasks/")[0];
+
+/** Task của batch nằm trên CVAT khác CVAT đang nối (vd batch demo seed trỏ cvat.edufun.ai, bạn nối local). */
+export function OtherCvatNotice({ taskUrls, connected }: { taskUrls: string[]; connected: string | null | undefined }) {
+  const others = [...new Set(taskUrls.map(taskServer))].filter((s) => s !== connected);
+  if (!others.length) return null;
+  return (
+    <p className="rounded-lg bg-yellow-soft px-4 py-3 t-label text-yellow-ink">
+      Task của batch này nằm trên <span className="t-code">{others.join(", ")}</span>
+      {connected ? (
+        <>
+          , còn bạn đang nối <span className="t-code">{connected}</span>
+        </>
+      ) : null}
+      . Nút "Mở" dẫn tới CVAT cũ. Batch demo (tạo bằng dev_db --seed) có id task giả, không mở được. Muốn làm trên CVAT đang nối: tạo batch mới trên
+      máy chạy Backend rồi bấm Đẩy lên CVAT.
+    </p>
+  );
+}

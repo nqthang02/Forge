@@ -33,7 +33,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
 
   return (
     <div className="grid min-h-screen place-items-center px-4">
-      <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-line bg-surface p-7">
+      <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4 rounded-[14px] border border-line bg-surface p-7">
         <div className="mb-2 flex items-center gap-2.5">
           <img src={mark} alt="" width={30} height={30} />
           <div>

@@ -80,6 +80,25 @@ def save_result(conn, image_id: int, qc: ImageQC, size: tuple[int, int], overlay
     )
 
 
+def ensure_min_sample(conn, batch_id: int) -> int:
+    """Cổng D: nhóm Vàng/Xanh có ảnh mà mẫu 20%/5% (chọn theo hash từng ảnh) ra 0 ảnh → lấy 1 ảnh
+    điểm QC thấp nhất (rủi ro nhất) của nhóm đó vào mẫu duyệt. Trả số ảnh được thêm."""
+    added = 0
+    for risk in ("yellow", "green"):
+        row = conn.execute(
+            """update images set in_review_sample = true
+               where id = (select id from images
+                           where batch_id = %s and valid and risk = %s
+                             and not exists (select 1 from images
+                                             where batch_id = %s and risk = %s and in_review_sample)
+                           order by qc_score asc nulls first, id limit 1)
+               returning id""",
+            (batch_id, risk, batch_id, risk),
+        ).fetchone()
+        added += 1 if row else 0
+    return added
+
+
 def save_error(conn, image_id: int, msg: str) -> None:
     conn.execute("update images set error = %s where id = %s", (msg[:500], image_id))
 
