@@ -13,7 +13,7 @@ from m26pipeline.types import RLE, ImageQC, MaskResult
 
 from app.db import repo_batches, repo_cvat, repo_metrics
 from app.errors import BadGateway, Conflict, Invalid, NotFound, TooLarge
-from app.services import cvat_client, cvat_conn, pipeline, states, storage
+from app.services import cvat_client, cvat_conn, cvat_server, pipeline, states, storage
 from app.services.cvat_client import CvatAuthError
 
 PILOT_KINDS = ("pilot_red", "pilot_yellow", "pilot_green")
@@ -116,6 +116,7 @@ def push(conn, batch: dict, user_id: int) -> None:
     if not plan:
         raise Conflict("Batch không có ảnh nào có kết quả AI để đẩy lên CVAT")
     try:
+        cvat_server.record(conn, batch, client)
         project_id = _batch_project(conn, client, batch)
         for kind, imgs in plan.items():
             row = repo_cvat.get(conn, batch["id"], kind)
@@ -158,6 +159,7 @@ def attach_manual(conn, batch: dict, user_id: int, items: list) -> None:
         raise Invalid(f"Batch này không có task loại: {', '.join(sorted(extra))}")
     client = cvat_client.for_user(conn, user_id)
     try:
+        cvat_server.record(conn, batch, client)
         for it in items:
             try:
                 jobs = client.get_jobs(it.cvat_task_id)
@@ -217,6 +219,7 @@ def pull(conn, batch: dict, user_id: int) -> None:
     client = cvat_client.for_user(conn, user_id)
     _invalidate_measure(conn, batch)
     try:
+        cvat_server.record(conn, batch, client)
         for t in repo_cvat.list_for_batch(conn, batch["id"]):
             ann, ev = storage.export_paths(batch["id"], t["kind"])
             client.export_coco(t["cvat_task_id"], str(ann))

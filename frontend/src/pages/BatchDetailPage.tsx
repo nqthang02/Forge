@@ -11,6 +11,7 @@ import { useErrorToast, useToast } from "../components/Toast";
 import { Button, ButtonLink, Card, Meter, Skeleton } from "../components/ui";
 import { CURRENT_WEB_STEP, WEB_STEPS } from "../flow";
 import { INVALID_REASON, KIND_LABEL, STATUS_META, jobStateLabel, reached } from "../labels";
+import { serverLabel } from "../lib/cvatServer";
 import { fmtDate, fmtInt } from "../lib/format";
 import { FinishCard } from "./FinishCard";
 import { ManualTasksForm } from "./ManualForms";
@@ -329,6 +330,7 @@ function CvatTasksCard({ batch }: { batch: BatchDetail }) {
         tasks.length > 0 && (
           <span className="flex items-center gap-3 t-small text-ink-3">
             {STATUS_META[batch.status].label} · cập nhật mỗi 30 giây
+            {batch.cvat_server && <span title="Backend tự ghi lúc đẩy / lấy kết quả">{serverLabel(batch.cvat_server)}</span>}
             {batch.cvat_project_url && (
               <a href={batch.cvat_project_url} target="_blank" rel="noopener noreferrer" className="t-label text-accent-ink hover:underline">
                 Mở project “{batch.name}” ↗

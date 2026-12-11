@@ -78,6 +78,7 @@ export interface BatchDetail extends BatchSummary {
   baseline_half: Half | null;
   /** Số ảnh từng màu lên task Pilot (batch thí nghiệm: trừ nửa Baseline); batch thường = risk_counts. */
   risk_counts_pilot?: RiskCounts | null;
+  cvat_server?: CvatServerInfo | null;
   /** Số ảnh vẽ tay (nửa Baseline) – 0 với batch thường. */
   baseline_image_count?: number;
   /** Project CVAT mang tên batch, chứa các task Đỏ/Vàng/Xanh (+ Baseline); null trước khi đẩy. */
@@ -225,6 +226,18 @@ export interface BranchMetrics {
   seconds_per_object_touched?: number | null;
 }
 
+/** Server CVAT của batch, Backend tự ghi lúc đẩy / nhập task / lấy kết quả. sam2 null = không rõ. */
+export interface CvatServerInfo {
+  url: string | null;
+  version: string | null;
+  sam2: boolean | null;
+  checked_at?: string | null;
+  /** Có khi server đổi bản giữa chừng. */
+  version_first?: string | null;
+}
+
+export type ServerMatch = "same" | "compatible" | "mixed" | "unknown";
+
 export type CompareScope = "experiment_single" | "normal_with_reference" | "normal_no_reference";
 
 export interface PreflightIssue {
@@ -345,6 +358,7 @@ export interface ExperimentReport {
   pilot_by_risk: Record<Risk, { images: number; objects: number; seconds_per_object: number | null; miou: number | null;
     ai_vs_final: AiFinalCounts }>;
   data_quality: { issues: string[]; pairs: number; comparable_pairs: number };
+  cvat_servers?: { level: ServerMatch; allowed_mixed: boolean; batches: Record<string, CvatServerInfo | null> };
   caveats: string[];
 }
 
@@ -379,6 +393,7 @@ export interface Compare {
   data_quality?: Partial<Record<Branch, DataQuality>>;
   /** Tên báo cáo gộp có chứa batch này (đọc qua GET /experiments/<tên>). */
   experiment_report?: string | null;
+  cvat_server?: CvatServerInfo | null;
 }
 
 export interface ModelVersion {

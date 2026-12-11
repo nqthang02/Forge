@@ -173,6 +173,9 @@ class DemoCvat:
     def task_url(self, task_id):
         return f"{DEMO_CVAT}/tasks/{task_id}"
 
+    def server_info(self):
+        return {"url": DEMO_CVAT, "version": "2.76.0", "sam2": True}
+
 
 # ------------------------------------------------------------------ kết quả "người sửa" (xác định)
 def _final_from_ai(ai: dict, kind: str) -> dict:

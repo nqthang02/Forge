@@ -71,3 +71,37 @@ def test_parse_events_formats():
 def test_labels_file():
     names = [l["name"] for l in cvat_client.labels()]
     assert names == ["pedestrian", "rider", "car", "truck", "bus", "train", "motorcycle", "bicycle"]
+
+
+def _sdk_with(monkeypatch, routes: dict):
+    import httpx
+
+    from app.services.cvat_client import SdkCvatClient
+
+    def handler(req):
+        st, body = routes.get(req.url.path, (404, {}))
+        return httpx.Response(st, json=body)
+
+    c = SdkCvatClient("https://cvat.example.org/", "tok-secret")
+    monkeypatch.setattr(c, "_http", lambda: httpx.Client(base_url="https://cvat.example.org", transport=httpx.MockTransport(handler)))
+    return c
+
+
+def test_sdk_server_info_reads_version_and_sam2(monkeypatch):
+    c = _sdk_with(monkeypatch, {"/api/server/about": (200, {"version": "2.82.0"}),
+                                "/api/lambda/functions": (200, [{"id": "pth-facebookresearch-sam2", "kind": "interactor"}])})
+    assert c.server_info() == {"url": "https://cvat.example.org", "version": "2.82.0", "sam2": True}
+    c = _sdk_with(monkeypatch, {"/api/server/about": (200, {"version": "2.76.0"}), "/api/lambda/functions": (200, [])})
+    assert c.server_info()["sam2"] is False
+
+
+def test_sdk_server_info_best_effort(monkeypatch):
+    import pytest
+
+    from app.services.cvat_client import CvatAuthError
+
+    c = _sdk_with(monkeypatch, {"/api/server/about": (200, {"version": "2.76.0"}), "/api/lambda/functions": (503, {})})
+    assert c.server_info()["sam2"] is None  # chưa cài Nuclio → không rõ, không lỗi
+    c = _sdk_with(monkeypatch, {"/api/server/about": (401, {})})
+    with pytest.raises(CvatAuthError):
+        c.server_info()

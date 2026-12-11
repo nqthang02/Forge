@@ -104,3 +104,50 @@ def test_endpoint_serves_experiment_report(client, tmp_path, monkeypatch):
     monkeypatch.setattr(get_settings(), "repo_root", root)
     assert client.get("/experiments/experiment_exp1").json() == {"name": "exp1"}
     assert client.get("/experiments/experiment_..%2Fx").status_code == 404
+
+
+def _set_server(db, bid, **info):
+    db.execute("update batches set cvat_server = %s where id = %s", (json.dumps(info), bid))
+
+
+def test_same_server_no_note(pair, db):
+    _, _, ids = pair
+    rep = experiment_report.build(db, ids, "srv1")
+    assert rep["cvat_servers"]["level"] == "same"  # fake: cả hai cùng edufun 2.76 có SAM2 (ghi lúc đẩy)
+    assert set(rep["cvat_servers"]["batches"]) == {str(i) for i in ids}
+    assert not any("server" in c.lower() for c in rep["caveats"])
+
+
+def test_different_versions_still_pool_with_note(pair, db):
+    _, _, ids = pair
+    _set_server(db, ids[1], url="http://localhost:8080", version="2.82.0", sam2=True)
+    rep = experiment_report.build(db, ids, "srv2")
+    assert rep["cvat_servers"]["level"] == "compatible"
+    assert any("hai server CVAT khác nhau" in c for c in rep["caveats"])
+    assert any("Hai bản CVAT khác nhau" in c for c in rep["caveats"])
+    assert not any("SAM2" in i for i in rep["data_quality"]["issues"])  # không chặn kết luận
+
+
+def test_mixed_sam2_blocks_unless_allowed(pair, db, tmp_path):
+    _, _, ids = pair
+    _set_server(db, ids[1], url="http://localhost:8080", version="2.82.0", sam2=False)
+    rep = experiment_report.build(db, ids, "srv3")
+    assert rep["cvat_servers"]["level"] == "mixed"
+    assert rep["verdict"]["result"] == "not_ready" and "SAM2" in " ".join(rep["verdict"]["reasons"])
+    ok = experiment_report.build(db, ids, "srv3", allow_mixed_servers=True)
+    assert not any("SAM2" in i for i in ok["data_quality"]["issues"])
+    assert ok["cvat_servers"]["allowed_mixed"] is True and "tham khảo" in ok["caveats"][0]
+    md = experiment_report.to_markdown(ok)
+    assert "## Server CVAT (khác công cụ SAM2)" in md
+
+
+def test_unknown_server_and_untested_version_notes(pair, db):
+    from app.services import cvat_server
+
+    _, _, ids = pair
+    db.execute("update batches set cvat_server = null where id = %s", (ids[0],))
+    rep = experiment_report.build(db, ids, "srv4")
+    assert rep["cvat_servers"]["level"] == "unknown" and rep["verdict"]["reasons"] != ["unknown"]
+    assert any("Chưa có thông tin server" in c for c in rep["caveats"])
+    notes = cvat_server.notes_for({"url": "x", "version": "2.90.1", "sam2": True, "version_first": "2.76.0"})
+    assert any("đổi bản giữa chừng" in n for n in notes) and any("chưa được kiểm" in n for n in notes)

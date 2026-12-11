@@ -463,7 +463,7 @@ Bấm vào cột màu ở khối 6–8 → mở trang Phân loại đã lọc m�
 
 | ID | Hạng mục | Mức | Chủ | Ước lượng | Giải quyết |
 |---|---|---|---|---|---|
-| DO-00 | **Chốt một server CVAT** cho thí nghiệm (khuyên: CVAT mà cả hai người dùng chung được; nếu mỗi người dùng CVAT local thì cùng bản 2.82); ghi vào SRS 8.1 | **P0** | Nhóm | 15 phút | G7 |
+| DO-00 | ✅ 11/12 **tự động**: Backend ghi server/bản/SAM2 của từng batch (`batches.cvat_server`); báo cáo gộp chỉ chặn khi hai bên khác công cụ SAM2 (SRS 8.1). Việc còn lại của nhóm: đảm bảo cả hai cùng có (hoặc cùng không có) SAM2 trong CVAT | P0 | Backend | – | G7 |
 | DO-01 | Lấy lại / upload lại / đo lại | **P0** | BE | 30 phút | G1 |
 | DO-02 | Chạy thử khép kín trên đúng server đã chốt (mục 7.2) | **P0** | BE + PL | 1 giờ | G7 |
 | DO-03 | Preflight + thẻ "Hoàn tất & đo" | P1 | BE + FE | 2 giờ + 2 giờ | G10 |

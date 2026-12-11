@@ -180,3 +180,5 @@ ALTER TABLE cvat_tasks ADD COLUMN IF NOT EXISTS annotations_imported bool NOT NU
 ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS data_quality jsonb NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE images ADD COLUMN IF NOT EXISTS miou_final real NULL;
 ALTER TABLE images ADD COLUMN IF NOT EXISTS objects_final int NULL;
+-- 4.2: server CVAT của batch (url, version, sam2, checked_at, version_first) – báo cáo gộp so hai batch
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS cvat_server jsonb NULL;

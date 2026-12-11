@@ -82,6 +82,7 @@ def get_detail(conn, batch_id: int, user_id: int) -> dict:
         "model_version": b["model_version"], "qc_model": b["qc_model"], "error": b["error"],
         "baseline": b["baseline"], "baseline_half": b["baseline_half"], "escalated_all_green": esc,
         "cvat_project_url": b.get("cvat_project_url"),
+        "cvat_server": b.get("cvat_server"),
         "cvat_tasks": [repo_cvat.to_out(t) for t in repo_cvat.list_for_batch(conn, batch_id)],
         "created_at": b["created_at"],
     }
@@ -147,6 +148,10 @@ def gate_counts(conn, batch_id: int) -> dict:
         "qc_mode": row["qc_mode"],
         "by_reason": {r["reason"]: int(r["n"]) for r in reasons},
     }
+
+
+def set_cvat_server(conn, batch_id: int, info: dict) -> None:
+    conn.execute("update batches set cvat_server = %s where id = %s", (json.dumps(info), batch_id))
 
 
 def set_cvat_project(conn, batch_id: int, project_id: int, url: str) -> None:

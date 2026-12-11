@@ -86,6 +86,15 @@ class BatchSummary(BaseModel):
     created_at: UtcDatetime
 
 
+class CvatServerInfo(BaseModel):
+    """Server CVAT ghi lúc đẩy / nhập task / lấy kết quả (4.2). sam2 = server có hàm SAM (Nuclio); None = không rõ."""
+    url: str | None = None
+    version: str | None = None
+    sam2: bool | None = None
+    checked_at: str | None = None
+    version_first: str | None = None  # có khi server đổi bản giữa chừng
+
+
 class BatchDetail(BaseModel):
     id: int
     name: str
@@ -106,6 +115,7 @@ class BatchDetail(BaseModel):
     risk_counts_pilot: RiskCounts | None = None
     baseline_image_count: int = 0
     cvat_project_url: str | None = None  # project CVAT mang tên batch, chứa các task Đỏ/Vàng/Xanh (+ Baseline)
+    cvat_server: CvatServerInfo | None = None
     cvat_tasks: list[CvatTaskOut]
     created_at: UtcDatetime
 
@@ -251,6 +261,7 @@ class Compare(BaseModel):
     warnings: list[str] = []
     data_quality: dict[Branch, dict] = {}
     experiment_report: str | None = None  # tên báo cáo gộp (GET /experiments/<tên>) có chứa batch này
+    cvat_server: CvatServerInfo | None = None
 
 
 # ---------- 18 ----------

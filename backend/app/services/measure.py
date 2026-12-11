@@ -9,7 +9,7 @@ from pathlib import Path
 
 from app.db import repo_cvat, repo_metrics
 from app.errors import Conflict
-from app.services import ai_final, measure_quality, pipeline, states, storage
+from app.services import ai_final, cvat_server, measure_quality, pipeline, states, storage
 
 PILOT_KINDS = ("pilot_red", "pilot_yellow", "pilot_green")
 
@@ -243,6 +243,14 @@ def compare(conn, batch: dict) -> dict:
     quality = {br: (ev or {}).get("data_quality") or None for br, ev in
                (("pilot", evs.get("pilot")), ("baseline", evs.get("baseline") if source and source["kind"] == "this_batch" else None))}
     warnings = measure_quality.warnings_for(batch, quality, scope, source["batch_id"] if source and source["kind"] == "reference" else None)
+    warnings += cvat_server.notes_for(batch.get("cvat_server"))
+    if source and source["kind"] == "reference":
+        ref_row = conn.execute("select cvat_server from batches where id = %s", (source["batch_id"],)).fetchone()
+        cmp = cvat_server.compare(batch.get("cvat_server"), ref_row and ref_row["cvat_server"])
+        if cmp["level"] == "mixed":
+            warnings.append(f"Mốc Baseline (batch #{source['batch_id']}) làm trên server khác công cụ SAM2 – time saved không so được")
+        elif cmp["level"] == "compatible":
+            warnings += [f"So với mốc Baseline: {n}" for n in cmp["notes"]]
 
     kind_objs = _kind_objects(conn, batch["id"])
     by_risk = {}
@@ -269,6 +277,7 @@ def compare(conn, batch: dict) -> dict:
         "time_saved_pct_touched": saved_touched, "scope": scope, "warnings": warnings,
         "data_quality": {k: v for k, v in quality.items() if v},
         "experiment_report": measure_quality.experiment_report_for(batch["id"]),
+        "cvat_server": batch.get("cvat_server"),
         "pilot_by_risk": by_risk, "per_class": per_class, "ai_vs_final": avf,
         "measured_at": evs["pilot"]["created_at"],
     }

@@ -2,7 +2,7 @@
   "method": "GET",
   "path": "/metrics/compare?batch_id=3",
   "request": null,
-  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Cần status measured. baseline_source: this_batch (batch thí nghiệm) | reference (lấy mốc từ batch thí nghiệm gần nhất của chính người dùng) | null. miou null khi không có GT. ai_vs_final null khi Pipeline không có hàm compare_ai_final (chạy thật). approx=true: Pipeline giả, đếm theo IoU box (ghi 'số xấp xỉ'); false: so mask thật. green_alert/escalated_all_green=true → lỗi mẫu Xanh > 5%: hiện 'Mẫu Xanh lỗi quá 5% – duyệt toàn bộ ảnh Xanh' (ảnh Xanh có lỗi không được tự nhận vào dataset). Bản 11/12: *_touched = chỉ object ở ảnh người làm đã mở (ảnh Xanh tự nhận không tính) – hiện cạnh số chính; scope + warnings: băng cảnh báo phạm vi; data_quality theo nhánh: khung Nguồn số liệu; experiment_report: tên báo cáo gộp (GET /experiments/<tên>) hoặc null.",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Cần status measured. baseline_source: this_batch (batch thí nghiệm) | reference (lấy mốc từ batch thí nghiệm gần nhất của chính người dùng) | null. miou null khi không có GT. ai_vs_final null khi Pipeline không có hàm compare_ai_final (chạy thật). approx=true: Pipeline giả, đếm theo IoU box (ghi 'số xấp xỉ'); false: so mask thật. green_alert/escalated_all_green=true → lỗi mẫu Xanh > 5%: hiện 'Mẫu Xanh lỗi quá 5% – duyệt toàn bộ ảnh Xanh' (ảnh Xanh có lỗi không được tự nhận vào dataset). Bản 11/12: *_touched = chỉ object ở ảnh người làm đã mở (ảnh Xanh tự nhận không tính) – hiện cạnh số chính; scope + warnings: băng cảnh báo phạm vi; data_quality theo nhánh: khung Nguồn số liệu; experiment_report: tên báo cáo gộp (GET /experiments/<tên>) hoặc null. cvat_server: server CVAT của batch (giống endpoint 4).",
   "response": {
     "batch_id": 3,
     "model_version": "v0",
@@ -149,7 +149,8 @@
         "click_rule": "thao tác sửa nhãn phía client (tạo/sửa/xoá/vẽ/gộp/tách); không tính load/zoom/chuyển ảnh/lưu"
       }
     },
-    "experiment_report": "experiment_exp1"
+    "experiment_report": "experiment_exp1",
+    "cvat_server": {"url": "https://cvat.edufun.ai", "version": "2.76.0", "sam2": true, "checked_at": "2026-12-11T03:40:00Z", "version_first": null}
   },
   "response_alt": {
     "note": "Batch thường (không Baseline), chưa có batch thí nghiệm nào đã đo",

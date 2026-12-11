@@ -7,6 +7,7 @@ import { RiskChip } from "../components/domain";
 import { InfoTip } from "../components/InfoTip";
 import { Card, Chip } from "../components/ui";
 import { RISK_LABEL } from "../labels";
+import { SERVER_MATCH, serverLabel } from "../lib/cvatServer";
 import { fmtNum, fmtRatio, fmtSigned } from "../lib/format";
 
 const VERDICT: Record<Verdict, { label: string; box: string; text: string }> = {
@@ -378,6 +379,18 @@ function SourceCard({ rep }: { rep: ExperimentReport }) {
         </button>
       }
     >
+      {rep.cvat_servers && (
+        <div className="mb-3 flex flex-col gap-1.5 rounded-lg bg-sunken px-4 py-3">
+          <p className="flex items-center gap-2 t-label">
+            Server CVAT <Chip tone={SERVER_MATCH[rep.cvat_servers.level].tone}>{SERVER_MATCH[rep.cvat_servers.level].text}</Chip>
+          </p>
+          {Object.entries(rep.cvat_servers.batches).map(([id, s]) => (
+            <p key={id} className="t-small text-ink-2">
+              Batch #{id}: <span className="t-code">{serverLabel(s)}</span>
+            </p>
+          ))}
+        </div>
+      )}
       <ul className="flex flex-col gap-1.5 t-small text-ink-2">
         <li>Báo cáo <code>{rep.name}</code> gộp batch {rep.batches.map((b) => `#${b}`).join(" + ")} · {dq.pairs} cặp ảnh · {dq.comparable_pairs} cặp so được thời gian.</li>
         <li>Giây/object gộp = tổng giây ÷ tổng object của hai người (không lấy trung bình các tỉ lệ). Bỏ khoảng nghỉ &gt; 60 giây.</li>

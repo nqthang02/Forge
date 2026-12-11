@@ -24,6 +24,7 @@ class FakeCvat:
         self.exports: dict[str, tuple[dict, list]] = {}    # kind → (coco, events) trả về khi export
         self.job_state = ("annotation", "new")
         self.reverse_frames = False                         # mô phỏng CVAT không giữ thứ tự upload
+        self.server = {"version": "2.76.0", "sam2": True}  # /api/server/about + có hàm SAM2 (Nuclio)
 
     def factory(self, url: str, token: str) -> "FakeClient":
         return FakeClient(self, url, token)
@@ -117,3 +118,7 @@ class FakeClient:
 
     def task_url(self, task_id):
         return f"{self.url}/tasks/{task_id}"
+
+    def server_info(self):
+        self._check("server_info")
+        return {"url": self.url.rstrip("/"), **self.srv.server}

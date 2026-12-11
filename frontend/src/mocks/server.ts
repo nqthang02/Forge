@@ -19,6 +19,7 @@ import type {
 import { reached } from "../labels";
 
 const CVAT = "https://cvat.edufun.ai";
+const MOCK_SERVER = { url: CVAT, version: "2.76.0", sam2: true, checked_at: "2026-12-11T03:40:00Z" };
 const LABELS = ["car", "truck", "bus", "pedestrian", "rider", "motorcycle", "bicycle", "train"];
 const RISK_COLOR: Record<Risk, string> = { red: "#e5484d", yellow: "#e2a21b", green: "#2c9f68" };
 const AI_MS_PER_IMAGE = 250;
@@ -212,6 +213,7 @@ function detail(b: MockBatch): BatchDetail {
       green: pilotImages(b, done).filter((i) => i.risk === "green").length,
     },
     baseline_image_count: b.baseline ? b.images.filter((i) => i.half === b.baseline_half).length : 0,
+    cvat_server: b.cvat_tasks.length ? MOCK_SERVER : null,
   };
 }
 
@@ -277,6 +279,7 @@ function compare(b: MockBatch): Compare {
     scope: b.baseline ? "experiment_single" : ref ? "normal_with_reference" : "normal_no_reference",
     warnings: b.baseline ? ["Một người làm cả hai nhánh trên hai nửa ảnh khác nhau – xem báo cáo gộp A + B."] : [],
     experiment_report: b.baseline ? "experiment_exp1" : null,
+    cvat_server: MOCK_SERVER,
     pilot_by_risk: { red: { seconds_per_object: 22 }, yellow: { seconds_per_object: 9.5 }, green: { seconds_per_object: 3.1 } },
     per_class: {
       car: { baseline: 0.8, pilot: 0.82 },

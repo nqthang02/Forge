@@ -42,6 +42,7 @@ class CvatClient(Protocol):
     def export_coco(self, task_id: int, out_path: str) -> None: ...
     def export_events(self, task_id: int, out_path: str) -> None: ...
     def task_url(self, task_id: int) -> str: ...
+    def server_info(self) -> dict: ...
 
 
 def labels() -> list[dict]:
@@ -111,6 +112,30 @@ class SdkCvatClient:
 
     def project_url(self, project_id: int) -> str:
         return f"{self.url}/projects/{project_id}"
+
+    def server_info(self) -> dict:
+        """{url, version, sam2} – best-effort: lỗi nào (trừ token hỏng) cũng chỉ để trường đó là None.
+        sam2: server có hàm Nuclio họ SAM (interactor) hay không; None = không hỏi được (vd. chưa cài Nuclio)."""
+        info: dict = {"url": self.url.rstrip("/"), "version": None, "sam2": None}
+        try:
+            with self._http() as c:
+                r = c.get("/api/server/about")
+                if r.status_code == 401:
+                    raise CvatAuthError()
+                if r.is_success:
+                    info["version"] = (r.json() or {}).get("version")
+                r = c.get("/api/lambda/functions")
+                if r.is_success:
+                    fns = r.json()
+                    if isinstance(fns, dict):
+                        fns = fns.get("results", [])
+                    info["sam2"] = any("sam" in f"{f.get('id', '')} {f.get('name', '')}".lower()
+                                       for f in fns if isinstance(f, dict))
+        except CvatAuthError:
+            raise
+        except Exception as e:  # noqa: BLE001 – không chặn đẩy/lấy kết quả vì thiếu thông tin phụ
+            log.warning("Không đọc được thông tin server CVAT: %s", redact(str(e), self._token)[:200])
+        return info
 
     def create_task(self, name: str, project_id: int, image_paths: list[str]) -> int:
         def run():

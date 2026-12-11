@@ -17,7 +17,7 @@ from pathlib import Path
 
 from app.db import repo_metrics
 from app.errors import Invalid
-from app.services import measure
+from app.services import cvat_server, measure
 
 NAME_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 MIOU_TOLERANCE = 0.02
@@ -97,7 +97,8 @@ def _verdict(pooled: dict, by_person: dict, quality_issues: list[str]) -> dict:
     return {"result": "pass_partial" if reasons else "pass_consistent", "reasons": reasons}
 
 
-def build(conn, batch_ids: list[int], name: str, allow_same_user: bool = False) -> dict:
+def build(conn, batch_ids: list[int], name: str, allow_same_user: bool = False,
+          allow_mixed_servers: bool = False) -> dict:
     if not NAME_RE.match(name):
         raise Invalid("Tên báo cáo chỉ gồm a–z, 0–9, _ (≤ 40 ký tự)")
     if len(batch_ids) != 2 or batch_ids[0] == batch_ids[1]:
@@ -119,6 +120,19 @@ def build(conn, batch_ids: list[int], name: str, allow_same_user: bool = False) 
     if a["user_id"] == b["user_id"] and not allow_same_user:
         raise Invalid("Hai batch phải của hai người khác nhau (thêm --allow-same-user chỉ khi chạy thử)")
 
+    # DO-00 tự động: hai người dùng server CVAT bản nào cũng được, chỉ chặn khi khác công cụ SAM2
+    servers = cvat_server.compare(a.get("cvat_server"), b.get("cvat_server"))
+    server_caveats = list(servers["notes"])
+    for x in batches:
+        server_caveats += [f"Batch #{x['id']}: {n}" for n in cvat_server.notes_for(x.get("cvat_server"))]
+    server_block: list[str] = []
+    if servers["level"] == "mixed":
+        if allow_mixed_servers:
+            server_caveats.insert(0, "Đã cho phép gộp hai server khác công cụ SAM2 (--allow-mixed-servers): kết quả chỉ để tham khảo")
+        else:
+            server_block = servers["notes"] + ["Chạy lại trên cùng loại server, hoặc thêm --allow-mixed-servers nếu chỉ cần số tham khảo"]
+            server_caveats = []
+
     rows = {x["id"]: repo_metrics.per_image(conn, x) for x in batches}
     files = [{r["file_name"] for r in rows[x["id"]]} for x in batches]
     if files[0] != files[1]:
@@ -137,6 +151,7 @@ def build(conn, batch_ids: list[int], name: str, allow_same_user: bool = False) 
                                "warnings": [w for w in c["warnings"] if not w.startswith("Batch đơn")]}
         issues += [f"{label(x)}: {w}" for w in c["warnings"] if "acceptance" in w or "không nối" in w or "không có thao tác" in w]
 
+    issues = server_block + issues
     base_rows = [r for _, r in all_rows if r["branch"] == "baseline"]
     pilot_rows = [r for _, r in all_rows if r["branch"] == "pilot"]
     pooled = _summary(_branch(base_rows), _branch(pilot_rows))
@@ -191,7 +206,9 @@ def build(conn, batch_ids: list[int], name: str, allow_same_user: bool = False) 
                    "pilot_spo": _q([p["pilot"]["seconds_per_object"] for p in comparable])},
         "pilot_by_risk": by_risk,
         "data_quality": {"issues": issues, "pairs": len(pairs), "comparable_pairs": len(comparable)},
-        "caveats": CAVEATS,
+        "cvat_servers": {"level": servers["level"], "allowed_mixed": allow_mixed_servers and servers["level"] == "mixed",
+                         "batches": {str(x["id"]): x.get("cvat_server") for x in batches}},
+        "caveats": server_caveats + CAVEATS,
     }
     return report
 
@@ -241,6 +258,10 @@ def to_markdown(rep: dict) -> str:
                      f"{f(r['ai_vs_final']['edit_rate'])} |")
     lines += ["", "## Chất lượng dữ liệu", ""]
     lines += [f"- {i}" for i in rep["data_quality"]["issues"]] or ["- Không có cảnh báo"]
+    sv = rep.get("cvat_servers") or {}
+    lv = {"same": "cùng server, cùng bản", "compatible": "khác server/bản, cùng công cụ", "mixed": "khác công cụ SAM2",
+          "unknown": "chưa đủ thông tin"}.get(sv.get("level"), "–")
+    lines += ["", f"## Server CVAT ({lv})", ""] + [f"- Batch #{k}: {cvat_server.label(v)}" for k, v in (sv.get("batches") or {}).items()]
     lines += ["", "## Lưu ý khi đọc", ""] + [f"- {c}" for c in rep["caveats"]]
     return "\n".join(lines) + "\n"
 

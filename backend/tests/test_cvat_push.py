@@ -161,6 +161,9 @@ def test_project_named_after_batch_and_detail_link(client, make_split, fake_on, 
     d = client.get(f"/batches/{bid}").json()
     pid = fake_cvat.project_names(tok)["lo1"]
     assert d["cvat_project_url"] == f"https://cvat.edufun.ai/projects/{pid}"
+    # DO-00 tự động: ghi server CVAT của batch lúc đẩy
+    assert d["cvat_server"]["url"] == "https://cvat.edufun.ai"
+    assert d["cvat_server"]["version"] == "2.76.0" and d["cvat_server"]["sam2"] is True
     # mỗi kind đúng 1 task, cùng nằm trong project của batch
     kinds = sorted(t.name for t in fake_cvat.tasks.values() if t.project_id == pid)
     assert kinds == sorted(f"lo1_{t['kind']}" for t in d["cvat_tasks"])

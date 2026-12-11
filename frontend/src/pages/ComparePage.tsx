@@ -9,6 +9,7 @@ import { Page } from "../components/Layout";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
 import { Button, ButtonLink, Card, Chip, StatCell, StatStrip, TONE_BG } from "../components/ui";
 import { RISK_LABEL } from "../labels";
+import { serverLabel } from "../lib/cvatServer";
 import { fmtNum, fmtRatio, fmtSigned, pctChange } from "../lib/format";
 import { useSelectedBatch } from "../lib/useSelectedBatch";
 import { ExperimentReportView } from "./ExperimentReportView";
@@ -233,6 +234,10 @@ function DataSourceCard({ data, batchId }: { data: Compare; batchId: number }) {
         </a>
       }
     >
+      <p className="mb-3 t-small text-ink-2">
+        Server CVAT: <span className="t-code">{serverLabel(data.cvat_server)}</span>
+        {data.cvat_server?.version_first && <> (đổi từ bản {data.cvat_server.version_first} giữa chừng)</>}
+      </p>
       {branches.length === 0 ? (
         <p className="t-small text-ink-3">Batch đo trước phiên bản này – bấm “Đo lại” ở trang batch để có thông tin nguồn số liệu.</p>
       ) : (
