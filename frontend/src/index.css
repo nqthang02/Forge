@@ -223,3 +223,10 @@ body {
     transform: none;
   }
 }
+
+/* Thẻ thuật ngữ được mở từ link InfoTip (#thuat-ngu-<key>): nháy viền 1,6 giây */
+@keyframes m26Flash {
+  0%, 60% { box-shadow: 0 0 0 2px var(--color-accent, #5b8def); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.anim-flash { animation: m26Flash 1.6s ease-out; }

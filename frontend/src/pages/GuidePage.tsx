@@ -1,12 +1,12 @@
 // Trang Hướng dẫn (/guide) – UX-04: sơ đồ luồng, 4 cổng, bắt đầu nhanh, ví dụ thật, thuật ngữ, lỗi thường gặp.
-import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useBatches, useBatchGates } from "../api/hooks";
 import { Icon } from "../components/Icon";
 import { Page } from "../components/Layout";
 import { ButtonLink, Card, Chip, SkeletonCard, inputClass } from "../components/ui";
 import { FLOW, GATES, type GateId } from "../flow";
-import { GLOSSARY } from "../glossary";
+import { GLOSSARY, GLOSSARY_GROUPS } from "../glossary";
 
 const WHERE_LABEL: Record<"web" | "cvat" | "kaggle", { text: string; tone: "accent" | "yellow" | "neutral" }> = {
   web: { text: "Web", tone: "accent" },
@@ -84,7 +84,6 @@ function RealExampleCard() {
 }
 
 export function GuidePage() {
-  const [search, setSearch] = useState("");
   const navigate = useNavigate();
   const batches = useBatches().data;
   const latestBatchId = batches?.[0]?.id;
@@ -98,12 +97,7 @@ export function GuidePage() {
     }
   };
 
-  const terms = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return Object.entries(GLOSSARY).filter(
-      ([, v]) => !q || v.term.toLowerCase().includes(q) || v.label.toLowerCase().includes(q) || v.summary.toLowerCase().includes(q),
-    );
-  }, [search]);
+
 
   return (
     <Page
@@ -218,28 +212,7 @@ export function GuidePage() {
       </Card>
 
       {/* 5. Thuật ngữ */}
-      <Card
-        title={<span id="thuat-ngu">4. Từ điển thuật ngữ</span>}
-        aside={
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm thuật ngữ (QC, mIoU, H1…)…"
-            className={`${inputClass} w-64 py-1.5`}
-          />
-        }
-      >
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-          {terms.map(([k, item]) => (
-            <div key={k} className="rounded-lg border border-line bg-sunken px-3.5 py-2.5">
-              <p className="t-label text-ink">{item.term}</p>
-              <p className="mt-0.5 t-small text-ink-2">{item.summary}</p>
-            </div>
-          ))}
-          {terms.length === 0 && <p className="t-body text-ink-3">Không tìm thấy thuật ngữ phù hợp.</p>}
-        </div>
-      </Card>
+      <GlossarySection />
 
       {/* 6. Lỗi thường gặp */}
       <Card title="5. Lỗi thường gặp & cách xử lý">
@@ -254,5 +227,116 @@ export function GuidePage() {
         </div>
       </Card>
     </Page>
+  );
+}
+
+// ---------- 4. Từ điển thuật ngữ ----------
+
+/** Tô sáng phần khớp từ khoá tìm kiếm. */
+function Highlight({ text, q }: { text: string; q: string }): ReactNode {
+  if (!q) return text;
+  const i = text.toLowerCase().indexOf(q);
+  if (i < 0) return text;
+  return (
+    <Fragment>
+      {text.slice(0, i)}
+      <mark className="rounded-[3px] bg-yellow-soft px-0.5 text-ink">{text.slice(i, i + q.length)}</mark>
+      {text.slice(i + q.length)}
+    </Fragment>
+  );
+}
+
+function GlossarySection() {
+  const [search, setSearch] = useState("");
+  const { hash } = useLocation();
+  const q = search.trim().toLowerCase();
+
+  const groups = useMemo(
+    () =>
+      GLOSSARY_GROUPS.map((g) => ({
+        ...g,
+        items: g.keys
+          .map((k) => [k, GLOSSARY[k]] as const)
+          .filter(([, v]) => v && (!q || `${v.term} ${v.label} ${v.summary}`.toLowerCase().includes(q))),
+      })).filter((g) => g.items.length > 0),
+    [q],
+  );
+  const total = GLOSSARY_GROUPS.reduce((s, g) => s + g.keys.length, 0);
+  const shown = groups.reduce((s, g) => s + g.items.length, 0);
+
+  // Mở từ InfoTip (/guide#thuat-ngu-<key>): cuộn tới thẻ và nháy viền.
+  useEffect(() => {
+    if (!hash.startsWith("#thuat-ngu")) return;
+    const el = document.getElementById(hash.slice(1));
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.remove("anim-flash");
+    void el.offsetWidth;
+    el.classList.add("anim-flash");
+  }, [hash]);
+
+  return (
+    <section id="thuat-ngu" className="scroll-mt-6 rounded-xl border border-line bg-surface px-5 pb-5 pt-[18px]">
+      <header className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="min-w-[14rem] flex-1">
+          <h2 className="t-h3">4. Từ điển thuật ngữ</h2>
+          <p className="mt-1 t-small text-ink-3">Các con số và nhãn bạn sẽ gặp trên web, xếp theo chỗ chúng xuất hiện trong luồng.</p>
+        </div>
+        <div className="flex w-full items-center gap-3 sm:w-auto">
+          <label className="relative block w-full sm:w-80">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">
+              <Icon name="search" size={16} />
+            </span>
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Tìm: QC, mIoU, H1…"
+              aria-label="Tìm thuật ngữ"
+              className={`${inputClass} py-2 pl-9`}
+            />
+          </label>
+          <span className="shrink-0 t-small text-ink-3">
+            {q ? `${shown}/${total}` : total} thuật ngữ
+          </span>
+        </div>
+      </header>
+
+      {groups.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-line px-4 py-8 text-center">
+          <p className="t-body text-ink-2">Không có thuật ngữ nào khớp “{search.trim()}”.</p>
+          <button type="button" onClick={() => setSearch("")} className="mt-2 t-label text-accent-ink hover:underline">
+            Xoá từ khoá
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-5">
+          {groups.map((g) => (
+            <div key={g.id}>
+              <div className="mb-2 flex items-baseline gap-2">
+                <h3 className="t-label text-ink">{g.title}</h3>
+                <span className="t-caption text-ink-3">{g.hint}</span>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+                {g.items.map(([k, item]) => (
+                  <article
+                    key={k}
+                    id={`thuat-ngu-${k}`}
+                    className="scroll-mt-24 rounded-lg border border-line bg-sunken px-3.5 py-3 transition-colors hover:border-line-strong"
+                  >
+                    <p className="t-label text-ink">
+                      <Highlight text={item.term} q={q} />
+                    </p>
+                    <p className="mt-1 t-small leading-relaxed text-ink-2">
+                      <Highlight text={item.summary} q={q} />
+                    </p>
+                  </article>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

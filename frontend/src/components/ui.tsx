@@ -86,9 +86,9 @@ export function Card({
       className={`rounded-xl border border-line bg-surface px-5 pb-5 pt-[18px] ${hoverable ? "card-hover" : ""} ${className}`}
     >
       {(title || aside) && (
-        <header className="mb-3.5 flex items-center gap-2">
-          <h2 className="flex-1 t-h3">{title}</h2>
-          {aside}
+        <header className="mb-3.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 className="min-w-[12rem] flex-1 t-h3">{title}</h2>
+          {aside && <div className="shrink-0">{aside}</div>}
         </header>
       )}
       {children}
@@ -121,20 +121,28 @@ export function Meter({
   }
   const rPct = Math.max(0, Math.min(100, redBelow * 100));
   const gPct = Math.max(rPct, Math.min(100, greenFrom * 100));
+  const zone = value < redBelow ? "Đỏ" : value >= greenFrom ? "Xanh" : "Vàng";
+  // Ba vùng Đỏ / Vàng / Xanh theo ngưỡng Cổng C + kim chỉ vị trí điểm: nhìn là biết điểm rơi vào vùng nào.
   return (
     <div
-      className={`relative h-2 overflow-hidden rounded-[4px] bg-surface-2 ${className}`}
-      title={`Ngưỡng Đỏ < ${redBelow.toFixed(2)} · Xanh ≥ ${greenFrom.toFixed(2)}`}
+      className={`relative h-3 ${className}`}
+      role="meter"
+      aria-valuemin={0}
+      aria-valuemax={1}
+      aria-valuenow={value}
+      aria-label={`Điểm ${value.toFixed(2)} – vùng ${zone}`}
+      title={`Điểm ${value.toFixed(2)} → vùng ${zone} (Đỏ < ${redBelow.toFixed(2)} · Xanh ≥ ${greenFrom.toFixed(2)})`}
     >
-      <div className="absolute inset-y-0 left-0 bg-red-soft/80" style={{ width: `${rPct}%` }} />
-      <div className="absolute inset-y-0 bg-yellow-soft/80" style={{ left: `${rPct}%`, width: `${gPct - rPct}%` }} />
-      <div className="absolute inset-y-0 right-0 bg-green-soft/80" style={{ left: `${gPct}%` }} />
-      <div
-        className={`relative h-full rounded-[3px] transition-[width] duration-300 ${TONE_BG[tone]}`}
-        style={{ width: `${pct}%` }}
+      <div className="absolute inset-x-0 top-1/2 flex h-1.5 -translate-y-1/2 gap-[2px] overflow-hidden rounded-full">
+        <span className={`h-full bg-red ${tone === "red" ? "opacity-70" : "opacity-25"}`} style={{ width: `${rPct}%` }} />
+        <span className={`h-full bg-yellow ${tone === "yellow" ? "opacity-70" : "opacity-25"}`} style={{ width: `${gPct - rPct}%` }} />
+        <span className={`h-full flex-1 bg-green ${tone === "green" ? "opacity-70" : "opacity-25"}`} />
+      </div>
+      <span
+        aria-hidden
+        className={`absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface shadow-sm transition-[left] duration-300 ${TONE_BG[tone]}`}
+        style={{ left: `${Math.min(Math.max(pct, 3), 97)}%` }}
       />
-      <span className="absolute inset-y-0 w-[2px] bg-red/80" style={{ left: `${rPct}%` }} />
-      <span className="absolute inset-y-0 w-[2px] bg-green/80" style={{ left: `${gPct}%` }} />
     </div>
   );
 }
