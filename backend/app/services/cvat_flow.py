@@ -331,4 +331,7 @@ def refresh_jobs(conn, batch: dict, user_id: int) -> None:
             conn.execute("update cvat_tasks set jobs = %s, jobs_checked_at = now() where id = %s",
                          (json.dumps(client.get_jobs(t["cvat_task_id"])), t["id"]))
     except Exception as e:  # noqa: BLE001
+        # Ghi nhận đã kiểm tra để cooldown 30s, tránh spam retry treo mọi request khi CVAT tắt/chậm.
+        ids = [t["id"] for t in stale]
+        conn.execute("update cvat_tasks set jobs_checked_at = now() where id = any(%s)", (ids,))
         cvat_client.log.info("Bỏ qua cập nhật trạng thái job batch %s: %s", batch["id"], type(e).__name__)

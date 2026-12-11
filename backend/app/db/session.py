@@ -30,12 +30,13 @@ def connect(url: str) -> psycopg.Connection:
 def init_pool(url: str) -> None:
     global _pool
     if _pool is None:
-        # check_connection + min_size=0 + max_idle=240s: tránh lỗi AdminShutdown khi Neon/cloud đóng kết nối idle.
+        # check_connection + min_size=1 + max_idle=180s: giữ 1 kết nối ấm để phản hồi nhanh,
+        # đồng thời tự đóng trước ngưỡng idle 5 phút của Neon và tự hồi phục nếu AdminShutdown.
         _pool = ConnectionPool(
             url,
-            min_size=0,
+            min_size=1,
             max_size=10,
-            max_idle=240,
+            max_idle=180,
             check=ConnectionPool.check_connection,
             kwargs={"row_factory": dict_row},
             open=True,

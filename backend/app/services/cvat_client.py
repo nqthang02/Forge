@@ -155,10 +155,36 @@ class SdkCvatClient:
 
     def get_jobs(self, task_id: int) -> list[dict]:
         def run():
-            jobs = self._sdk().tasks.retrieve(task_id).get_jobs()
-            return sorted(({"id": j.id, "start_frame": j.start_frame, "stop_frame": j.stop_frame,
-                            "stage": str(j.stage), "state": str(j.state)} for j in jobs),
-                          key=lambda j: j["start_frame"])
+            # Gọi trực tiếp /api/jobs với timeout ngắn (4s, không retry 3 lần qua /api/server/about như make_client)
+            # để tránh làm treo GET /batches/{id} khi CVAT tắt hoặc chậm.
+            r = None
+            with httpx.Client(base_url=self.url, timeout=4.0, follow_redirects=False) as c:
+                for scheme in ("Bearer", "Token"):
+                    r = c.get("/api/jobs", params={"task_id": task_id, "page_size": 100},
+                              headers=cvat_conn.auth_headers(self._token, scheme))
+                    if r.status_code != 401:
+                        break
+            assert r is not None
+            if r.status_code == 401:
+                raise CvatAuthError()
+            if r.status_code in (403, 404):
+                raise Invalid(f"CVAT: không có quyền hoặc không tìm thấy (đọc job)")
+            r.raise_for_status()
+            data = r.json()
+            jobs = data.get("results", data) if isinstance(data, dict) else data
+            return sorted(
+                (
+                    {
+                        "id": int(j["id"]),
+                        "start_frame": int(j.get("start_frame", 0)),
+                        "stop_frame": int(j.get("stop_frame", 0)),
+                        "stage": str(j.get("stage") or ""),
+                        "state": str(j.get("state") or ""),
+                    }
+                    for j in jobs
+                ),
+                key=lambda j: j["start_frame"],
+            )
 
         return self._call("đọc job", run)
 
