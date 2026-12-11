@@ -92,7 +92,7 @@ function ImageView({ image }: { image: ImageDetail }) {
         </div>
 
         <div className="flex flex-col gap-5">
-          <section className="flex flex-col rounded-xl border border-line bg-surface p-5">
+          <section className="flex flex-col rounded-[14px] border border-line bg-surface p-5">
             <header className="mb-3 flex items-center">
               <h2 className="flex-1 t-h3">Vật thể</h2>
               <span className="rounded-md bg-surface-2 px-2 py-0.5 t-label text-ink-2">{objects.length}</span>

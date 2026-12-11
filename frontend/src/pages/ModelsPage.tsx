@@ -37,7 +37,7 @@ export function ModelsPage() {
 
       <QueryState query={models}>
         {(list) => (
-          <div className="overflow-hidden rounded-xl border border-line bg-surface">
+          <div className="overflow-hidden rounded-[14px] border border-line bg-surface">
             <table className="w-full">
               <thead className="border-b border-line bg-sunken text-left t-caption text-ink-3">
                 <tr>
@@ -51,7 +51,7 @@ export function ModelsPage() {
                 {list.map((m) => (
                   <tr key={m.name} className="border-b border-line last:border-0">
                     <td className="px-[18px] py-3 t-code">{m.name}</td>
-                    <td className="px-3 t-body">{m.kind === "detector" ? "Detector (YOLO-World + SAM2)" : "Model chấm nhãn (QC)"}</td>
+                    <td className="px-3 t-body">{m.kind === "detector" ? "Detector (YOLO26L + SAM2)" : "Model chấm nhãn (QC)"}</td>
                     <td className="px-3 t-code text-ink-2">
                       {Object.entries(m.metrics).map(([k, v]) => `${k} ${typeof v === "number" ? fmtNum(v, 3) : String(v)}`).join(" · ") || "–"}
                     </td>

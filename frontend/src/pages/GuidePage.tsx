@@ -17,7 +17,7 @@ const WHERE_LABEL: Record<"web" | "cvat" | "kaggle", { text: string; tone: "acce
 const QUICK_START = [
   { step: "1. Nối CVAT", desc: "Đăng nhập CVAT (local hoặc online) hoặc dán access token – Backend tạo và kéo task trên đúng CVAT đó.", to: "/settings", cta: "Cài đặt CVAT" },
   { step: "2. Tạo batch", desc: "Chọn split có sẵn hoặc tải 4–50 ảnh .jpg/.png lên để Cổng A kiểm tra hợp lệ.", to: "/batches", cta: "Tới Batch" },
-  { step: "3. Chạy AI", desc: "Bấm Chạy AI để YOLO-World + Cổng B + SAM2 + Cổng C chia ảnh thành Đỏ / Vàng / Xanh.", to: "/batches", cta: "Xem Batch" },
+  { step: "3. Chạy AI", desc: "Bấm Chạy AI để YOLO26L + Cổng B + SAM2 + Cổng C chia ảnh thành Đỏ / Vàng / Xanh.", to: "/batches", cta: "Xem Batch" },
   { step: "4. Đẩy lên CVAT", desc: "Backend tự tạo task theo từng màu (và Baseline nếu là batch thí nghiệm) trong CVAT của bạn.", to: "/batches", cta: "Xem Batch" },
   { step: "5. Sửa Đỏ trước, rồi Vàng", desc: "Mở link CVAT từ web: sửa kỹ toàn bộ ảnh Đỏ, sau đó Vàng và mẫu Xanh (Cổng D).", to: "/review", cta: "Phân loại (Cổng C)" },
   { step: "6. Lấy kết quả & Đo", desc: "Kéo nhãn + log thao tác về để xem mIoU, clicks/object, time saved và AI vs nhãn cuối.", to: "/compare", cta: "Xem So sánh" },

@@ -191,7 +191,7 @@ function ImageTile({
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
-    <article className="card-hover group overflow-hidden rounded-xl border border-line bg-surface">
+    <article className="card-hover group overflow-hidden rounded-[14px] border border-line bg-surface">
       <Link to={`/review/images/${image.id}`} className="block">
         <div className="relative aspect-video overflow-hidden bg-[#151b2b]">
           {!loaded && !failed && <Skeleton className="absolute inset-0 rounded-none" />}

@@ -92,8 +92,23 @@ function StepResultPanel({
       return (
         <div className="flex flex-col gap-1.5 t-body text-ink">
           <p>
-            Cần duyệt <b>{fmtInt(g.D.required_images)}</b> ảnh ({g.C.sample.red} Đỏ + {g.C.sample.yellow} mẫu Vàng +{" "}
-            {g.C.sample.green} mẫu Xanh) · job: {g.D.jobs.accepted}/{g.D.jobs.total} đã acceptance.
+            Cần duyệt <b>{fmtInt(g.D.required_images)}</b> ảnh trên tổng{" "}
+            {fmtInt(g.C.counts.red + g.C.counts.yellow + g.C.counts.green)} ảnh:
+          </p>
+          <ul className="list-disc pl-5 flex flex-col gap-0.5">
+            <li>Đỏ: duyệt tất cả <b>{g.C.sample.red}</b> ảnh</li>
+            <li>
+              Vàng: lấy mẫu <b>{g.C.sample.yellow}</b> trong {g.C.counts.yellow} ảnh (khoảng{" "}
+              {Math.round((g.C.thresholds.sample_yellow ?? 0.2) * 100)}%, ít nhất 1 nếu nhóm có ảnh)
+            </li>
+            <li>
+              Xanh: lấy mẫu <b>{g.C.sample.green}</b> trong {g.C.counts.green} ảnh (khoảng{" "}
+              {Math.round((g.C.thresholds.sample_green ?? 0.05) * 100)}%, ít nhất 1 nếu nhóm có ảnh)
+            </li>
+          </ul>
+          <p className="text-ink-2">
+            Ảnh Vàng/Xanh không vào mẫu vẫn có trong task CVAT, chỉ không bắt buộc duyệt. Job CVAT đã duyệt xong:{" "}
+            {g.D.jobs.accepted}/{g.D.jobs.total}.
           </p>
           {reached(batch.status, "ai_done") && (
             <Link to={`/review?batch=${batch.id}&sample=true`} className="t-label text-accent-ink hover:underline self-start">
