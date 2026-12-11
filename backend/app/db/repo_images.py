@@ -80,6 +80,28 @@ def save_result(conn, image_id: int, qc: ImageQC, size: tuple[int, int], overlay
     )
 
 
+def ensure_min_sample(conn, batch_id: int) -> int:
+    """Cổng D: nhóm Vàng/Xanh (nhánh Pilot) có ảnh mà mẫu 20%/5% (chọn theo hash từng ảnh) ra 0 ảnh →
+    lấy 1 ảnh điểm QC thấp nhất (rủi ro nhất) của nhóm đó vào mẫu duyệt. Trả số ảnh được thêm."""
+    from app.db.repo_batches import PILOT_SQL
+
+    added = 0
+    for risk in ("yellow", "green"):
+        row = conn.execute(
+            f"""update images set in_review_sample = true
+                where id = (select i.id from images i join batches b on b.id = i.batch_id
+                            where i.batch_id = %s and i.valid and i.risk = %s and {PILOT_SQL}
+                              and not exists (select 1 from images i2 join batches b2 on b2.id = i2.batch_id
+                                              where i2.batch_id = %s and i2.risk = %s and i2.in_review_sample
+                                                and (not b2.baseline or i2.half is distinct from b2.baseline_half))
+                            order by i.qc_score asc nulls first, i.id limit 1)
+                returning id""",
+            (batch_id, risk, batch_id, risk),
+        ).fetchone()
+        added += 1 if row else 0
+    return added
+
+
 def save_error(conn, image_id: int, msg: str) -> None:
     conn.execute("update images set error = %s where id = %s", (msg[:500], image_id))
 

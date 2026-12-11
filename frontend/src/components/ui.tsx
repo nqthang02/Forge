@@ -107,7 +107,7 @@ export function Card({
 }) {
   return (
     <section
-      className={`rounded-xl border border-line bg-surface px-5 pb-5 pt-[18px] ${hoverable ? "card-hover" : ""} ${className}`}
+      className={`rounded-[14px] border border-line bg-surface px-5 pb-5 pt-[18px] ${hoverable ? "card-hover" : ""} ${className}`}
     >
       {(title || aside) && (
         <header className="mb-3.5 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -191,7 +191,7 @@ export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
 
 export function SkeletonStatStrip({ count = 4 }: { count?: number }) {
   return (
-    <div className="flex divide-x divide-line overflow-hidden rounded-xl border border-line bg-surface">
+    <div className="flex divide-x divide-line overflow-hidden rounded-[14px] border border-line bg-surface shadow-card">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="flex flex-1 flex-col gap-2 px-5 py-4">
           <Skeleton className="h-3 w-20" />
@@ -205,7 +205,7 @@ export function SkeletonStatStrip({ count = 4 }: { count?: number }) {
 
 export function SkeletonCard({ rows = 3 }: { rows?: number }) {
   return (
-    <div className="rounded-xl border border-line bg-surface px-5 py-4">
+    <div className="rounded-[14px] border border-line bg-surface shadow-card px-5 py-4">
       <Skeleton className="mb-4 h-4 w-40" />
       <div className="flex flex-col gap-2.5">
         {Array.from({ length: rows }).map((_, i) => (
@@ -220,7 +220,7 @@ export function SkeletonGrid({ count = 6 }: { count?: number }) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="overflow-hidden rounded-xl border border-line bg-surface">
+        <div key={i} className="overflow-hidden rounded-[14px] border border-line bg-surface shadow-card">
           <Skeleton className="aspect-video w-full rounded-none" />
           <div className="flex flex-col gap-2.5 p-3.5">
             <Skeleton className="h-4 w-3/4" />
@@ -275,10 +275,10 @@ export function StatCell({
     value
   );
   return (
-    <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 px-5 py-4">
+    <div className="relative flex min-w-0 flex-1 flex-col items-start gap-2 px-5 py-[18px]">
       <p className="t-small text-ink-2">{label}</p>
       <p className="flex items-baseline gap-2">
-        <span className="t-stat">{content}</span>
+        <span className="t-stat tabular-nums">{content}</span>
         {unit && <span className="t-small text-ink-3">{unit}</span>}
       </p>
       {delta}
@@ -288,13 +288,13 @@ export function StatCell({
 
 export function StatStrip({ children }: { children: ReactNode }) {
   return (
-    <div className="flex divide-x divide-line overflow-hidden rounded-xl border border-line bg-surface">{children}</div>
+    <div className="grid grid-cols-2 divide-line overflow-hidden rounded-[14px] border border-line bg-surface sm:flex sm:divide-x">{children}</div>
   );
 }
 
 // ---------- Form ----------
 export const inputClass =
-  "w-full rounded-lg border border-line-strong bg-surface px-3 py-2.5 t-body text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-2 focus:ring-accent-soft";
+  "w-full rounded-[10px] border border-line-strong bg-surface px-3 py-2.5 t-body text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-2 focus:ring-accent-soft";
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (

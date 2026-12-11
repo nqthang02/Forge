@@ -49,7 +49,7 @@ export const FLOW: FlowStep[] = [
     gates: ["B", "C"],
     where: "web",
     input: "Ảnh hợp lệ",
-    output: "YOLO-World tìm vật thể, Cổng B lọc box, SAM2 tạo mask, Cổng C chấm rủi ro Đỏ/Vàng/Xanh",
+    output: "YOLO26L tìm vật thể, Cổng B lọc box, SAM2 tạo mask, Cổng C chấm rủi ro Đỏ/Vàng/Xanh",
     page: "/review",
     inWeb: true,
   },

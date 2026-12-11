@@ -282,9 +282,9 @@ def connect_cvat(db):
     from app.db import repo_cvat_conn
     from app.security import encrypt_token
 
-    def _do(c, token: str | None = None) -> str:
+    def _do(c, token: str | None = None, url: str = "https://cvat.edufun.ai") -> str:
         token = token or f"tok-{c.user['id']}-abcdefgh"
-        repo_cvat_conn.upsert(db, c.user["id"], url="https://cvat.edufun.ai", token_enc=encrypt_token(token),
+        repo_cvat_conn.upsert(db, c.user["id"], url=url, token_enc=encrypt_token(token),
                               token_last4=token[-4:], cvat_user_id=c.user["id"], cvat_username=c.user["email"])
         return token
 

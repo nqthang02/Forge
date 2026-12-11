@@ -222,3 +222,49 @@ def test_import_failure_is_retried_without_duplicate_task(client, db, make_split
     pilot = [t for t in fake_cvat.tasks.values() if "pilot" in t.name]
     assert all(t.coco is not None for t in pilot)  # task cũ được import tiếp
     assert len(set(fake_cvat.names())) == len(fake_cvat.names())  # không tạo trùng
+
+
+# ---------- Đẩy lên CVAT ĐANG NỐI (local hay online) ----------
+LOCAL = "http://localhost:8080"
+
+
+def test_push_goes_to_connected_local_cvat(client, make_split, fake_on, pipeline_not_ready, fake_cvat, connect_cvat):
+    connect_cvat(client, url=LOCAL)
+    bid = _batch(client, make_split)
+    assert client.post(f"/batches/{bid}/cvat/push").json()["status"] == "in_cvat"
+    tasks = client.get(f"/batches/{bid}").json()["cvat_tasks"]
+    assert tasks and all(t["url"].startswith(f"{LOCAL}/tasks/") for t in tasks)
+
+
+def test_push_after_switching_server_recreates_tasks(client, db, make_split, fake_on, pipeline_not_ready, fake_cvat,
+                                                     connect_cvat):
+    connect_cvat(client)  # cvat.edufun.ai
+    bid = _batch(client, make_split)
+    fake_cvat.fail_on = {"lo1_baseline"}
+    assert client.post(f"/batches/{bid}/cvat/push").status_code == 502  # đẩy dở trên server online
+    fake_cvat.fail_on = set()
+    connect_cvat(client, token="tok-local-abcdefgh", url=LOCAL)  # đổi sang CVAT local
+    assert client.post(f"/batches/{bid}/cvat/push").json()["status"] == "in_cvat"
+    rows = db.execute("select url from cvat_tasks where batch_id = %s", (bid,)).fetchall()
+    assert rows and all(r["url"].startswith(f"{LOCAL}/tasks/") for r in rows)  # không giữ task của server cũ
+
+
+def test_push_missing_image_files_409_before_cvat(client, db, make_split, fake_on, pipeline_not_ready, fake_cvat,
+                                                  connect_cvat):
+    from app.services import storage
+    connect_cvat(client, url=LOCAL)
+    bid = _batch(client, make_split)
+    storage.from_db(_imgs(db, bid)[0]["path"]).unlink()  # ảnh nằm trên máy khác
+    r = client.post(f"/batches/{bid}/cvat/push")
+    assert r.status_code == 409 and "không có 1 file ảnh" in r.json()["detail"]
+    assert fake_cvat.tasks == {} and client.get(f"/batches/{bid}").json()["status"] == "ai_done"
+
+
+def test_pull_from_other_server_409(client, make_split, fake_on, pipeline_not_ready, fake_cvat, connect_cvat):
+    connect_cvat(client)
+    bid = _batch(client, make_split)
+    assert client.post(f"/batches/{bid}/cvat/push").json()["status"] == "in_cvat"
+    connect_cvat(client, token="tok-local-abcdefgh", url=LOCAL)
+    r = client.post(f"/batches/{bid}/cvat/pull")
+    assert r.status_code == 409 and "https://cvat.edufun.ai" in r.json()["detail"] and LOCAL in r.json()["detail"]
+    assert client.get(f"/batches/{bid}").status_code == 200  # trang batch không hỏng khi đổi server

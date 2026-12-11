@@ -132,6 +132,8 @@
   --shadow-sm: var(--shadow-sm);
   --shadow-md: var(--shadow-md);
   --shadow-accent: var(--shadow-accent);
+  --shadow-card: var(--shadow-sm);
+  --shadow-pop: var(--shadow-md);
 }
 
 /* Thang 9 kiểu chữ Mercury / tiếng Việt (@utility t-*) */

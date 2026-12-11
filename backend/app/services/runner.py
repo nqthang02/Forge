@@ -69,6 +69,7 @@ def run_batch(batch_id: int) -> None:
         if ok == 0 and batch["progress_total"] > 0:
             states.set_status(conn, batch_id, "failed", "Mọi ảnh đều lỗi khi chạy AI – xem images.error")
         else:
+            repo_images.ensure_min_sample(conn, batch_id)  # mỗi nhóm Vàng/Xanh có ảnh → ít nhất 1 mẫu
             states.set_status(conn, batch_id, "ai_done")
         conn.commit()
 

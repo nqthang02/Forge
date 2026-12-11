@@ -5,12 +5,11 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import * as m from "motion/react-m";
 import { useBatches, useLogout, useMe } from "../api/hooks";
 import type { CvatStatus } from "../api/types";
-import mark from "../assets/mark.svg";
 import { DUR, EASE_OUT } from "../lib/motion";
 import { Icon, type IconName } from "./Icon";
 import { PageTransition } from "./motion";
 import { TextLink } from "./TextLink";
-import { Segmented, SkeletonPage } from "./ui";
+import { SkeletonPage } from "./ui";
 
 function useScrolled(threshold = 4): boolean {
   const [scrolled, setScrolled] = useState(
@@ -46,15 +45,28 @@ function ThemeToggle() {
     localStorage.setItem("m26-theme", next);
     setTheme(next);
   };
+  const opts: { value: Theme; label: string; icon: IconName }[] = [
+    { value: "light", label: "Sáng", icon: "sun" },
+    { value: "dark", label: "Tối", icon: "moon" },
+  ];
   return (
-    <Segmented
-      value={theme}
-      onChange={change}
-      options={[
-        { value: "light", label: "Sáng", icon: "sun" },
-        { value: "dark", label: "Tối", icon: "moon" },
-      ]}
-    />
+    <div className="flex gap-0.5 rounded-[10px] bg-surface-2 p-[3px]" role="radiogroup" aria-label="Giao diện">
+      {opts.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={theme === o.value}
+          onClick={() => change(o.value)}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-[8px] py-1.5 t-small font-medium transition ${
+            theme === o.value ? "bg-surface text-ink shadow-card" : "text-ink-3 hover:text-ink-2"
+          }`}
+        >
+          <Icon name={o.icon} size={14} />
+          {o.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -68,14 +80,25 @@ function CvatCard({ cvat }: { cvat: CvatStatus }) {
   return (
     <Link
       to="/settings"
-      className="flex flex-col gap-[3px] rounded-[10px] border border-line bg-sunken px-3 py-2.5 hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      className="flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 transition hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
-      <span className="flex items-center gap-2 t-label">
-        <span className={`size-2 rounded-full ${dot}`} />
-        {title}
+      <span className={`size-2 shrink-0 rounded-full ${dot}`} />
+      <span className="flex min-w-0 flex-col">
+        <span className="t-small font-medium text-ink">{title}</span>
+        <span className="truncate t-small text-ink-3">{sub}</span>
       </span>
-      <span className="truncate t-small text-ink-3">{sub}</span>
     </Link>
+  );
+}
+
+/** Logo: ba chấm Đỏ/Vàng/Xanh – cũng là ba luồng của Cổng C. */
+function Mark() {
+  return (
+    <span className="flex h-8 w-8 items-center justify-center gap-[3px] rounded-[9px] bg-ink">
+      <span className="size-[5px] rounded-full bg-red" />
+      <span className="size-[5px] rounded-full bg-yellow" />
+      <span className="size-[5px] rounded-full bg-green" />
+    </span>
   );
 }
 
@@ -83,59 +106,60 @@ function Sidebar() {
   const me = useMe().data;
   const batchCount = useBatches().data?.length;
   return (
-    <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-0.5 border-r border-line bg-surface px-3.5 pb-4 pt-[18px]">
+    <aside className="sticky top-0 flex h-screen w-[232px] shrink-0 flex-col px-3 pb-3 pt-5">
       <Link
         to="/"
-        className="flex items-center gap-2.5 rounded-lg pb-[22px] pl-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="mb-7 flex items-center gap-2.5 rounded-lg px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <img src={mark} alt="" width={30} height={30} />
+        <Mark />
         <span className="flex flex-col">
-          <span className="t-title">Labelpilot</span>
-          <span className="t-small text-ink-3">M26 · SAM2 · BDD100K</span>
+          <span className="t-h3 leading-5">Labelpilot</span>
+          <span className="t-small text-ink-3">SAM2 · BDD100K</span>
         </span>
       </Link>
-      <p className="pb-1.5 pl-2.5 t-small text-ink-3">Luồng làm việc</p>
-      {NAV.map(({ to, label, icon }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={to === "/"}
-          className={({ isActive }) =>
-            `group relative flex items-center gap-2.5 rounded-lg py-2 pl-2.5 pr-2 t-body transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-              isActive ? "font-medium text-accent-ink" : "text-ink hover:bg-sunken"
-            }`
-          }
-        >
-          {({ isActive }) => (
-            <>
-              {isActive && (
-                <m.span
-                  layoutId="nav-active"
-                  aria-hidden="true"
-                  transition={{ duration: DUR.base, ease: EASE_OUT }}
-                  className="pointer-events-none absolute inset-0 rounded-lg bg-accent-soft"
+      <nav className="flex flex-col gap-0.5" aria-label="Điều hướng chính">
+        {NAV.map(({ to, label, icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === "/"}
+            className={({ isActive }) =>
+              `group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 t-body transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                isActive ? "font-medium text-accent-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink"
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                {isActive && (
+                  <m.span
+                    layoutId="nav-active"
+                    aria-hidden="true"
+                    transition={{ duration: DUR.base, ease: EASE_OUT }}
+                    className="pointer-events-none absolute inset-0 rounded-lg bg-accent-soft"
+                  />
+                )}
+                <Icon
+                  name={icon}
+                  size={16}
+                  className={`relative z-10 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none ${
+                    isActive ? "text-accent" : "text-ink-3"
+                  }`}
                 />
-              )}
-              <Icon
-                name={icon}
-                size={18}
-                className={`relative z-10 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none ${
-                  isActive ? "" : "text-ink-2"
-                }`}
-              />
-              <span className="relative z-10 flex-1">{label}</span>
-              {to === "/batches" && batchCount !== undefined && (
-                <span className="relative z-10 rounded-[5px] bg-surface-2 px-1.5 py-px t-caption text-ink-2">
-                  {batchCount}
-                </span>
-              )}
-            </>
-          )}
-        </NavLink>
-      ))}
+                <span className="relative z-10 flex-1">{label}</span>
+                {to === "/batches" && batchCount !== undefined && (
+                  <span className="relative z-10 t-small tabular-nums text-ink-3">
+                    {batchCount}
+                  </span>
+                )}
+              </>
+            )}
+          </NavLink>
+        ))}
+      </nav>
       <div className="flex-1" />
       {me && <CvatCard cvat={me.cvat} />}
-      <div className="h-2.5" />
+      <div className="h-2" />
       <ThemeToggle />
     </aside>
   );
@@ -149,9 +173,10 @@ export function AppLayout() {
   }, [location.pathname]);
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen bg-bg">
       <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* Nội dung đặt trên một "tấm" trắng bo góc, tách khỏi khung xám. */}
+      <div className="my-2 mr-2 flex min-w-0 flex-1 flex-col rounded-2xl border border-line bg-surface">
         <PageTransition routeKey={location.pathname} className="flex min-w-0 flex-1 flex-col">
           <Suspense fallback={<SkeletonPage />}>
             <Outlet />
@@ -210,7 +235,7 @@ export function Page({ crumbs, title, subtitle, actions, helpAnchor, children }:
     <>
       <header
         data-scrolled={scrolled ? "true" : "false"}
-        className={`sticky top-0 z-30 flex min-h-[61px] items-center gap-2 border-b border-line px-8 py-3 transition-[box-shadow,background-color] duration-180 ${
+        className={`sticky top-0 z-30 flex min-h-[56px] items-center gap-2 rounded-t-2xl border-b border-line px-8 py-2.5 transition-[box-shadow,background-color] duration-180 ${
           scrolled ? "bg-surface/90 shadow-sm backdrop-blur-sm" : "bg-surface"
         }`}
       >
@@ -230,7 +255,7 @@ export function Page({ crumbs, title, subtitle, actions, helpAnchor, children }:
         </nav>
         <UserMenu />
       </header>
-      <main className="flex flex-1 flex-col gap-5 px-8 pb-7 pt-6">
+      <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-8 pb-12 pt-8">
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <div className="flex items-center gap-2.5">
@@ -244,7 +269,7 @@ export function Page({ crumbs, title, subtitle, actions, helpAnchor, children }:
                 <Icon name="help" size={15} />
               </Link>
             </div>
-            {subtitle && <p className="t-body text-ink-2">{subtitle}</p>}
+            {subtitle && <p className="max-w-[72ch] t-body text-ink-2">{subtitle}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>

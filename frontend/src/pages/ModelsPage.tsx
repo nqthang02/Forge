@@ -53,7 +53,7 @@ export function ModelsPage() {
                   {list.map((m) => (
                     <tr key={m.name} className="anim-fade-up row-hover border-b border-line last:border-0">
                       <td className="px-[18px] py-3 t-code">{m.name}</td>
-                      <td className="px-3 t-body">{m.kind === "detector" ? "Detector (YOLO-World + SAM2)" : "Model chấm nhãn (QC)"}</td>
+                      <td className="px-3 t-body">{m.kind === "detector" ? "Detector (YOLO26L + SAM2)" : "Model chấm nhãn (QC)"}</td>
                       <td className="px-3 t-code text-ink-2">
                         {Object.entries(m.metrics).map(([k, v]) => `${k} ${typeof v === "number" ? fmtNum(v, 3) : String(v)}`).join(" · ") || "–"}
                       </td>

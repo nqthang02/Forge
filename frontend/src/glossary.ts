@@ -23,8 +23,8 @@ export const GLOSSARY: Record<string, GlossaryItem> = {
   },
   det: {
     term: "det",
-    label: "Điểm det (YOLO-World)",
-    summary: "Độ tự tin của bộ phát hiện YOLO-World khi tìm thấy bounding box ban đầu.",
+    label: "Điểm det (YOLO26L)",
+    summary: "Độ tự tin của bộ phát hiện YOLO26L khi tìm thấy bounding box ban đầu.",
   },
   sam: {
     term: "SAM",
