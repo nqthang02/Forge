@@ -65,6 +65,24 @@ export interface BatchSummary {
   image_count: number;
   risk_counts: RiskCounts;
   created_at: string;
+  /** 12/12: batch thí nghiệm (có nhánh Baseline vẽ tay) + nửa Baseline. */
+  baseline?: boolean;
+  baseline_half?: Half | null;
+  /** 12/12: số ảnh người phải xem (Đỏ + mẫu Vàng/Xanh của nhánh Pilot), Backend đếm đúng. */
+  review_count?: number | null;
+}
+
+/** GET /metrics/history (#30): mỗi batch đã đo một điểm, cũ → mới – sparkline thẻ KPI trang Tổng quan. */
+export interface MetricsHistoryPoint {
+  batch_id: number;
+  name: string;
+  measured_at: string;
+  baseline: boolean;
+  time_saved_pct: number | null;
+  miou_pilot: number | null;
+  clicks_per_object_pilot: number | null;
+  seconds_per_object_pilot: number | null;
+  review_share: number | null;
 }
 
 export interface BatchDetail extends BatchSummary {

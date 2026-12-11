@@ -1,6 +1,6 @@
 // Khung chung (FR-F01): Sidebar v3 bên trái, TopBar có breadcrumb + người dùng, vùng nội dung.
 import { BackToTop } from "./lucian/BackToTop";
-import { Fragment, Suspense, useEffect, useState, type ReactNode } from "react";
+import { createContext, Fragment, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import * as m from "motion/react-m";
 import { useBatches, useLogout, useMe } from "../api/hooks";
@@ -102,11 +102,14 @@ function Mark() {
   );
 }
 
-function Sidebar() {
+/** Mở/đóng ngăn kéo điều hướng ở màn < LG (kế hoạch tổng thể 12/12 G-13, plan 11/12 mục 5.1). */
+const DrawerContext = createContext<{ open: () => void }>({ open: () => {} });
+
+function Sidebar({ className = "", onNavigate }: { className?: string; onNavigate?: () => void }) {
   const me = useMe().data;
   const batchCount = useBatches().data?.length;
   return (
-    <aside className="sticky top-0 flex h-screen w-[232px] shrink-0 flex-col px-3 pb-3 pt-5">
+    <aside className={`flex h-dvh w-[232px] shrink-0 flex-col overflow-y-auto px-3 pb-3 pt-5 ${className}`} onClick={(e) => onNavigate && (e.target as Element).closest("a") && onNavigate()}>
       <Link
         to="/"
         className="mb-7 flex items-center gap-2.5 rounded-lg px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -167,16 +170,39 @@ function Sidebar() {
 
 export function AppLayout() {
   const location = useLocation();
+  const [drawer, setDrawer] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    setDrawer(false);
   }, [location.pathname]);
 
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [drawer]);
+
   return (
+    <DrawerContext.Provider value={{ open: () => setDrawer(true) }}>
     <div className="flex min-h-screen bg-bg">
-      <Sidebar />
-      {/* Nội dung đặt trên một "tấm" trắng bo góc, tách khỏi khung xám. */}
-      <div className="my-2 mr-2 flex min-w-0 flex-1 flex-col rounded-2xl border border-line bg-surface">
+      <Sidebar className="sticky top-0 max-lg:hidden" />
+      {drawer && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Điều hướng">
+          <button type="button" aria-label="Đóng điều hướng" className="anim-fade-up absolute inset-0 bg-ink/40" onClick={() => setDrawer(false)} />
+          <div className="drawer-in relative h-full w-[260px] max-w-[85vw] border-r border-line bg-bg shadow-md">
+            <Sidebar className="w-full" onNavigate={() => setDrawer(false)} />
+          </div>
+        </div>
+      )}
+      {/* Nội dung đặt trên một "tấm" trắng bo góc, tách khỏi khung xám (màn < LG: tràn hết bề ngang). */}
+      <div className="flex min-w-0 flex-1 flex-col bg-surface lg:my-2 lg:mr-2 lg:rounded-2xl lg:border lg:border-line">
         <PageTransition routeKey={location.pathname} className="flex min-w-0 flex-1 flex-col">
           <Suspense fallback={<SkeletonPage />}>
             <Outlet />
@@ -185,6 +211,25 @@ export function AppLayout() {
       </div>
       <BackToTop />
     </div>
+    </DrawerContext.Provider>
+  );
+}
+
+function MenuButton() {
+  const { open } = useContext(DrawerContext);
+  return (
+    <button
+      type="button"
+      aria-label="Mở điều hướng"
+      onClick={open}
+      className="-ml-1.5 grid size-9 shrink-0 place-items-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden"
+    >
+      <span aria-hidden className="flex w-[18px] flex-col gap-[4px]">
+        <span className="h-0.5 rounded bg-current" />
+        <span className="h-0.5 rounded bg-current" />
+        <span className="h-0.5 rounded bg-current" />
+      </span>
+    </button>
   );
 }
 
@@ -194,17 +239,17 @@ function UserMenu() {
   const navigate = useNavigate();
   if (!me) return null;
   return (
-    <div className="flex items-center gap-3">
-      <span className="grid size-8 place-items-center rounded-full bg-accent-soft t-label text-accent-ink">
+    <div className="flex shrink-0 items-center gap-3">
+      <span title={me.email} className="grid size-8 place-items-center rounded-full bg-accent-soft t-label text-accent-ink">
         {(me.display_name || me.email).charAt(0).toUpperCase()}
       </span>
-      <span className="flex flex-col">
+      <span className="flex max-w-[14rem] flex-col max-md:hidden [&>span]:truncate">
         <span className="t-label">{me.display_name || me.email}</span>
         <span className="t-small text-ink-3">{me.email}</span>
       </span>
       <button
         type="button"
-        className="ml-2 rounded-lg px-2.5 py-1.5 t-label text-ink-2 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="rounded-lg px-2.5 py-1.5 t-label text-ink-2 md:ml-2 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         disabled={logout.isPending}
         onClick={() => logout.mutate(undefined, { onSuccess: () => navigate("/login") })}
       >
@@ -235,18 +280,19 @@ export function Page({ crumbs, title, subtitle, actions, helpAnchor, children }:
     <>
       <header
         data-scrolled={scrolled ? "true" : "false"}
-        className={`sticky top-0 z-30 flex min-h-[56px] items-center gap-2 rounded-t-2xl border-b border-line px-8 py-2.5 transition-[box-shadow,background-color] duration-180 ${
+        className={`sticky top-0 z-30 flex min-h-[56px] items-center gap-2 border-b border-line px-4 py-2.5 sm:px-6 lg:rounded-t-2xl lg:px-8 transition-[box-shadow,background-color] duration-180 ${
           scrolled ? "bg-surface/90 shadow-sm backdrop-blur-sm" : "bg-surface"
         }`}
       >
-        <nav className="flex flex-1 items-center gap-2 t-small text-ink-2" aria-label="Breadcrumb">
+        <MenuButton />
+        <nav className="flex min-w-0 flex-1 items-center gap-2 t-small text-ink-2" aria-label="Breadcrumb">
           {[{ label: "Labelpilot", to: "/" }, ...crumbs].map((c, i, all) => (
             <Fragment key={i}>
-              {i > 0 && <span className="text-ink-3">/</span>}
+              {i > 0 && <span className={`text-ink-3 ${i < all.length - 1 ? "max-sm:hidden" : ""}`}>/</span>}
               {i === all.length - 1 || !c.to ? (
-                <span className="t-label text-ink">{c.label}</span>
+                <span className="min-w-0 truncate t-label text-ink" title={c.label}>{c.label}</span>
               ) : (
-                <TextLink to={c.to} effect="center" className="transition-colors hover:text-ink">
+                <TextLink to={c.to} effect="center" className={`max-w-[16ch] shrink-0 truncate transition-colors hover:text-ink ${i < all.length - 2 ? "max-sm:hidden" : ""}`}>
                   {c.label}
                 </TextLink>
               )}
@@ -255,11 +301,11 @@ export function Page({ crumbs, title, subtitle, actions, helpAnchor, children }:
         </nav>
         <UserMenu />
       </header>
-      <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-8 pb-12 pt-8">
+      <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-4 pb-12 pt-6 sm:px-6 lg:px-8 lg:pt-8">
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <div className="flex items-center gap-2.5">
-              <h1 className="t-display truncate">{title}</h1>
+              <h1 className="t-display line-clamp-2 min-w-0 [overflow-wrap:anywhere]" title={typeof title === "string" ? title : undefined}>{title}</h1>
               <Link
                 to={helpAnchor ? `/guide#${helpAnchor}` : "/guide"}
                 title="Xem hướng dẫn bước này"
@@ -271,7 +317,7 @@ export function Page({ crumbs, title, subtitle, actions, helpAnchor, children }:
             </div>
             {subtitle && <p className="max-w-[72ch] t-body text-ink-2">{subtitle}</p>}
           </div>
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1">{actions}</div>}
         </div>
         {children}
       </main>

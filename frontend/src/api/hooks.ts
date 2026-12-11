@@ -18,6 +18,7 @@ import type {
   ImagePage,
   InvalidImage,
   Kind,
+  MetricsHistoryPoint,
   ModelVersion,
   PerImageRow,
   Preflight,
@@ -32,6 +33,7 @@ export const keys = {
   health: ["health"] as const,
   me: ["me"] as const,
   batches: ["batches"] as const,
+  history: ["metrics-history"] as const,
   batch: (id: number) => ["batch", id] as const,
   gates: (id: number) => ["gates", id] as const,
   invalid: (id: number) => ["invalid", id] as const,
@@ -168,6 +170,7 @@ function useRefreshBatch() {
       qc.invalidateQueries({ queryKey: keys.batch(id) }),
       qc.invalidateQueries({ queryKey: keys.gates(id) }),
       qc.invalidateQueries({ queryKey: keys.batches }),
+      qc.invalidateQueries({ queryKey: keys.history }),
       qc.invalidateQueries({ queryKey: keys.preflight(id) }),
       qc.invalidateQueries({ queryKey: keys.compare(id) }),
       qc.invalidateQueries({ queryKey: keys.perImage(id) }),
@@ -318,5 +321,21 @@ export const useExperimentReport = (name: string | null | undefined) =>
 
 /** Link tải CSV số liệu theo ảnh (cookie phiên đi kèm vì cùng site). */
 export const perImageCsvUrl = (batchId: number) => `${API_URL}/metrics/per_image.csv?batch_id=${batchId}`;
+
+/** Chuỗi số đo theo batch (#30). API chưa có (Backend cũ) → mảng rỗng, trang vẫn chạy. */
+export const useMetricsHistory = (enabled = true) =>
+  useQuery({
+    queryKey: keys.history,
+    queryFn: async () => {
+      try {
+        return await api<MetricsHistoryPoint[]>("/metrics/history?limit=20");
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return [];
+        throw e;
+      }
+    },
+    enabled,
+    staleTime: 30_000,
+  });
 
 export const useModels = () => useQuery({ queryKey: keys.models, queryFn: () => api<ModelVersion[]>("/models") });

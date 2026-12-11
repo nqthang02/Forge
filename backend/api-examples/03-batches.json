@@ -2,7 +2,7 @@
   "method": "GET",
   "path": "/batches",
   "request": null,
-  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Mới nhất trước",
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Mới nhất trước. 12/12: baseline + baseline_half (batch thí nghiệm), review_count = ảnh người phải xem (mọi ảnh Đỏ + mẫu Vàng/Xanh của nhánh Pilot; toàn bộ Xanh khi đã báo động Xanh)",
   "response": [
     {
       "id": 3,
@@ -15,7 +15,10 @@
         "yellow": 20,
         "green": 16
       },
-      "created_at": "2026-12-08T09:00:00Z"
+      "created_at": "2026-12-08T09:00:00Z",
+      "baseline": true,
+      "baseline_half": "H1",
+      "review_count": 8
     },
     {
       "id": 2,
@@ -28,7 +31,10 @@
         "yellow": 4,
         "green": 3
       },
-      "created_at": "2026-12-07T14:30:00Z"
+      "created_at": "2026-12-07T14:30:00Z",
+      "baseline": false,
+      "baseline_half": null,
+      "review_count": 5
     }
   ]
 }

@@ -1,0 +1,62 @@
+/* Màn Đăng nhập / Đăng ký (kế hoạch tổng thể 12/12, Phần C): nền tối có 3 quầng màu trôi chậm + thẻ kính.
+ * Quầng dùng radial-gradient đã mờ sẵn (không filter:blur động) cho nhẹ máy CPU. Màu đều lấy từ token. */
+.auth-scene { position: relative; min-height: 100dvh; overflow: hidden; background: var(--bg); color: var(--ink); isolation: isolate; }
+.auth-blob { position: absolute; z-index: -1; width: 60vmax; height: 60vmax; border-radius: 50%; pointer-events: none; will-change: transform;
+  opacity: 0; animation: authBlobIn 900ms var(--ease-out) forwards, authDrift var(--drift, 36s) ease-in-out infinite alternate; }
+.auth-blob.b1 { left: -14vmax; top: -20vmax; --drift: 34s;
+  background: radial-gradient(closest-side, color-mix(in srgb, color-mix(in srgb, var(--accent) 55%, var(--red)) 62%, transparent), transparent 72%); }
+.auth-blob.b2 { left: -6vmax; bottom: -24vmax; --drift: 40s; animation-delay: 120ms, -8s;
+  background: radial-gradient(closest-side, color-mix(in srgb, color-mix(in srgb, var(--red) 70%, var(--accent)) 48%, transparent), transparent 72%); }
+.auth-blob.b3 { right: -20vmax; bottom: -24vmax; --drift: 38s; animation-delay: 240ms, -15s;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--green) 30%, color-mix(in srgb, var(--accent) 40%, transparent)), transparent 70%); }
+.auth-follow { transform: translate3d(var(--fx, 0px), var(--fy, 0px), 0); transition: transform 1.2s var(--ease-out); }
+@keyframes authBlobIn { to { opacity: 1; } }
+@keyframes authDrift {
+  0% { translate: 0 0; scale: 1; }
+  50% { translate: 4vmax 3vmax; scale: 1.06; }
+  100% { translate: -3vmax 5vmax; scale: .96; }
+}
+
+.auth-card { position: relative; width: min(440px, 100%); border-radius: 24px; padding: 44px 40px 36px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border-strong) 70%, transparent);
+  box-shadow: var(--shadow-md), 0 30px 80px -30px color-mix(in srgb, black 60%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%);
+  animation: authCardIn 320ms var(--ease-out) both 80ms; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .auth-card { background: color-mix(in srgb, var(--surface) 96%, transparent); }
+}
+@keyframes authCardIn { from { opacity: 0; transform: translateY(8px) scale(.99); } }
+.auth-card.is-shake { animation: authShake 420ms cubic-bezier(.36, .07, .19, .97); }
+@keyframes authShake {
+  10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); }
+}
+@media (max-width: 479px) { .auth-card { padding: 32px 22px 26px; border-radius: 20px; } }
+
+.auth-input { width: 100%; height: 48px; border-radius: 12px; padding: 0 16px; font: inherit; font-size: 15px; color: var(--ink);
+  background: color-mix(in srgb, var(--surface-2) 85%, transparent); border: 1px solid var(--border-strong);
+  transition: border-color 150ms, box-shadow 150ms, background-color 150ms; }
+.auth-input::placeholder { color: var(--ink-3); }
+.auth-input:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
+.auth-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.auth-input[aria-invalid="true"] { border-color: var(--red); }
+
+.auth-btn { position: relative; width: 100%; height: 48px; border: 0; border-radius: 12px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 650;
+  color: var(--bg); background: linear-gradient(100deg, color-mix(in srgb, var(--accent-ink) 30%, var(--ink)), var(--ink) 55%);
+  box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--ink) 60%, transparent);
+  transition: transform 120ms var(--ease-out), filter 150ms, opacity 150ms; }
+.auth-btn:hover { filter: brightness(1.04); }
+.auth-btn:active { transform: scale(.98); }
+.auth-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.auth-btn:disabled { cursor: not-allowed; opacity: .55; }
+.auth-btn .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; animation: authSpin .75s linear infinite; }
+@keyframes authSpin { to { rotate: 360deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-blob { animation: authBlobIn 1ms forwards; }
+  .auth-follow { transition: none; }
+  .auth-card, .auth-card.is-shake { animation: none; }
+  .auth-card.is-shake { box-shadow: 0 0 0 2px var(--red); }
+  .auth-btn .spin { animation-duration: 2s; }
+}

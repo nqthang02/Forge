@@ -4,13 +4,13 @@ from __future__ import annotations
 import csv
 import io
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from fastapi.responses import Response
 
 from app.auth import CurrentUser
 from app.db import repo_batches, repo_metrics
 from app.db.session import Conn
-from app.schemas import Compare, PerImageRow
+from app.schemas import Compare, MetricsHistoryPoint, PerImageRow
 from app.services import measure, states
 
 router = APIRouter(prefix="/metrics", tags=["metrics"])
@@ -19,6 +19,28 @@ router = APIRouter(prefix="/metrics", tags=["metrics"])
 @router.get("/compare", response_model=Compare)
 def compare(batch_id: int, user: CurrentUser, conn: Conn):
     return measure.compare(conn, repo_batches.get_owned(conn, batch_id, user["id"]))
+
+
+@router.get("/history", response_model=list[MetricsHistoryPoint])
+def history(user: CurrentUser, conn: Conn, limit: int = Query(20, ge=1, le=100)):
+    """Endpoint 30: số đo của các batch đã đo của người dùng, cũ → mới (đọc số đã lưu lúc Đo, không tính lại)."""
+    rows = conn.execute(
+        "select * from batches where user_id = %s and status = 'measured' order by id desc limit %s", (user["id"], limit)
+    ).fetchall()
+    counts = repo_batches._counts(conn, [r["id"] for r in rows]) if rows else {}
+    out = []
+    for b in reversed(rows):
+        c = measure.compare(conn, b)
+        p = c["branches"]["pilot"] or {}
+        k = counts.get(b["id"], repo_batches._ZERO)
+        pilot_imgs = int(k["p_red"] or 0) + int(k["p_yellow"] or 0) + int(k["p_green"] or 0)
+        out.append({
+            "batch_id": b["id"], "name": b["name"], "measured_at": c["measured_at"], "baseline": bool(b["baseline"]),
+            "time_saved_pct": c["time_saved_pct"], "miou_pilot": p.get("miou"),
+            "clicks_per_object_pilot": p.get("clicks_per_object"), "seconds_per_object_pilot": p.get("seconds_per_object"),
+            "review_share": round(repo_batches.review_count(conn, b["id"], k) / pilot_imgs, 3) if pilot_imgs else None,
+        })
+    return out
 
 
 @router.get("/per_image", response_model=list[PerImageRow])

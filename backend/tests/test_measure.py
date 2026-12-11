@@ -319,3 +319,24 @@ def test_per_image_rows_and_csv(ready, db, make_split):
     csv = ready.get(f"/metrics/per_image.csv?batch_id={bid}")
     assert csv.status_code == 200 and csv.text.startswith("\ufefffile_name,half,branch")
     assert len(csv.text.strip().splitlines()) == len(rows) + 1
+
+
+def test_metrics_history_and_summary_review_count(ready, db, make_split):
+    """12/12: GET /metrics/history (#30) – một điểm mỗi batch đã đo; GET /batches có baseline + review_count."""
+    c = ready
+    assert c.get("/metrics/history").json() == []
+    bid = _pushed(c, make_split)
+    _upload_numbers(c, db, bid)
+    c.post(f"/batches/{bid}/measure")
+    h = c.get("/metrics/history").json()
+    assert_matches_example(h, "30-metrics-history")
+    assert [p["batch_id"] for p in h] == [bid]
+    p = h[0]
+    assert p["baseline"] is True and p["time_saved_pct"] == pytest.approx(64.1, abs=0.05)
+    assert (p["miou_pilot"], p["clicks_per_object_pilot"], p["seconds_per_object_pilot"]) == (0.74, 6.1, 14.8)
+    assert 0 < p["review_share"] <= 1
+    s = next(x for x in c.get("/batches").json() if x["id"] == bid)
+    assert s["baseline"] is True and s["baseline_half"] in ("H1", "H2")
+    d = c.get(f"/batches/{bid}").json()  # chi tiết đã tính mẫu duyệt (kể cả khi báo động Xanh → duyệt mọi ảnh Xanh)
+    assert s["review_count"] == d["risk_counts_pilot"]["red"] + d["sample_counts"]["yellow"] + d["sample_counts"]["green"]
+    assert c.get("/metrics/history?limit=0").status_code == 422

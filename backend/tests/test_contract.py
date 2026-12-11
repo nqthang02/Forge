@@ -4,7 +4,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from app.schemas import (
     BatchCreate, BatchDetail, BatchSummary, Compare, CvatConnectIn, CvatStatusOut, CvatUrl, GatesOut, Health,
-    ImageDetail, ImagePage, InvalidImage, LoginIn, ManualTask, ModelOut, PerImageRow, PreflightOut, RegisterIn,
+    ImageDetail, ImagePage, InvalidImage, LoginIn, ManualTask, MetricsHistoryPoint, ModelOut, PerImageRow, PreflightOut, RegisterIn,
     StatusOut, UploadOut, UserOut,
 )
 from tests.helpers import EXAMPLES_DIR, assert_matches_example, keys_tree, load_example, load_file
@@ -35,6 +35,7 @@ SCHEMA_OF = {
     "27-batch-gates": GatesOut,
     "28-measure-preflight": PreflightOut,
     "29-metrics-per-image": list[PerImageRow],
+    "30-metrics-history": list[MetricsHistoryPoint],
 }
 
 
@@ -45,7 +46,7 @@ def test_example_validates(name, model):
 
 def test_28_files_exist():
     names = sorted(p.stem for p in EXAMPLES_DIR.glob("*.json"))
-    assert len(names) == 30 and names[0] == "00-error" and names[-1] == "29-metrics-per-image"
+    assert len(names) == 31 and names[0] == "00-error" and names[-1] == "30-metrics-history"
 
 
 def test_every_file_has_method_path_request_response():

@@ -1,5 +1,5 @@
 // Thành phần cơ bản theo hệ "Labelpilot v3" (Figma: Button v3, Chip v3, Field, StatCell).
-import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 import * as m from "motion/react-m";
 import type { Tone } from "../labels";
@@ -92,31 +92,126 @@ export function Chip({ tone = "neutral", dot = true, children }: { tone?: Tone; 
 }
 
 // ---------- Card ----------
+export interface CardMenuItem {
+  label: string;
+  onSelect?: () => void;
+  to?: string;
+}
+
+/** Thẻ chung. Header: tiêu đề + `aside` (1 nhãn/nút ngắn, tự xuống dòng khi chật) + nút ⋯ (`menu`).
+ *  `meta`: dòng phụ dưới tiêu đề cho dữ liệu dài. `divider`: vạch ngăn dưới header (thẻ biểu đồ).
+ *  `fill`: cao bằng ô lưới (các thẻ cùng hàng cao bằng nhau), thân thẻ giãn theo. */
 export function Card({
   title,
   aside,
+  meta,
+  menu,
+  divider = false,
+  fill = false,
   hoverable = false,
   className = "",
+  bodyClassName = "",
   children,
 }: {
   title?: ReactNode;
   aside?: ReactNode;
+  meta?: ReactNode;
+  menu?: CardMenuItem[];
+  divider?: boolean;
+  fill?: boolean;
   hoverable?: boolean;
   className?: string;
+  bodyClassName?: string;
   children: ReactNode;
 }) {
+  const hasHeader = Boolean(title || aside || menu?.length);
   return (
     <section
-      className={`rounded-[14px] border border-line bg-surface px-5 pb-5 pt-[18px] ${hoverable ? "card-hover" : ""} ${className}`}
+      className={`min-w-0 rounded-[14px] border border-line bg-surface ${fill ? "flex h-full flex-col" : ""} ${
+        hoverable ? "card-hover" : ""
+      } ${className}`}
     >
-      {(title || aside) && (
-        <header className="mb-3.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h2 className="min-w-[12rem] flex-1 t-h3">{title}</h2>
-          {aside && <div className="shrink-0">{aside}</div>}
+      {hasHeader && (
+        <header className={`flex items-start gap-3 px-5 pt-[18px] ${divider ? "border-b border-line pb-3.5" : "pb-3.5"}`}>
+          <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-1.5">
+            <div className="min-w-0 flex-1 basis-[12rem]">
+              <h2 className="t-h3 [overflow-wrap:anywhere]">{title}</h2>
+              {meta && <div className="mt-0.5 truncate t-small text-ink-3">{meta}</div>}
+            </div>
+            {aside && <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1">{aside}</div>}
+          </div>
+          {menu && menu.length > 0 && <CardMenu items={menu} />}
         </header>
       )}
-      {children}
+      <div className={`min-w-0 px-5 pb-5 ${hasHeader && divider ? "pt-4" : hasHeader ? "" : "pt-[18px]"} ${fill ? "flex flex-1 flex-col" : ""} ${bodyClassName}`}>
+        {children}
+      </div>
     </section>
+  );
+}
+
+function CardMenu({ items }: { items: CardMenuItem[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative -mr-1.5 -mt-1">
+      <button
+        type="button"
+        aria-label="Tuỳ chọn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className="grid size-8 place-items-center rounded-lg text-ink-2 transition hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        <span aria-hidden className="flex gap-[3px]">
+          <span className="size-1 rounded-full bg-current" />
+          <span className="size-1 rounded-full bg-current" />
+          <span className="size-1 rounded-full bg-current" />
+        </span>
+      </button>
+      {open && (
+        <div
+          id={id}
+          role="menu"
+          className="anim-pop absolute right-0 top-9 z-20 min-w-44 rounded-xl border border-line bg-surface p-1 shadow-md"
+        >
+          {items.map((it) =>
+            it.to ? (
+              <Link key={it.label} role="menuitem" to={it.to} onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 t-body hover:bg-surface-2">
+                {it.label}
+              </Link>
+            ) : (
+              <button
+                key={it.label}
+                role="menuitem"
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  it.onSelect?.();
+                }}
+                className="block w-full rounded-lg px-3 py-2 text-left t-body hover:bg-surface-2"
+              >
+                {it.label}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -330,7 +425,7 @@ export function Segmented<T extends string>({ value, options, onChange }: Segmen
             type="button"
             aria-pressed={active}
             onClick={() => onChange(o.value)}
-            className={`relative flex flex-1 items-center justify-center gap-1.5 rounded-[7px] py-1.5 t-label transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 ${
+            className={`relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 py-1.5 t-label transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 ${
               active ? "text-ink" : "text-ink-3 hover:text-ink"
             }`}
           >

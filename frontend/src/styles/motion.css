@@ -97,3 +97,8 @@
     transform: none;
   }
 }
+
+/* Ngăn kéo điều hướng < LG (12/12) */
+@keyframes m26DrawerIn { from { transform: translateX(-100%); } to { transform: none; } }
+.drawer-in { animation: m26DrawerIn var(--dur-slow) var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .drawer-in { animation: none; } }

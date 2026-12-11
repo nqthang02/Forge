@@ -51,12 +51,22 @@ export function ErrorPanel({ error, onRetry }: { error: Error; onRetry?: () => v
   );
 }
 
-/** Hiện loading/lỗi của một query; có dữ liệu thì vẽ `children(data)`. */
-export function QueryState<T>({ query, children }: { query: UseQueryResult<T>; children: (data: T) => ReactNode }) {
+/** Hiện loading/lỗi của một query; có dữ liệu thì vẽ `children(data)`.
+ *  Khung bọc mặc định `flex flex-col gap-6` để các khối con cách nhau đúng nhịp của trang (trước đây khung không có gap
+ *  nên các khối dính nhau). Trang cần lưới riêng thì truyền `className`. */
+export function QueryState<T>({
+  query,
+  children,
+  className = "flex flex-col gap-6",
+}: {
+  query: UseQueryResult<T>;
+  children: (data: T) => ReactNode;
+  className?: string;
+}) {
   if (query.isPending) return <LoadingPanel />;
   if (query.isError) return <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />;
   return (
-    <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.fast, ease: EASE_OUT }}>
+    <m.div className={className} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.fast, ease: EASE_OUT }}>
       {children(query.data)}
     </m.div>
   );

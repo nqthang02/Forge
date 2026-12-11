@@ -3,6 +3,8 @@
 @import "./styles/motion.css";
 @import "./styles/link-effects.css";
 @import "./styles/lucian/index.css";
+@import "./styles/charts.css";
+@import "./styles/auth.css";
 
 body {
   background: var(--bg);

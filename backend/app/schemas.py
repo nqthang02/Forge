@@ -84,6 +84,22 @@ class BatchSummary(BaseModel):
     image_count: int
     risk_counts: RiskCounts
     created_at: UtcDatetime
+    baseline: bool = False  # 12/12: batch thí nghiệm (có nhánh Baseline)
+    baseline_half: Literal["H1", "H2"] | None = None
+    review_count: int | None = None  # 12/12: ảnh người phải xem (Đỏ + mẫu Vàng/Xanh nhánh Pilot)
+
+
+class MetricsHistoryPoint(BaseModel):
+    """GET /metrics/history (#30): một điểm cho mỗi batch đã đo, cũ → mới (sparkline trang Tổng quan)."""
+    batch_id: int
+    name: str
+    measured_at: UtcDatetime
+    baseline: bool
+    time_saved_pct: float | None
+    miou_pilot: float | None
+    clicks_per_object_pilot: float | None
+    seconds_per_object_pilot: float | None
+    review_share: float | None
 
 
 class CvatServerInfo(BaseModel):

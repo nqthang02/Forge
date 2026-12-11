@@ -99,8 +99,16 @@ def list_summaries(conn, user_id: int) -> list[dict]:
             "image_count": c["image_count"],
             "risk_counts": {"red": c["red"], "yellow": c["yellow"], "green": c["green"]},
             "created_at": b["created_at"],
+            "baseline": b["baseline"], "baseline_half": b["baseline_half"],
+            "review_count": review_count(conn, b["id"], c),
         })
     return out
+
+
+def review_count(conn, batch_id: int, c: dict) -> int:
+    """Ảnh người phải xem ở nhánh Pilot: mọi ảnh Đỏ + mẫu Vàng + mẫu Xanh (toàn bộ Xanh khi đã báo động Xanh)."""
+    green = c["p_green"] if c["p_green"] and repo_metrics.escalated(conn, batch_id) else c["s_green"]
+    return int(c["p_red"] or 0) + int(c["s_yellow"] or 0) + int(green or 0)
 
 
 def gate_counts(conn, batch_id: int) -> dict:

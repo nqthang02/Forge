@@ -114,7 +114,7 @@ let cvat: CvatStatus = {
   verified_at: "2026-12-08T09:05:00Z",
 };
 const user = { id: 1, email: "an@vi.du", display_name: "An" };
-let nextId = 5;
+let nextId = 8;
 
 function makeBatch(id: number, name: string, status: Status, count: number, split: string | null, baseline: boolean): MockBatch {
   const b: MockBatch = {
@@ -142,6 +142,9 @@ function makeBatch(id: number, name: string, status: Status, count: number, spli
 }
 
 const batches: MockBatch[] = [
+  makeBatch(7, "lo-12-11", "ai_done", 36, null, false),
+  makeBatch(6, "exp02-B", "results_pulled", 50, "experiment", true),
+  makeBatch(5, "lo-12-09", "measured", 44, null, false),
   makeBatch(4, "lo-12-08", "validated", 40, null, false),
   makeBatch(3, "exp01", "measured", 50, "experiment", true),
   makeBatch(2, "lo-12-06", "in_cvat", 30, null, false),
@@ -195,6 +198,9 @@ function summary(b: MockBatch): BatchSummary {
     image_count: b.images.length,
     risk_counts: { red: count("red"), yellow: count("yellow"), green: count("green") },
     created_at: b.created_at,
+    baseline: b.baseline,
+    baseline_half: b.baseline_half,
+    review_count: aiImages(b, done).filter((i) => (!b.baseline || i.half !== b.baseline_half) && (i.risk === "red" || i.in_review_sample)).length,
   };
 }
 
@@ -620,12 +626,34 @@ const routes: Route[] = [
     return preflight(b);
   }],
   ["GET", /^\/metrics\/per_image$/, (_, __, q) => perImage(findBatch(q.get("batch_id") ?? 0))],
+  [
+    "GET",
+    /^\/metrics\/history$/,
+    () =>
+      batches
+        .filter((b) => b.status === "measured")
+        .sort((a, b) => a.id - b.id)
+        .map((b, k) => ({
+          batch_id: b.id,
+          name: b.name,
+          measured_at: b.created_at,
+          baseline: b.baseline,
+          time_saved_pct: 58 + k * 6,
+          miou_pilot: 0.71 + k * 0.03,
+          clicks_per_object_pilot: 7.2 - k * 1.1,
+          seconds_per_object_pilot: 16.5 - k * 1.7,
+          review_share: 0.36 - k * 0.04,
+        })),
+  ],
   ["GET", /^\/experiments\/(\w+)$/, ([name]) => EXPERIMENTS[name] ?? fail(404, `Chưa có ${name}`)],
   [
     "GET",
     /^\/models$/,
     () => [
       { name: "v0", kind: "detector", active: false, metrics: { miou: 0.529 } },
+      { name: "v1", kind: "detector", active: false, metrics: { miou: 0.571 } },
+      { name: "v4", kind: "detector", active: false, metrics: { miou: 0.603 } },
+      { name: "v6", kind: "detector", active: false, metrics: { miou: 0.631 } },
       { name: "v8", kind: "detector", active: true, metrics: { miou: 0.658 } },
       { name: "qc-8", kind: "qc", active: true, metrics: { auc: 0.79 } },
     ],
