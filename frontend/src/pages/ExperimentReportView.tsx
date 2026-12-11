@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import type { ExperimentReport, ExperimentSummary, Risk, Spread, Verdict } from "../api/types";
 import { RiskChip } from "../components/domain";
 import { InfoTip } from "../components/InfoTip";
+import { CountUp, Reveal } from "../components/motion";
 import { Card, Chip } from "../components/ui";
 import { RISK_LABEL } from "../labels";
 import { SERVER_MATCH, serverLabel } from "../lib/cvatServer";
@@ -25,13 +26,19 @@ export function ExperimentReportView({ rep, batchId }: { rep: ExperimentReport; 
     <div className="flex flex-col gap-5">
       <VerdictBanner rep={rep} />
       <KpiCards s={rep.pooled} />
-      <ByPersonCard rep={rep} />
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <Reveal>
+        <ByPersonCard rep={rep} />
+      </Reveal>
+      <Reveal className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <PairScatter rep={rep} />
         <SpreadCard rep={rep} />
-      </div>
-      <RiskCard rep={rep} batchId={batchId} />
-      <SourceCard rep={rep} />
+      </Reveal>
+      <Reveal>
+        <RiskCard rep={rep} batchId={batchId} />
+      </Reveal>
+      <Reveal>
+        <SourceCard rep={rep} />
+      </Reveal>
     </div>
   );
 }
@@ -136,7 +143,9 @@ function Kpi(props: {
       <p className="mt-1.5 flex items-baseline gap-2">
         <span className="t-code text-ink-3">{fmtNum(props.from, d)}{props.unit}</span>
         <span className="text-ink-3">→</span>
-        <span className="t-stat text-ink">{fmtNum(props.to, d)}{props.unit}</span>
+        <span className="t-stat text-ink">
+          <CountUp value={props.to} format={(n) => `${fmtNum(n, d)}${props.unit}`} />
+        </span>
         <span className={`ml-auto t-label ${props.change == null ? "text-ink-3" : good ? "text-green-ink" : "text-red-ink"}`}>
           {props.changeLabel ?? fmtSigned(props.change)}
         </span>

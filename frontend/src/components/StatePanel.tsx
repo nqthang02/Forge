@@ -1,6 +1,8 @@
 // Ba trạng thái dùng chung cho mọi trang: đang tải · chưa có dữ liệu · lỗi (Figma "StatePanel v3").
 import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
+import * as m from "motion/react-m";
+import { DUR, EASE_OUT } from "../lib/motion";
 import { Icon } from "./Icon";
 import { Button } from "./ui";
 
@@ -11,7 +13,7 @@ export function LoadingPanel({ text = "Đang tải dữ liệu…" }: { text?: s
     <div className={box} role="status">
       <div className="mb-4 flex w-64 flex-col items-center gap-3">
         {["w-48", "w-64", "w-40"].map((w) => (
-          <span key={w} className={`h-2 animate-pulse rounded-full bg-surface-2 ${w}`} />
+          <span key={w} className={`h-2 animate-pulse rounded-full bg-surface-2 motion-reduce:animate-none ${w}`} />
         ))}
       </div>
       <p className="t-h3">{text}</p>
@@ -53,5 +55,9 @@ export function ErrorPanel({ error, onRetry }: { error: Error; onRetry?: () => v
 export function QueryState<T>({ query, children }: { query: UseQueryResult<T>; children: (data: T) => ReactNode }) {
   if (query.isPending) return <LoadingPanel />;
   if (query.isError) return <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />;
-  return <>{children(query.data)}</>;
+  return (
+    <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.fast, ease: EASE_OUT }}>
+      {children(query.data)}
+    </m.div>
+  );
 }

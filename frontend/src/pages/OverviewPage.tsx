@@ -5,6 +5,7 @@ import type { BatchSummary, Compare, Status } from "../api/types";
 import { InfoTip } from "../components/InfoTip";
 import { RiskMix, StatusChip } from "../components/domain";
 import { Page } from "../components/Layout";
+import { Reveal, Stagger } from "../components/motion";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
 import { ButtonLink, Card, Chip, StatCell, StatStrip } from "../components/ui";
 import { CURRENT_WEB_STEP, WEB_STEPS, stepLabelWithGate } from "../flow";
@@ -43,10 +44,10 @@ export function OverviewPage() {
           ) : (
             <>
               <Kpis batches={list} compare={compare.data} />
-              <div className="flex flex-col items-start gap-5 lg:flex-row">
+              <Reveal className="flex flex-col items-start gap-5 lg:flex-row">
                 <RecentBatches batches={list.slice(0, 5)} />
                 <NextActionsCard batches={list} />
-              </div>
+              </Reveal>
             </>
           )
         }
@@ -60,10 +61,11 @@ function Kpis({ batches, compare }: { batches: BatchSummary[]; compare?: Compare
   const base = compare?.branches.baseline;
   const miouDelta = pilot?.miou != null && base?.miou != null ? pilot.miou - base.miou : null;
   const clicks = pctChange(base?.clicks_per_object, pilot?.clicks_per_object);
+  const totalImages = batches.reduce((s, b) => s + b.image_count, 0);
   return (
     <StatStrip>
-      <StatCell label="Tổng batch" value={batches.length} unit="batch" />
-      <StatCell label="Ảnh hợp lệ" value={fmtInt(batches.reduce((s, b) => s + b.image_count, 0))} unit="ảnh" />
+      <StatCell label="Tổng batch" numeric={{ value: batches.length, format: (n) => fmtInt(Math.round(n)) }} unit="batch" />
+      <StatCell label="Ảnh hợp lệ" numeric={{ value: totalImages, format: (n) => fmtInt(Math.round(n)) }} unit="ảnh" />
       <StatCell
         label={
           (
@@ -72,7 +74,7 @@ function Kpis({ batches, compare }: { batches: BatchSummary[]; compare?: Compare
             </span>
           ) as unknown as string
         }
-        value={compare?.time_saved_pct == null ? "–" : fmtNum(compare.time_saved_pct, 0)}
+        numeric={{ value: compare?.time_saved_pct ?? null, format: (n) => fmtNum(n, 0) }}
         unit="%"
         delta={<Chip tone="accent" dot={false}>so với vẽ tay</Chip>}
       />
@@ -84,7 +86,7 @@ function Kpis({ batches, compare }: { batches: BatchSummary[]; compare?: Compare
             </span>
           ) as unknown as string
         }
-        value={fmtNum(pilot?.miou)}
+        numeric={{ value: pilot?.miou ?? null, format: (n) => fmtNum(n) }}
         unit="so GT"
         delta={miouDelta != null && <Chip tone={miouDelta >= 0 ? "green" : "yellow"} dot={false}>{miouDelta >= 0 ? "+" : "−"}{fmtNum(Math.abs(miouDelta))} so với Baseline</Chip>}
       />
@@ -96,7 +98,7 @@ function Kpis({ batches, compare }: { batches: BatchSummary[]; compare?: Compare
             </span>
           ) as unknown as string
         }
-        value={fmtNum(pilot?.clicks_per_object, 1)}
+        numeric={{ value: pilot?.clicks_per_object ?? null, format: (n) => fmtNum(n, 1) }}
         unit="click"
         delta={clicks != null && <Chip tone={clicks <= 0 ? "green" : "yellow"} dot={false}>{fmtSigned(clicks)} so với Baseline</Chip>}
       />
@@ -125,7 +127,7 @@ function RecentBatches({ batches }: { batches: BatchSummary[] }) {
               <th className="w-16 px-[18px] text-right font-medium">Tạo</th>
             </tr>
           </thead>
-          <tbody>
+          <Stagger as="tbody">
             {batches.map((b) => (
               <tr key={b.id} onClick={() => navigate(`/batches/${b.id}`)} className="row-hover cursor-pointer border-b border-line last:border-0">
                 <td className="px-[18px] py-3 t-body font-medium">{b.name}</td>
@@ -135,7 +137,7 @@ function RecentBatches({ batches }: { batches: BatchSummary[] }) {
                 <td className="px-[18px] text-right t-code">{fmtDate(b.created_at)}</td>
               </tr>
             ))}
-          </tbody>
+          </Stagger>
         </table>
       </div>
     </section>

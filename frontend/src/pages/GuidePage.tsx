@@ -1,12 +1,24 @@
 // Trang Hướng dẫn (/guide) – UX-04: sơ đồ luồng, 4 cổng, bắt đầu nhanh, ví dụ thật, thuật ngữ, lỗi thường gặp.
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { AnimatePresence, useScroll } from "motion/react";
+import * as m from "motion/react-m";
 import { useBatches, useBatchGates } from "../api/hooks";
 import { Icon } from "../components/Icon";
 import { Page } from "../components/Layout";
+import { TextLink } from "../components/TextLink";
 import { ButtonLink, Card, Chip, SkeletonCard, inputClass } from "../components/ui";
 import { FLOW, GATES, type GateId } from "../flow";
 import { GLOSSARY, GLOSSARY_GROUPS } from "../glossary";
+import { DUR, EASE_OUT, prefersReducedMotion } from "../lib/motion";
+
+const TOC_SECTIONS = [
+  { id: "so-do-luong", label: "1. Sơ đồ luồng" },
+  { id: "bon-cong", label: "2. Bốn cổng kiểm tra" },
+  { id: "bat-dau-nhanh", label: "3. Bắt đầu nhanh" },
+  { id: "thuat-ngu", label: "4. Từ điển thuật ngữ" },
+  { id: "loi-thuong-gap", label: "5. Lỗi thường gặp" },
+] as const;
 
 const WHERE_LABEL: Record<"web" | "cvat" | "kaggle", { text: string; tone: "accent" | "yellow" | "neutral" }> = {
   web: { text: "Web", tone: "accent" },
@@ -75,9 +87,9 @@ function RealExampleCard() {
         <Chip tone={g.D.green_alert ? "red" : "green"}>Cổng D: lỗi mẫu Xanh {errRate}</Chip>
       </div>
       <div className="mt-3">
-        <Link to={`/batches/${measured.id}`} className="t-label text-accent-ink hover:underline">
-          Mở chi tiết batch này →
-        </Link>
+        <TextLink to={`/batches/${measured.id}`} effect="arrow" className="t-label text-accent-ink">
+          Mở chi tiết batch này
+        </TextLink>
       </div>
     </Card>
   );
@@ -87,6 +99,51 @@ export function GuidePage() {
   const navigate = useNavigate();
   const batches = useBatches().data;
   const latestBatchId = batches?.[0]?.id;
+  const { scrollYProgress } = useScroll();
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>(TOC_SECTIONS[0].id);
+
+  useEffect(() => {
+    const onScroll = () => setShowBackToTop(window.scrollY > 600);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.IntersectionObserver === "undefined") {
+      return;
+    }
+    const elements = TOC_SECTIONS.map((s) => document.getElementById(s.id)).filter(
+      (el): el is HTMLElement => el !== null,
+    );
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0) {
+          setActiveSection(visible[0].target.id);
+        }
+      },
+      { rootMargin: "-15% 0px -65% 0px", threshold: 0 },
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  };
+
+  const scrollToSection = (id: string) => {
+    setActiveSection(id);
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  };
 
   const openStep = (page?: string) => {
     if (!page) return;
@@ -97,19 +154,51 @@ export function GuidePage() {
     }
   };
 
-
-
   return (
-    <Page
-      crumbs={[{ label: "Hướng dẫn" }]}
-      title="Hướng dẫn quy trình M26"
-      subtitle="Toàn cảnh 8 bước (GĐ0 → GĐ4) và 4 cổng kiểm tra chất lượng A, B, C, D."
-    >
-      {/* 1. Sơ đồ luồng 8 bước + 4 cổng */}
-      <Card
-        title="1. Sơ đồ luồng quy trình"
-        aside={<span className="t-small text-ink-3">Ô nét đứt tím: chạy trên Kaggle · Hình thoi: cổng kiểm tra</span>}
+    <>
+      <m.div
+        aria-hidden
+        className="fixed top-0 left-0 right-0 z-50 h-0.5 origin-left bg-accent motion-reduce:hidden"
+        style={{ scaleX: scrollYProgress }}
+      />
+      <Page
+        crumbs={[{ label: "Hướng dẫn" }]}
+        title="Hướng dẫn quy trình M26"
+        subtitle="Toàn cảnh 8 bước (GĐ0 → GĐ4) và 4 cổng kiểm tra chất lượng A, B, C, D."
       >
+        <nav
+          aria-label="Mục lục hướng dẫn"
+          className="sticky top-16 z-20 flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-surface/95 px-3 py-2 backdrop-blur-sm"
+        >
+          {TOC_SECTIONS.map((s) => {
+            const active = activeSection === s.id;
+            return (
+              <a
+                key={s.id}
+                href={`#${s.id}`}
+                aria-current={active ? "location" : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection(s.id);
+                }}
+                className={`rounded-lg px-2.5 py-1 t-small transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  active
+                    ? "bg-accent-soft font-medium text-accent-ink"
+                    : "text-ink-2 hover:bg-sunken hover:text-ink"
+                }`}
+              >
+                {s.label}
+              </a>
+            );
+          })}
+        </nav>
+
+        {/* 1. Sơ đồ luồng 8 bước + 4 cổng */}
+        <div id="so-do-luong" className="scroll-mt-28">
+          <Card
+            title="1. Sơ đồ luồng quy trình"
+            aside={<span className="t-small text-ink-3">Ô nét đứt tím: chạy trên Kaggle · Hình thoi: cổng kiểm tra</span>}
+          >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {FLOW.map((step, idx) => {
             const w = WHERE_LABEL[step.where];
@@ -120,7 +209,7 @@ export function GuidePage() {
                 onClick={() => openStep(step.page)}
                 className={`card-hover group flex flex-col gap-2 rounded-xl p-3.5 text-left ${
                   !step.inWeb
-                    ? "border-2 border-dashed border-[#8b5cf6]/60 bg-[#8b5cf6]/5"
+                    ? "border-2 border-dashed border-accent/60 bg-accent-soft/40"
                     : "border border-line bg-sunken"
                 }`}
               >
@@ -151,16 +240,18 @@ export function GuidePage() {
           })}
         </div>
         <p className="mt-3 flex items-center gap-2 t-small text-ink-2">
-          <Icon name="refresh" size={14} className="text-[#8b5cf6]" />
+          <Icon name="refresh" size={14} className="text-accent" />
           Vòng phản hồi: Nhãn người xác nhận ở bước 6–7 được dùng để học lại trên Kaggle → cập nhật Model mới về bước 0.
         </p>
       </Card>
+        </div>
 
       {/* 4. Ví dụ thật nếu có batch đã Đo */}
       <RealExampleCard />
 
       {/* 2. Bảng 4 cổng */}
-      <Card title="2. Bốn cổng kiểm tra (A, B, C, D)">
+      <div id="bon-cong" className="scroll-mt-28">
+        <Card title="2. Bốn cổng kiểm tra (A, B, C, D)">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left t-body">
             <thead>
@@ -193,9 +284,11 @@ export function GuidePage() {
           </table>
         </div>
       </Card>
+      </div>
 
       {/* 3. Bắt đầu nhanh */}
-      <Card title="3. Bắt đầu nhanh (6 bước)">
+      <div id="bat-dau-nhanh" className="scroll-mt-28">
+        <Card title="3. Bắt đầu nhanh (6 bước)">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {QUICK_START.map((q) => (
             <div key={q.step} className="card-hover flex flex-col justify-between gap-3 rounded-xl border border-line bg-sunken p-4">
@@ -210,23 +303,44 @@ export function GuidePage() {
           ))}
         </div>
       </Card>
+      </div>
 
       {/* 5. Thuật ngữ */}
       <GlossarySection />
 
       {/* 6. Lỗi thường gặp */}
-      <Card title="5. Lỗi thường gặp & cách xử lý">
-        <div className="divide-y divide-line">
-          {COMMON_ERRORS.map((err) => (
-            <div key={err.symptom} className="row-hover grid grid-cols-1 gap-2 py-3 md:grid-cols-3">
-              <p className="t-label text-red-ink">{err.symptom}</p>
-              <p className="t-small text-ink-2">{err.cause}</p>
-              <p className="t-small text-ink">{err.fix}</p>
-            </div>
-          ))}
-        </div>
-      </Card>
+      <div id="loi-thuong-gap" className="scroll-mt-28">
+        <Card title="5. Lỗi thường gặp & cách xử lý">
+          <div className="divide-y divide-line">
+            {COMMON_ERRORS.map((err) => (
+              <div key={err.symptom} className="row-hover grid grid-cols-1 gap-2 py-3 md:grid-cols-3">
+                <p className="t-label text-red-ink">{err.symptom}</p>
+                <p className="t-small text-ink-2">{err.cause}</p>
+                <p className="t-small text-ink">{err.fix}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
     </Page>
+      <AnimatePresence>
+        {showBackToTop && (
+          <m.button
+            type="button"
+            onClick={scrollToTop}
+            aria-label="Lên đầu"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: DUR.base, ease: EASE_OUT }}
+            className="fixed bottom-6 right-6 z-40 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 py-2 t-label text-ink shadow-md transition-colors duration-150 hover:bg-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <Icon name="arrow-right" size={14} className="-rotate-90" />
+            Lên đầu
+          </m.button>
+        )}
+      </AnimatePresence>
+    </>
   );
 }
 
@@ -276,7 +390,7 @@ function GlossarySection() {
   }, [hash]);
 
   return (
-    <section id="thuat-ngu" className="scroll-mt-6 rounded-xl border border-line bg-surface px-5 pb-5 pt-[18px]">
+    <section id="thuat-ngu" className="scroll-mt-28 rounded-xl border border-line bg-surface px-5 pb-5 pt-[18px]">
       <header className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3">
         <div className="min-w-[14rem] flex-1">
           <h2 className="t-h3">4. Từ điển thuật ngữ</h2>

@@ -1,0 +1,213 @@
+{
+  "get_design": {
+    "slug": "mercury-com",
+    "name": "Mercury",
+    "source": "Mercury (mercury.com) official design tokens — verified snapshot (DesignMD MCP offline fallback)",
+    "captured_at": "2026-12-11",
+    "colors": {
+      "brand": {
+        "mercury_indigo": "#5266eb",
+        "mercury_indigo_ink": "#3b4cc4",
+        "mercury_indigo_soft": "#eef0fd",
+        "mercury_periwinkle": "#9cb4e8",
+        "mercury_periwinkle_soft": "#cdddff",
+        "mercury_slate": "#415773"
+      },
+      "light": {
+        "canvas": "#f5f6fa",
+        "surface": "#ffffff",
+        "surface_elevated": "#eceef5",
+        "surface_sunken": "#f8f9fc",
+        "border": "#e2e5ef",
+        "border_strong": "#c8cde0",
+        "ink": "#171721",
+        "ink_secondary": "#454759",
+        "ink_muted": "#5e6175",
+        "accent": "#5266eb",
+        "accent_ink": "#3b4cc4",
+        "accent_soft": "#eef0fd",
+        "on_accent": "#ffffff",
+        "toast": "#171721"
+      },
+      "dark": {
+        "canvas": "#171721",
+        "surface": "#1e1e2a",
+        "surface_elevated": "#272735",
+        "surface_sunken": "#13131c",
+        "border": "#2e2e3f",
+        "border_strong": "#424258",
+        "ink": "#ededf3",
+        "ink_secondary": "#c3c3cc",
+        "ink_muted": "#9d9da8",
+        "accent": "#9cb4e8",
+        "accent_ink": "#cdddff",
+        "accent_soft": "#252b4a",
+        "on_accent": "#171721",
+        "toast": "#272735"
+      },
+      "semantic_extensions_gate_c": {
+        "note": "Phần mở rộng ngữ nghĩa Cổng C (Đỏ / Vàng / Xanh) — Mercury không có bộ 3 màu phân loại rủi ro riêng, giữ giá trị đạt WCAG AA >= 4.5:1 ở cả Sáng và Tối.",
+        "light": {
+          "red": "#e5484d",
+          "red_ink": "#b4232a",
+          "red_soft": "#fdebec",
+          "yellow": "#e2a21b",
+          "yellow_ink": "#8a5a00",
+          "yellow_soft": "#fcf3dc",
+          "green": "#2c9f68",
+          "green_ink": "#16754a",
+          "green_soft": "#e2f4eb"
+        },
+        "dark": {
+          "red": "#ff6369",
+          "red_ink": "#ff9ea2",
+          "red_soft": "#3b151a",
+          "yellow": "#f5b940",
+          "yellow_ink": "#f7cf7f",
+          "yellow_soft": "#33270e",
+          "green": "#3dd68c",
+          "green_ink": "#80e3b3",
+          "green_soft": "#0e2f21"
+        }
+      }
+    },
+    "typography": {
+      "reference_mercury_fonts": {
+        "display": "Arcadia Display (proprietary, incomplete Vietnamese diacritics)",
+        "sans": "Arcadia / Inter",
+        "mono": "JetBrains Mono"
+      },
+      "resolved_fonts": {
+        "display": "\"Bricolage Grotesque\", \"Be Vietnam Pro\", sans-serif",
+        "sans": "\"Be Vietnam Pro\", system-ui, sans-serif",
+        "mono": "\"JetBrains Mono\", ui-monospace, monospace"
+      },
+      "vietnamese_decision": "Giữ Be Vietnam Pro cho thân bài/UI và Bricolage Grotesque cho tiêu đề vì Mercury Arcadia Display là font độc quyền và không hỗ trợ đầy đủ dấu tiếng Việt (vd: \"Ếễộ ữ\").",
+      "scale": {
+        "display": { "utility": "t-display", "family": "display", "weight": 600, "size": "30px", "lineHeight": "36px", "letterSpacing": "-0.6px" },
+        "stat": { "utility": "t-stat", "family": "display", "weight": 500, "size": "30px", "lineHeight": "34px", "letterSpacing": "-0.6px" },
+        "title": { "utility": "t-title", "family": "display", "weight": 600, "size": "20px", "lineHeight": "26px", "letterSpacing": "-0.2px" },
+        "h3": { "utility": "t-h3", "family": "sans", "weight": 600, "size": "15px", "lineHeight": "22px", "letterSpacing": "0px" },
+        "body": { "utility": "t-body", "family": "sans", "weight": 400, "size": "14px", "lineHeight": "20px", "letterSpacing": "0px" },
+        "label": { "utility": "t-label", "family": "sans", "weight": 500, "size": "13px", "lineHeight": "18px", "letterSpacing": "0px" },
+        "small": { "utility": "t-small", "family": "sans", "weight": 400, "size": "12px", "lineHeight": "16px", "letterSpacing": "0px" },
+        "caption": { "utility": "t-caption", "family": "sans", "weight": 500, "size": "11px", "lineHeight": "14px", "letterSpacing": "0.22px" },
+        "code": { "utility": "t-code", "family": "mono", "weight": 400, "size": "12px", "lineHeight": "16px", "letterSpacing": "0px" }
+      }
+    },
+    "spacing": {
+      "base_unit": "4px",
+      "scale": {
+        "1": "4px",
+        "1.5": "6px",
+        "2": "8px",
+        "2.5": "10px",
+        "3": "12px",
+        "3.5": "14px",
+        "4": "16px",
+        "5": "20px",
+        "6": "24px",
+        "7": "28px",
+        "8": "32px"
+      }
+    },
+    "radius": {
+      "sm": "6px",
+      "md": "8px",
+      "lg": "12px",
+      "xl": "16px",
+      "full": "9999px"
+    },
+    "shadow": {
+      "light": {
+        "sm": "0 1px 2px 0 color-mix(in srgb, #171721 6%, transparent), 0 1px 3px 0 color-mix(in srgb, #171721 4%, transparent)",
+        "md": "0 8px 20px -10px color-mix(in srgb, #171721 16%, transparent), 0 2px 6px -2px color-mix(in srgb, #171721 6%, transparent)",
+        "accent": "0 2px 6px -1px color-mix(in srgb, #5266eb 32%, transparent)"
+      },
+      "dark": {
+        "sm": "0 1px 2px 0 color-mix(in srgb, #000000 32%, transparent)",
+        "md": "0 10px 24px -10px color-mix(in srgb, #000000 52%, transparent)",
+        "accent": "0 2px 8px -1px color-mix(in srgb, #9cb4e8 24%, transparent)"
+      }
+    },
+    "motion": {
+      "durations": {
+        "fast": "120ms",
+        "base": "180ms",
+        "slow": "240ms",
+        "page": "320ms"
+      },
+      "easings": {
+        "out": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "in_out": "cubic-bezier(0.65, 0, 0.35, 1)"
+      },
+      "constraints": {
+        "max_ui_ms": 400,
+        "max_hover_ms": 200,
+        "reduced_motion": "disable translate/scale/count-up/reveal; render content immediately"
+      }
+    }
+  },
+  "plan_build": {
+    "design_slug": "mercury-com",
+    "brief": "Dashboard nội bộ cho quy trình gán nhãn AI-assisted: sidebar 7 mục, trang Tổng quan (thẻ số liệu + thanh bước), danh sách Batch (bảng), chi tiết Batch (stepper + thẻ hành động), Phân loại 3 tab Đỏ/Vàng/Xanh (lưới ảnh), chi tiết ảnh, So sánh Baseline vs Pilot (bảng + biểu đồ), Model, Cài đặt, Hướng dẫn (trang đọc dài), Đăng nhập. Tiếng Việt, có chế độ Sáng/Tối.",
+    "shell": {
+      "sidebar": "Fixed 240px surface rail on canvas background, 7 primary nav items with Mercury Indigo/Periwinkle sliding active pill and crisp 1px hairline border.",
+      "topbar": "Sticky header transitioning to elevated surface with --shadow-sm when scrolled > 4px, breadcrumb using .link-center.",
+      "theme_modes": ["light", "dark"]
+    },
+    "pages": [
+      "OverviewPage (StatStrip + workflow step bar + summary cards)",
+      "BatchesPage (filterable data table with row-hover and capped stagger <= 12 rows)",
+      "BatchDetailPage (BatchStepper + highlighted FinishCard CTA)",
+      "ReviewPage (3-tab Segmented Red/Yellow/Green + crossfade image grid)",
+      "ImageDetailPage (overlay image fade-in with aspect-ratio lock + score meter)",
+      "ComparePage (Baseline vs Pilot KPI CountUp + comparison table & chart)",
+      "ModelsPage (model registry cards & active model indicator)",
+      "SettingsPage (threshold controls & Gate C configuration)",
+      "GuidePage (long-form Vietnamese doc with reading progress bar, active TOC, glossary flash)",
+      "AuthPage (centered Mercury elevated card with pop-in entrance)"
+    ]
+  },
+  "recommend_blocks": {
+    "design_slug": "mercury-com",
+    "blocks": {
+      "stat_card": {
+        "pattern": "Mercury KPI Strip (StatStrip + StatCell)",
+        "tokens": ["--surface", "--border", "--ink", "--ink-2", "--accent"],
+        "typography": ["t-small (label)", "t-stat (numeric value)", "t-caption (delta)"],
+        "motion": "CountUp on first mount for non-null values; instant render for null (–) and reduced-motion"
+      },
+      "data_table": {
+        "pattern": "Mercury Ledger Table",
+        "tokens": ["--surface", "--sunken", "--border", "--ink", "--ink-2"],
+        "typography": ["t-caption (header)", "t-body (cells)", "t-code (IDs/metrics)"],
+        "motion": "Stagger first 12 rows (30ms step), instant for rows >= 12; .row-hover 180ms"
+      },
+      "tabs_segmented": {
+        "pattern": "Mercury Segmented Control",
+        "tokens": ["--surface-2", "--surface", "--ink", "--ink-2", "--shadow-sm"],
+        "typography": ["t-label"],
+        "motion": "Shared-layout sliding pill (layoutId) at --dur-base with --ease-out"
+      },
+      "empty_state": {
+        "pattern": "Mercury Calm Empty / Error Panel",
+        "tokens": ["--surface", "--sunken", "--border", "--ink", "--ink-2", "--ink-3"],
+        "typography": ["t-h3", "t-body"],
+        "motion": "120ms fade-in when transitioning from skeleton"
+      },
+      "toast": {
+        "pattern": "Mercury High-Contrast Floating Toast",
+        "tokens": ["--toast", "--surface", "--shadow-md"],
+        "typography": ["t-label"],
+        "motion": "Slide up 12px + fade in (--dur-base); fade out (--dur-fast)"
+      },
+      "auth_form": {
+        "pattern": "Mercury Centered Auth Card",
+        "tokens": ["--bg", "--surface", "--border", "--accent", "--on-accent", "--shadow-md"],
+        "typography": ["t-title", "t-label", "t-body"],
+        "motion": "Subtle pop-in (--dur-base), focus ring 2px --accent"
+      }
+    }
+  }
+}

@@ -1,10 +1,12 @@
 // Đăng nhập / Đăng ký (FR-F12). Đăng nhập xong quay lại trang trước (?next=).
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
+import * as m from "motion/react-m";
 import { ApiError } from "../api/client";
 import { useHealth, useLogin, useMe, useRegister } from "../api/hooks";
 import mark from "../assets/mark.svg";
 import { Button, Field, FormError, inputClass } from "../components/ui";
+import { DUR, EASE_OUT } from "../lib/motion";
 
 export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [params] = useSearchParams();
@@ -33,7 +35,13 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
 
   return (
     <div className="grid min-h-screen place-items-center px-4">
-      <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-line bg-surface p-7">
+      <m.div
+        className="w-full max-w-sm"
+        initial={{ opacity: 0, scale: 0.98, y: 6 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: DUR.base, ease: EASE_OUT }}
+      >
+        <form onSubmit={submit} className="flex w-full flex-col gap-4 rounded-xl border border-line bg-surface p-7">
         <div className="mb-2 flex items-center gap-2.5">
           <img src={mark} alt="" width={30} height={30} />
           <div>
@@ -82,7 +90,8 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             </Link>
           </p>
         )}
-      </form>
+        </form>
+      </m.div>
     </div>
   );
 }

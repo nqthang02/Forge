@@ -2,10 +2,13 @@
 // khi Đo (preflight). Lỗi chặn Đo; cảnh báo vẫn cho đo và được ghi vào báo cáo.
 import { useState, type ReactNode } from "react";
 import { useBatchAction, usePreflight } from "../api/hooks";
-import type { BatchDetail, Kind, PreflightIssue } from "../api/types";
+import type { BatchDetail, Kind } from "../api/types";
 import { Icon } from "../components/Icon";
+import { TextLink } from "../components/TextLink";
 import { useErrorToast, useToast } from "../components/Toast";
-import { Button, Card, Chip, Skeleton } from "../components/ui";
+import { AsyncButton } from "../components/lucian/AsyncButton";
+import { InlineAlerts, type AlertItem } from "../components/lucian/InlineAlerts";
+import { Button, Card, Skeleton } from "../components/ui";
 import { KIND_LABEL, jobStateLabel, reached } from "../labels";
 import { ManualUploadForm } from "./ManualForms";
 
@@ -25,28 +28,54 @@ export function FinishCard({ batch, kinds }: { batch: BatchDetail; kinds: Kind[]
   const pf = preflight.data;
   const blocked = !!pf && !pf.ok;
 
-  const pull = () => {
-    if (measured && !confirmRepull) {
-      setConfirmRepull(true);
-      return;
+  // Lỗi: báo bằng toast rồi ném lại để AsyncButton giãn về trạng thái đầu (không hiện ✓).
+  const runAction = async (action: "pull" | "measure", done: string) => {
+    try {
+      await act.mutateAsync(action);
+      toast({ tone: "ok", text: done });
+    } catch (e) {
+      showError(e as Error);
+      throw e;
     }
-    setConfirmRepull(false);
-    act.mutate("pull", {
-      onSuccess: () => toast({ tone: "ok", text: measured ? "Đã lấy lại kết quả – số đo cũ đã xoá, bấm Đo lại" : "Đã lấy nhãn + log từ CVAT" }),
-      onError: showError,
-    });
   };
-  const measure = () =>
-    act.mutate("measure", {
-      onSuccess: () => toast({ tone: "ok", text: measured ? "Đã đo lại" : "Đã đo chỉ số" }),
-      onError: showError,
-    });
+  const pull = () => {
+    setConfirmRepull(false);
+    return runAction("pull", measured ? "Đã lấy lại kết quả – số đo cũ đã xoá, bấm Đo lại" : "Đã lấy nhãn + log từ CVAT");
+  };
+  const measure = () => runAction("measure", measured ? "Đã đo lại" : "Đã đo chỉ số");
+  const measureBlockedWhy = !pulled
+    ? "Cần lấy kết quả trước"
+    : blocked
+      ? "Còn lỗi ở bước 2 – sửa rồi lấy lại kết quả"
+      : preflight.isPending
+        ? "Đang kiểm tra dữ liệu"
+        : undefined;
+  const issues: AlertItem[] = pf
+    ? [
+        ...pf.errors.map((i, k) => ({
+          key: `e-${i.code}-${i.kind ?? ""}-${k}`,
+          tone: "danger" as const,
+          title: i.kind ? `${KIND_LABEL[i.kind]}: chặn Đo` : "Chặn Đo",
+          text: i.text,
+        })),
+        ...pf.warnings
+          .filter((w) => w.code !== "job_not_accepted")
+          .map((i, k) => ({
+            key: `w-${i.code}-${i.kind ?? ""}-${k}`,
+            tone: "warn" as const,
+            title: i.kind ? `${KIND_LABEL[i.kind]}: cảnh báo` : "Cảnh báo",
+            text: i.text,
+          })),
+      ]
+    : [];
 
   const accepted = batch.cvat_tasks.filter((t) => t.stage === "acceptance").length;
+  const highlight = batch.status === "in_cvat" || batch.status === "results_pulled";
 
   return (
     <Card
       title="Hoàn tất & đo"
+      className={highlight ? "ring-1 ring-accent/30" : ""}
       aside={<span className="t-small text-ink-3">{accepted}/{batch.cvat_tasks.length} task đã duyệt xong</span>}
     >
       <ol className="flex flex-col gap-5">
@@ -63,9 +92,9 @@ export function FinishCard({ batch, kinds }: { batch: BatchDetail; kinds: Kind[]
                     #{t.cvat_task_id} · {jobStateLabel(t.stage, t.state)}
                   </span>
                   {!ok && (
-                    <a href={t.url} target="_blank" rel="noopener noreferrer" className="t-label text-accent-ink hover:underline">
-                      Mở CVAT ↗
-                    </a>
+                    <TextLink href={t.url} effect="wavy" external className="t-label text-accent-ink">
+                      Mở CVAT
+                    </TextLink>
                   )}
                 </li>
               );
@@ -87,14 +116,23 @@ export function FinishCard({ batch, kinds }: { batch: BatchDetail; kinds: Kind[]
                   {c.text}
                 </p>
               ))}
-              <Issues items={pf.errors} tone="error" />
-              <Issues items={pf.warnings.filter((w) => w.code !== "job_not_accepted")} tone="warn" />
+              <InlineAlerts items={issues} className="mt-2" />
             </div>
           ) : null}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button icon="download" loading={act.isPending && act.variables === "pull"} onClick={pull}>
-              {confirmRepull ? "Bấm lần nữa: xoá số đo cũ & lấy lại" : pulled ? "Lấy lại kết quả" : "Lấy kết quả"}
-            </Button>
+            {measured && !confirmRepull ? (
+              <Button icon="download" onClick={() => setConfirmRepull(true)}>
+                Lấy lại kết quả
+              </Button>
+            ) : (
+              <AsyncButton
+                label={confirmRepull ? "Xoá số đo cũ & lấy lại" : pulled ? "Lấy lại kết quả" : "Lấy kết quả"}
+                busyLabel="Đang lấy nhãn và log từ CVAT"
+                doneLabel="Đã lấy kết quả"
+                run={pull}
+                disabled={act.isPending}
+              />
+            )}
             <Button variant="ghost" icon="upload" onClick={() => setUpload(!upload)}>
               {upload ? "Ẩn upload tay" : "Upload tay"}
             </Button>
@@ -121,15 +159,14 @@ export function FinishCard({ batch, kinds }: { batch: BatchDetail; kinds: Kind[]
             <p className="t-small text-ink-2">Dữ liệu đủ để đo.</p>
           )}
           <div className="mt-3">
-            <Button
-              variant="primary"
-              icon="chart"
-              disabled={!pulled || blocked || preflight.isPending}
-              loading={act.isPending && act.variables === "measure"}
-              onClick={measure}
-            >
-              {measured ? "Đo lại" : "Đo chỉ số"}
-            </Button>
+            <AsyncButton
+              label={measured ? "Đo lại" : "Đo chỉ số"}
+              busyLabel="Đang đo chỉ số"
+              doneLabel="Đã đo xong"
+              run={measure}
+              disabled={!!measureBlockedWhy || act.isPending}
+              title={measureBlockedWhy}
+            />
           </div>
         </Section>
       </ol>
@@ -152,20 +189,4 @@ function Section({ n, title, children }: { n: number; title: string; children: R
 function StatusIcon({ state }: { state: "ok" | "warn" | "error" }) {
   const cls = state === "ok" ? "text-green" : state === "warn" ? "text-yellow" : "text-red";
   return <Icon name={state === "ok" ? "check" : "alert"} size={15} className={cls} />;
-}
-
-function Issues({ items, tone }: { items: PreflightIssue[]; tone: "error" | "warn" }) {
-  if (items.length === 0) return null;
-  return (
-    <ul className="mt-1 flex flex-col gap-1">
-      {items.map((i, k) => (
-        <li key={k} className="flex items-start gap-2 t-small">
-          <StatusIcon state={tone === "error" ? "error" : "warn"} />
-          <span className={tone === "error" ? "text-red-ink" : "text-yellow-ink"}>
-            {i.kind && <Chip tone="neutral" dot={false}>{KIND_LABEL[i.kind]}</Chip>} {i.text}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
 }

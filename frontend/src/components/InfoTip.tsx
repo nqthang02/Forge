@@ -3,8 +3,8 @@
 // (lật xuống dưới khi phía trên không đủ chỗ, kẹp trái/phải cách mép 8px).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
 import { GLOSSARY, type GlossaryKey } from "../glossary";
+import { TextLink } from "./TextLink";
 
 const WIDTH = 272;
 const GAP = 8;
@@ -79,7 +79,7 @@ export function InfoTip({ term, className = "" }: { term: GlossaryKey; className
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        className={`inline-grid size-[15px] place-items-center rounded-full border text-[10px] font-semibold leading-none transition focus:outline-none ${
+        className={`inline-grid size-4 place-items-center rounded-full border t-caption font-semibold leading-none transition focus:outline-none ${
           open
             ? "border-accent bg-accent-soft text-accent-ink"
             : "border-line-strong bg-surface-2 text-ink-2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink"
@@ -106,16 +106,17 @@ export function InfoTip({ term, className = "" }: { term: GlossaryKey; className
             />
             <span className="block t-label text-ink">{item.label}</span>
             <span className="mt-1 block t-small leading-relaxed text-ink-2">{item.summary}</span>
-            <Link
+            <TextLink
               to={`/guide#thuat-ngu-${term}`}
+              effect="slide"
               onClick={(e) => {
                 e.stopPropagation();
                 setOpen(false);
               }}
-              className="mt-2 inline-block t-caption font-medium text-accent-ink hover:underline"
+              className="mt-2 t-caption font-medium text-accent-ink"
             >
               Xem trong Hướng dẫn →
-            </Link>
+            </TextLink>
           </span>,
           document.body,
         )}

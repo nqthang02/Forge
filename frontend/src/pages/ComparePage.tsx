@@ -6,6 +6,7 @@ import { perImageCsvUrl, useCompare, useExperimentReport } from "../api/hooks";
 import { RISKS, type Branch, type Compare, type DataQuality } from "../api/types";
 import { BatchPicker, RiskChip } from "../components/domain";
 import { Page } from "../components/Layout";
+import { Reveal } from "../components/motion";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
 import { Button, ButtonLink, Card, Chip, StatCell, StatStrip, TONE_BG } from "../components/ui";
 import { RISK_LABEL } from "../labels";
@@ -159,7 +160,7 @@ function CompareView({ data, batchId }: { data: Compare; batchId: number }) {
       <StatStrip>
         <StatCell
           label="Thời gian tiết kiệm"
-          value={data.time_saved_pct == null ? "–" : fmtNum(data.time_saved_pct, 1)}
+          numeric={{ value: data.time_saved_pct, format: (n) => fmtNum(n, 1) }}
           unit={data.time_saved_pct == null ? "Chưa có mốc Baseline" : "%"}
           delta={
             <span className="flex flex-col items-start gap-1">
@@ -177,7 +178,7 @@ function CompareView({ data, batchId }: { data: Compare; batchId: number }) {
             <StatCell
               key={r.label}
               label={`${r.label} · Pilot`}
-              value={r.pilot == null ? "–" : fmtNum(r.pilot, r.digits)}
+              numeric={{ value: r.pilot, format: (n) => fmtNum(n, r.digits) }}
               unit={r.pilot == null ? r.missing : r.unit}
               delta={change != null && <Chip tone={good ? "green" : "yellow"} dot={false}>{fmtSigned(change)} so với Baseline</Chip>}
             />
@@ -191,29 +192,35 @@ function CompareView({ data, batchId }: { data: Compare; batchId: number }) {
         </p>
       )}
 
-      <Card
-        title="Từ Baseline đến Pilot"
-        aside={
-          <span className="flex items-center gap-4 t-small text-ink-2">
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full border-2 border-ink-3" />Baseline · vẽ tay</span>
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-accent" />Pilot · AI gợi ý</span>
-          </span>
-        }
-      >
-        {source ? (
-          rows.map((r) => <DumbbellRow key={r.label} row={r} />)
-        ) : (
-          <p className="t-small text-ink-3">Chưa có mốc Baseline – chạy và đo một batch thí nghiệm (split experiment) để có cột Baseline.</p>
-        )}
-      </Card>
+      <Reveal>
+        <Card
+          title="Từ Baseline đến Pilot"
+          aside={
+            <span className="flex items-center gap-4 t-small text-ink-2">
+              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full border-2 border-ink-3" />Baseline · vẽ tay</span>
+              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-accent" />Pilot · AI gợi ý</span>
+            </span>
+          }
+        >
+          {source ? (
+            rows.map((r) => <DumbbellRow key={r.label} row={r} />)
+          ) : (
+            <p className="t-small text-ink-3">Chưa có mốc Baseline – chạy và đo một batch thí nghiệm (split experiment) để có cột Baseline.</p>
+          )}
+        </Card>
+      </Reveal>
 
-      <div className="grid grid-cols-2 gap-5">
+      <Reveal className="grid grid-cols-2 gap-5">
         <PerClassCard data={data} />
         <RiskTimeCard data={data} />
-      </div>
+      </Reveal>
 
-      <AiVsFinalCard data={data} />
-      <DataSourceCard data={data} batchId={batchId} />
+      <Reveal>
+        <AiVsFinalCard data={data} />
+      </Reveal>
+      <Reveal>
+        <DataSourceCard data={data} batchId={batchId} />
+      </Reveal>
     </>
   );
 }

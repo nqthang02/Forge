@@ -6,6 +6,7 @@ import { RISKS, type BatchDetail, type GatesOut, type Kind } from "../api/types"
 import { BatchStepper, StatusChip } from "../components/domain";
 import type { IconName } from "../components/Icon";
 import { Page } from "../components/Layout";
+import { Reveal, Stagger } from "../components/motion";
 import { QueryState } from "../components/StatePanel";
 import { useErrorToast, useToast } from "../components/Toast";
 import { Button, ButtonLink, Card, Meter, Skeleton } from "../components/ui";
@@ -279,11 +280,19 @@ function BatchDetailView({ batch }: { batch: BatchDetail }) {
         {manual && batch.status === "ai_done" && <ManualTasksForm batch={batch} kinds={requiredKinds(batch)} />}
       </Card>
 
-      <FinishCard batch={batch} kinds={requiredKinds(batch)} />
+      {(batch.status === "in_cvat" || batch.status === "results_pulled" || batch.status === "measured") && (
+        <Reveal>
+          <FinishCard batch={batch} kinds={requiredKinds(batch)} />
+        </Reveal>
+      )}
 
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-5">
-        <ValidationCard batch={batch} />
-        <CvatTasksCard batch={batch} />
+        <Reveal>
+          <ValidationCard batch={batch} />
+        </Reveal>
+        <Reveal delay={0.06}>
+          <CvatTasksCard batch={batch} />
+        </Reveal>
       </div>
     </Page>
   );
@@ -307,14 +316,14 @@ function ValidationCard({ batch }: { batch: BatchDetail }) {
       {batch.invalid_count > 0 && (
         <>
           <p className="mb-1 mt-4 t-label text-ink-2">Lý do bị loại</p>
-          <ul className="max-h-48 overflow-auto">
+          <Stagger as="ul" className="max-h-48 overflow-auto">
             {invalid.data?.map((img) => (
               <li key={img.file_name} className="row-hover flex items-center justify-between gap-3 border-b border-line py-2 last:border-0">
                 <span className="truncate t-code">{img.file_name}</span>
                 <span className="shrink-0 rounded-md bg-red-soft px-2 py-0.5 t-label text-red-ink">{INVALID_REASON[img.reason] ?? img.reason}</span>
               </li>
             ))}
-          </ul>
+          </Stagger>
         </>
       )}
     </Card>
@@ -354,9 +363,9 @@ function CvatTasksCard({ batch }: { batch: BatchDetail }) {
               <th />
             </tr>
           </thead>
-          <tbody>
+          <Stagger as="tbody">
             {tasks.map((t) => (
-              <tr key={t.kind} className="border-b border-line last:border-0">
+              <tr key={t.kind} className="row-hover border-b border-line last:border-0">
                 <td className="py-2.5 t-body font-medium">{KIND_LABEL[t.kind]}</td>
                 <td className="t-code">
                   #{t.cvat_task_id} · {t.job_ids.length} job
@@ -369,7 +378,7 @@ function CvatTasksCard({ batch }: { batch: BatchDetail }) {
                 </td>
               </tr>
             ))}
-          </tbody>
+          </Stagger>
         </table>
       )}
       {tasks.length > 0 && <p className="mt-3 t-small text-ink-3">Sửa mask và duyệt (Cổng D) làm trong CVAT; xong thì bấm "Lấy kết quả".</p>}

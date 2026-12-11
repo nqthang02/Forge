@@ -1,21 +1,24 @@
 // Thành phần cơ bản theo hệ "Labelpilot v3" (Figma: Button v3, Chip v3, Field, StatCell).
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Link, type LinkProps } from "react-router-dom";
+import * as m from "motion/react-m";
 import type { Tone } from "../labels";
+import { DUR, EASE_OUT } from "../lib/motion";
 import { Icon, type IconName } from "./Icon";
+import { CountUp } from "./motion";
 
 // ---------- Button ----------
 type Variant = "primary" | "secondary" | "ghost";
 
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-accent text-on-accent shadow-[0_2px_3px_rgba(51,84,255,0.25)] hover:brightness-110",
+  primary: "bg-accent text-on-accent shadow-accent hover:brightness-110",
   secondary: "bg-surface text-ink border border-line-strong hover:bg-sunken",
   ghost: "text-ink-2 hover:bg-surface-2",
 };
 
 export const buttonClass = (variant: Variant = "secondary", extra = "") =>
   `inline-flex items-center justify-center gap-[7px] rounded-lg px-3.5 py-2 t-body font-medium whitespace-nowrap transition-all duration-150
-   active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]} ${extra}`;
+   active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]} ${extra}`;
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
@@ -24,18 +27,39 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export function Button({ variant, icon, loading, className, children, disabled, type = "button", ...rest }: ButtonProps) {
+  const isArrow = icon === "arrow-right";
+  const extra = [isArrow ? "group" : "", className ?? ""].filter(Boolean).join(" ");
+  const iconClass = [
+    loading ? "animate-spin motion-reduce:animate-none" : "",
+    isArrow && !loading ? "transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <button type={type} className={buttonClass(variant, className)} disabled={disabled || loading} {...rest}>
-      {icon && <Icon name={loading ? "refresh" : icon} className={loading ? "animate-spin" : ""} />}
+    <button
+      type={type}
+      className={buttonClass(variant, extra)}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...rest}
+    >
+      {icon && <Icon name={loading ? "refresh" : icon} className={iconClass} />}
       {children}
     </button>
   );
 }
 
 export function ButtonLink({ variant, icon, className, children, ...rest }: LinkProps & { variant?: Variant; icon?: IconName }) {
+  const isArrow = icon === "arrow-right";
+  const extra = [isArrow ? "group" : "", className ?? ""].filter(Boolean).join(" ");
   return (
-    <Link className={buttonClass(variant, className)} {...rest}>
-      {icon && <Icon name={icon} />}
+    <Link className={buttonClass(variant, extra)} {...rest}>
+      {icon && (
+        <Icon
+          name={icon}
+          className={isArrow ? "transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none" : ""}
+        />
+      )}
       {children}
     </Link>
   );
@@ -115,7 +139,13 @@ export function Meter({
   if (!hasThresholds) {
     return (
       <div className={`h-1.5 overflow-hidden rounded-[3px] bg-surface-2 ${className}`}>
-        <div className={`h-full rounded-[3px] transition-[width] duration-300 ${TONE_BG[tone]}`} style={{ width: `${pct}%` }} />
+        <m.div
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: DUR.slow, ease: EASE_OUT }}
+          className={`h-full origin-left rounded-[3px] transition-[width] duration-300 ${TONE_BG[tone]}`}
+          style={{ width: `${pct}%` }}
+        />
       </div>
     );
   }
@@ -133,10 +163,17 @@ export function Meter({
       aria-label={`Điểm ${value.toFixed(2)} – vùng ${zone}`}
       title={`Điểm ${value.toFixed(2)} → vùng ${zone} (Đỏ < ${redBelow.toFixed(2)} · Xanh ≥ ${greenFrom.toFixed(2)})`}
     >
-      <div className="absolute inset-x-0 top-1/2 flex h-1.5 -translate-y-1/2 gap-[2px] overflow-hidden rounded-full">
-        <span className={`h-full bg-red ${tone === "red" ? "opacity-70" : "opacity-25"}`} style={{ width: `${rPct}%` }} />
-        <span className={`h-full bg-yellow ${tone === "yellow" ? "opacity-70" : "opacity-25"}`} style={{ width: `${gPct - rPct}%` }} />
-        <span className={`h-full flex-1 bg-green ${tone === "green" ? "opacity-70" : "opacity-25"}`} />
+      <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full">
+        <m.div
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: DUR.slow, ease: EASE_OUT }}
+          className="flex h-full w-full origin-left gap-[2px]"
+        >
+          <span className={`h-full bg-red ${tone === "red" ? "opacity-70" : "opacity-25"}`} style={{ width: `${rPct}%` }} />
+          <span className={`h-full bg-yellow ${tone === "yellow" ? "opacity-70" : "opacity-25"}`} style={{ width: `${gPct - rPct}%` }} />
+          <span className={`h-full flex-1 bg-green ${tone === "green" ? "opacity-70" : "opacity-25"}`} />
+        </m.div>
       </div>
       <span
         aria-hidden
@@ -198,7 +235,7 @@ export function SkeletonGrid({ count = 6 }: { count?: number }) {
 
 export function SkeletonPage() {
   return (
-    <div className="anim-fade-up flex flex-1 flex-col gap-5 px-8 pb-7 pt-6">
+    <div className="flex flex-1 flex-col gap-5 px-8 pb-7 pt-6">
       <div className="flex flex-col gap-2">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-4 w-96 max-w-full" />
@@ -213,12 +250,35 @@ export function SkeletonPage() {
 }
 
 // ---------- Ô số (StatCell) ----------
-export function StatCell({ label, value, unit, delta }: { label: string; value: ReactNode; unit?: string; delta?: ReactNode }) {
+export interface StatNumeric {
+  value: number | null;
+  format: (n: number) => string;
+  duration?: number;
+}
+
+export function StatCell({
+  label,
+  value,
+  numeric,
+  unit,
+  delta,
+}: {
+  label: string;
+  value?: ReactNode;
+  numeric?: StatNumeric;
+  unit?: string;
+  delta?: ReactNode;
+}) {
+  const content = numeric ? (
+    <CountUp value={numeric.value} format={numeric.format} duration={numeric.duration} />
+  ) : (
+    value
+  );
   return (
     <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 px-5 py-4">
       <p className="t-small text-ink-2">{label}</p>
       <p className="flex items-baseline gap-2">
-        <span className="t-stat">{value}</span>
+        <span className="t-stat">{content}</span>
         {unit && <span className="t-small text-ink-3">{unit}</span>}
       </p>
       {delta}
@@ -258,21 +318,38 @@ interface SegmentedProps<T extends string> {
 }
 
 export function Segmented<T extends string>({ value, options, onChange }: SegmentedProps<T>) {
+  const id = useId();
+  const layoutId = `seg-${id}`;
   return (
     <div className="flex gap-0.5 rounded-[9px] bg-surface-2 p-[3px]">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          className={`flex flex-1 items-center justify-center gap-1.5 rounded-[7px] py-1.5 t-label transition ${
-            value === o.value ? "bg-surface text-ink shadow-[0_1px_3px_rgba(15,23,41,0.12)]" : "text-ink-3 hover:text-ink"
-          }`}
-        >
-          {o.icon && <Icon name={o.icon} size={15} />}
-          {o.label}
-        </button>
-      ))}
+      {options.map((o) => {
+        const active = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(o.value)}
+            className={`relative flex flex-1 items-center justify-center gap-1.5 rounded-[7px] py-1.5 t-label transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 ${
+              active ? "text-ink" : "text-ink-3 hover:text-ink"
+            }`}
+          >
+            {active && (
+              <m.span
+                layoutId={layoutId}
+                data-layout-id={layoutId}
+                aria-hidden
+                transition={{ duration: DUR.base, ease: EASE_OUT }}
+                className="absolute inset-0 rounded-[7px] bg-surface shadow-sm"
+              />
+            )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              {o.icon && <Icon name={o.icon} size={15} />}
+              {o.label}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

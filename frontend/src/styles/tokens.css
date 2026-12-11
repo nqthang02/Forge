@@ -1,0 +1,187 @@
+/* Mercury Design System Tokens — Light (:root) & Dark ([data-theme="dark"]).
+ * Nguồn: frontend/design/mercury.json & frontend/DESIGN.md
+ */
+:root {
+  /* Màu nền & viền (Mercury Light) */
+  --bg: #f5f6fa;
+  --surface: #ffffff;
+  --surface-2: #eceef5;
+  --sunken: #f8f9fc;
+  --border: #e2e5ef;
+  --border-strong: #c8cde0;
+
+  /* Chữ (Mercury Light) */
+  --ink: #171721;
+  --ink-2: #454759;
+  --ink-3: #5e6175;
+
+  /* Màu nhấn (Mercury Indigo) */
+  --accent: #5266eb;
+  --accent-ink: #3b4cc4;
+  --accent-soft: #eef0fd;
+  --on-accent: #ffffff;
+
+  /* Mở rộng ngữ nghĩa Cổng C (Đỏ / Vàng / Xanh) */
+  --red: #e5484d;
+  --red-ink: #b4232a;
+  --red-soft: #fdebec;
+  --yellow: #e2a21b;
+  --yellow-ink: #8a5a00;
+  --yellow-soft: #fcf3dc;
+  --green: #2c9f68;
+  --green-ink: #16754a;
+  --green-soft: #e2f4eb;
+
+  /* Toast */
+  --toast: #171721;
+
+  /* Bóng (Mercury Light) */
+  --shadow-sm: 0 1px 2px 0 color-mix(in srgb, #171721 6%, transparent), 0 1px 3px 0 color-mix(in srgb, #171721 4%, transparent);
+  --shadow-md: 0 8px 20px -10px color-mix(in srgb, #171721 16%, transparent), 0 2px 6px -2px color-mix(in srgb, #171721 6%, transparent);
+  --shadow-accent: 0 2px 6px -1px color-mix(in srgb, #5266eb 32%, transparent);
+
+  /* Bo góc */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* Chuyển động */
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 240ms;
+  --dur-page: 320ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  /* Màu nền & viền (Mercury Dark) */
+  --bg: #171721;
+  --surface: #1e1e2a;
+  --surface-2: #272735;
+  --sunken: #13131c;
+  --border: #2e2e3f;
+  --border-strong: #424258;
+
+  /* Chữ (Mercury Dark) */
+  --ink: #ededf3;
+  --ink-2: #c3c3cc;
+  --ink-3: #9d9da8;
+
+  /* Màu nhấn (Mercury Periwinkle) */
+  --accent: #9cb4e8;
+  --accent-ink: #cdddff;
+  --accent-soft: #252b4a;
+  --on-accent: #171721;
+
+  /* Mở rộng ngữ nghĩa Cổng C (Đỏ / Vàng / Xanh) */
+  --red: #ff6369;
+  --red-ink: #ff9ea2;
+  --red-soft: #3b151a;
+  --yellow: #f5b940;
+  --yellow-ink: #f7cf7f;
+  --yellow-soft: #33270e;
+  --green: #3dd68c;
+  --green-ink: #80e3b3;
+  --green-soft: #0e2f21;
+
+  /* Toast */
+  --toast: #272735;
+
+  /* Bóng (Mercury Dark) */
+  --shadow-sm: 0 1px 2px 0 color-mix(in srgb, #000000 32%, transparent);
+  --shadow-md: 0 10px 24px -10px color-mix(in srgb, #000000 52%, transparent);
+  --shadow-accent: 0 2px 8px -1px color-mix(in srgb, #9cb4e8 24%, transparent);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-sunken: var(--sunken);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-red: var(--red);
+  --color-red-ink: var(--red-ink);
+  --color-red-soft: var(--red-soft);
+  --color-yellow: var(--yellow);
+  --color-yellow-ink: var(--yellow-ink);
+  --color-yellow-soft: var(--yellow-soft);
+  --color-green: var(--green);
+  --color-green-ink: var(--green-ink);
+  --color-green-soft: var(--green-soft);
+  --color-toast: var(--toast);
+
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Be Vietnam Pro", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-accent: var(--shadow-accent);
+}
+
+/* Thang 9 kiểu chữ Mercury / tiếng Việt (@utility t-*) */
+@utility t-display {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 30px;
+  line-height: 36px;
+  letter-spacing: -0.6px;
+}
+@utility t-stat {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 30px;
+  line-height: 34px;
+  letter-spacing: -0.6px;
+}
+@utility t-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: -0.2px;
+}
+@utility t-h3 {
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 22px;
+}
+@utility t-body {
+  font-size: 14px;
+  line-height: 20px;
+}
+@utility t-label {
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 18px;
+}
+@utility t-small {
+  font-size: 12px;
+  line-height: 16px;
+}
+@utility t-caption {
+  font-weight: 500;
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.22px;
+}
+@utility t-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+}

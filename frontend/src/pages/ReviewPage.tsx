@@ -1,15 +1,19 @@
 // Phân loại (Cổng C) (FR-F06, UX-08, UX-10): 3 tab Đỏ/Vàng/Xanh + tab mẫu duyệt Cổng D, lọc ảnh có sửa, lazy loading + skeleton.
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
 import { PAGE_SIZE, useBatch, useBatchGates, useImages, useOverlaySrc } from "../api/hooks";
 import { RISKS, type BatchDetail, type ImageItem, type Risk } from "../api/types";
 import { BatchPicker, MissingImage, OpenCvatButton, RiskChip } from "../components/domain";
 import { InfoTip } from "../components/InfoTip";
 import { Page } from "../components/Layout";
+import { Stagger } from "../components/motion";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
 import { Button, ButtonLink, Chip, Meter, Skeleton, SkeletonCard, SkeletonGrid, TONE_BG } from "../components/ui";
 import { QC_REASON, RISK_HINT, RISK_LABEL, reached } from "../labels";
 import { fmtNum } from "../lib/format";
+import { DUR, EASE_OUT } from "../lib/motion";
 import { useSelectedBatch } from "../lib/useSelectedBatch";
 
 type Tab = Risk | "sample";
@@ -128,17 +132,27 @@ function ReviewBoard({ batch }: { batch: BatchDetail }) {
               <EmptyPanel title="Không có ảnh trong nhóm này" />
             ) : (
               <>
-                <div className={`grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4 transition-opacity duration-200 ${images.isPlaceholderData ? "opacity-60" : ""}`}>
-                  {data.items.map((img) => (
-                    <ImageTile
-                      key={img.id}
-                      image={img}
-                      inCvat={reached(batch.status, "in_cvat")}
-                      redBelow={redBelow}
-                      greenFrom={greenFrom}
-                    />
-                  ))}
-                </div>
+                <AnimatePresence mode="wait" initial={false}>
+                  <m.div
+                    key={`${tab}-${onlyChanged}`}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: images.isPlaceholderData ? 0.6 : 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: DUR.fast, ease: EASE_OUT }}
+                  >
+                    <Stagger className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
+                      {data.items.map((img) => (
+                        <ImageTile
+                          key={img.id}
+                          image={img}
+                          inCvat={reached(batch.status, "in_cvat")}
+                          redBelow={redBelow}
+                          greenFrom={greenFrom}
+                        />
+                      ))}
+                    </Stagger>
+                  </m.div>
+                </AnimatePresence>
                 <Pager page={data.page} pages={Math.ceil(data.total / PAGE_SIZE)} total={data.total} onPage={setPage} />
               </>
             )
@@ -174,19 +188,21 @@ function ImageTile({
   inCvat,
   redBelow,
   greenFrom,
+  style,
 }: {
   image: ImageItem;
   inCvat: boolean;
   redBelow?: number;
   greenFrom?: number;
+  style?: CSSProperties;
 }) {
   const src = useOverlaySrc(image.overlay_url);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
-    <article className="card-hover group overflow-hidden rounded-xl border border-line bg-surface">
+    <article style={style} className="anim-fade-up card-hover group overflow-hidden rounded-xl border border-line bg-surface">
       <Link to={`/review/images/${image.id}`} className="block">
-        <div className="relative aspect-video overflow-hidden bg-[#151b2b]">
+        <div className="relative aspect-video overflow-hidden bg-toast">
           {!loaded && !failed && <Skeleton className="absolute inset-0 rounded-none" />}
           {failed && <MissingImage compact />}
           <img

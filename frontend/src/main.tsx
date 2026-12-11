@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import { ApiError } from "./api/client";
 import { keys } from "./api/hooks";
 import { App } from "./App";
+import { MotionRoot } from "./components/motion";
 import { ToastProvider } from "./components/Toast";
 import "./index.css";
 
@@ -30,9 +31,11 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <ToastProvider>
-          <App />
-        </ToastProvider>
+        <MotionRoot>
+          <ToastProvider>
+            <App />
+          </ToastProvider>
+        </MotionRoot>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,
