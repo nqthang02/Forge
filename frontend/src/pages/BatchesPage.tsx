@@ -105,7 +105,7 @@ function BatchTable({ batches }: { batches: BatchSummary[] }) {
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-[14px] border border-line bg-surface">
+      <div className="glass overflow-hidden rounded-2xl">
         <table className="w-full">
           <thead className="border-b border-line bg-sunken text-left t-caption text-ink-3">
             <tr>

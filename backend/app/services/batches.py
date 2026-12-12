@@ -35,12 +35,19 @@ def create_batch(conn, body: BatchCreate, user_id: int) -> int:
         thresholds=pipeline.thresholds(), progress_total=len(result.valid),
         baseline=baseline, baseline_half=body.baseline_half if baseline else None,
     )
-    rows = [{"file_name": Path(p).name, "path": storage.to_db(p), "valid": True, "half": half_of.get(Path(p).name)}
-            for p in result.valid]
+    rows = [{"file_name": Path(p).name, "path": storage.to_db(p), "valid": True, "half": half_of.get(Path(p).name),
+             "bytes": _size(p)} for p in result.valid]
     rows += [{"file_name": Path(d["path"]).name, "path": storage.to_db(d["path"]), "valid": False,
-              "invalid_reason": d["reason"]} for d in result.invalid]
+              "invalid_reason": d["reason"], "bytes": _size(d["path"])} for d in result.invalid]
     repo_images.insert_many(conn, batch_id, rows)
     return batch_id
+
+
+def _size(path: str) -> int | None:
+    try:
+        return Path(path).stat().st_size
+    except OSError:
+        return None
 
 
 def assign_halves(names: list[str], split: str | None) -> dict[str, str]:

@@ -23,6 +23,14 @@ log = logging.getLogger("m26.backend")
 def _startup() -> None:
     settings = get_settings()
     check_key()  # thiếu/sai CVAT_TOKEN_KEY → dừng (SRS SEC-06)
+    if settings.storage == "s3":
+        missing = [n for n, v in (("S3_BUCKET", settings.s3_bucket), ("S3_ACCESS_KEY_ID", settings.s3_access_key_id),
+                                  ("S3_SECRET_ACCESS_KEY", settings.s3_secret_access_key.get_secret_value()))
+                   if not v]
+        if missing:
+            raise RuntimeError(f"M26_STORAGE=s3 nhưng thiếu {', '.join(missing)} trong .env – xem backend/README.md "
+                               "mục Lưu ảnh lên cloud")
+        log.info("Lưu ảnh trên cloud: bucket %s (%s)", settings.s3_bucket, settings.s3_endpoint or "AWS")
     if m26pipeline.CONTRACT_VERSION != EXPECTED_CONTRACT:
         log.warning(
             "Lệch hợp đồng H1: m26pipeline %s, Backend viết theo %s – xem pipeline/CHANGELOG.md",

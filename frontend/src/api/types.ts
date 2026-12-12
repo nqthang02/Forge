@@ -484,3 +484,23 @@ export interface Experiments {
   qc_calibration: QcCalibration;
 }
 export type ExperimentName = keyof Experiments;
+
+// ---------------- Ảnh của tôi (GET /me/storage, lưu ảnh cloud 12/12) ----------------
+export interface StorageBatch {
+  id: number;
+  name: string;
+  status: Status;
+  created_at: string;
+  image_count: number;
+  bytes: number;
+  /** `/images/{id}/original` – Backend trả file hoặc chuyển hướng tới link cloud ký tạm. */
+  cover_url: string | null;
+}
+
+export interface StorageOverview {
+  storage: "local" | "s3";
+  used_bytes: number;
+  /** 0 = không giới hạn */
+  quota_bytes: number;
+  batches: StorageBatch[];
+}

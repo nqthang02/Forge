@@ -409,6 +409,26 @@ const routes: Route[] = [
   ["DELETE", /^\/me\/cvat$/, () => void (cvat = { connected: false, url: null, cvat_username: null, token_last4: null, status: null, verified_at: null })],
   ["GET", /^\/batches$/, () => batches.map(summary)],
   [
+    "GET",
+    /^\/me\/storage$/,
+    () => {
+      const list = batches.map((b) => ({
+        id: b.id, name: b.name, status: b.status, created_at: b.created_at,
+        image_count: b.images.length, bytes: b.images.length * 150_000, cover_url: null,
+      }));
+      return { storage: "s3", used_bytes: list.reduce((s, b) => s + b.bytes, 0), quota_bytes: 2048 * 1024 * 1024, batches: list };
+    },
+  ],
+  [
+    "DELETE",
+    /^\/batches\/(\d+)$/,
+    ([id]) => {
+      const b = findBatch(id);
+      if (b.status === "ai_running") fail(409, "Batch đang chạy AI – đợi chạy xong rồi xóa");
+      batches.splice(batches.indexOf(b), 1);
+    },
+  ],
+  [
     "POST",
     /^\/batches(\/upload)?$/,
     (_, body) => {

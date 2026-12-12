@@ -46,8 +46,9 @@ def run_batch(batch_id: int) -> None:
             try:
                 overlay = storage.overlay_path(batch_id, img["file_name"])
                 pipeline.set_last_gate_b(None)
+                src = storage.fetch(img["path"])  # máy này thiếu ảnh → tải từ cloud (M26_STORAGE=s3)
                 qc, size = pipeline.process_image(
-                    str(storage.from_db(img["path"])), batch["model_version"], batch["qc_model"],
+                    str(src), batch["model_version"], batch["qc_model"],
                     batch["thresholds"], overlay,
                 )
                 gate_b = pipeline.pop_last_gate_b() or {
@@ -55,6 +56,7 @@ def run_batch(batch_id: int) -> None:
                     "kept": len(qc.objects),
                     "suspect": sum(1 for o in qc.objects if o.flag == "suspect"),
                 }
+                storage.keep(overlay)
                 repo_images.save_result(conn, img["id"], qc, size, storage.to_db(overlay), gate_b)
             except Exception as e:  # noqa: BLE001 – lỗi 1 ảnh: ghi lại, chạy tiếp
                 conn.rollback()

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type R
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { useHealth, useLogin, useMe, useRegister } from "../api/hooks";
-import mark from "../assets/mark.svg";
+import { ForgeMascot } from "../components/ForgeMascot";
 
 const MAX_TRIES = 5; // SEC-04: khoá sau 5 lần sai trong 15 phút
 const LOCK_MS = 15 * 60_000;
@@ -147,7 +147,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
 
       <form onSubmit={submit} noValidate={false} className={`auth-card ${shake ? "is-shake" : ""}`} aria-describedby={errText ? "auth-error" : undefined}>
         <div className="mb-6 flex flex-col items-center text-center">
-          <img src={mark} alt="" width={36} height={36} className="mb-4" />
+          <ForgeMascot size={104} className="-mt-4 mb-2" />
           <h1 className="t-display">{copy.title}</h1>
           <p className="mt-2 t-body text-ink-2">{copy.sub}</p>
         </div>

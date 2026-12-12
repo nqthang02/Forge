@@ -1,151 +1,179 @@
-# Quy chuẩn giao diện Frontend (Mercury Design System)
+# Quy chuẩn giao diện Frontend — "Aurora Glass"
 
-## 1. Nguồn và nguyên tắc "chỉ dùng token"
+> Cập nhật 2026-12-12: thay bảng màu Mercury (nền sáng phẳng) bằng **Aurora Glass** – dashboard kính tối, nền navy gradient,
+> nhấn xanh → tím. Tên biến CSS giữ nguyên, nên mọi component cũ tự đổi theo. File này là nguồn quy chuẩn duy nhất;
+> `frontend/design/mercury.json` chỉ còn giá trị tham khảo lịch sử.
 
-- **Nguồn sự thật:** `frontend/design/mercury.json` (bộ token Mercury `mercury-com`, ngày chụp: **2026-12-11**).
-- **Kiến trúc:** Giữ nguyên **tên biến CSS** hiện có (`--bg`, `--surface`, `--ink`, `--accent`, `--red/--yellow/--green`…) trong `frontend/src/styles/tokens.css` và ánh xạ giá trị sang hệ Mercury cho cả hai chế độ **Sáng (`:root`)** và **Tối (`[data-theme="dark"]`)**.
-- **Nguyên tắc bắt buộc:**
-  1. Mọi màu sắc, cỡ chữ, khoảng cách, bo góc, bóng và thời lượng chuyển động trong `frontend/src/` phải dùng token đã khai báo trong `src/styles/tokens.css` và `src/styles/motion.css`.
-  2. **Cấm** tự viết mã màu thô (`#...`, `rgb(...)`, `rgba(...)`), cỡ chữ pixel tùy ý (`text-[13px]`), hoặc bóng tùy ý (`shadow-[...rgba...]`) ngoài `src/styles/tokens.css`. Script `npm run check:tokens` sẽ kiểm tra tự động và chặn build/PR nếu vi phạm.
-  3. **Ngoại lệ duy nhất:** 3 màu ngữ nghĩa rủi ro Đỏ / Vàng / Xanh của **Cổng C** (xem mục 2.2).
+## 0. Phân tích trang tham khảo (Vision UI Dashboard – Creative Tim)
+
+Chỉ lấy **ngôn ngữ thị giác**, không lấy thương hiệu, hình ảnh hay nội dung của họ.
+
+| Đặc điểm ở trang tham khảo | Giá trị quan sát (theme Chakra mã nguồn mở) | Áp dụng cho Forge |
+|---|---|---|
+| Nền trang navy gradient | `linear-gradient(159deg, #0F123B 14%, #090D2E 56%, #020515 86%)` | `--bg-image` (Tối) giữ đúng hướng + điểm dừng, thêm 3 quầng xanh/tím/cyan rất mờ |
+| Thẻ kính | `linear-gradient(127deg, rgba(6,11,40,.94) 19%, rgba(10,14,35,.49) 77%)`, `backdrop-filter: blur(120px)`, bo `20px`, padding `22px` | `--glass` + utility `glass`; blur 40px (nhẹ máy hơn), bo `rounded-2xl` = 20px |
+| Sidebar nổi | thẻ kính tách khỏi mép, mục đang chọn có ô icon vuông màu thương hiệu, mục khác ô icon tối | Sidebar `glass-strong` nổi cách mép 12px; ô icon 30px bo 10px: đang chọn `bg-brand`, còn lại `bg-surface-2 text-accent` |
+| Vạch ngăn mờ hai đầu | `linear-gradient(90deg, transparent, rgba(224,225,226,.7), transparent)` | utility `divider-glow` (sidebar, header thẻ có `divider`) |
+| Nút | bo `12px`, nền thương hiệu đặc | Nút chính `bg-brand` (gradient xanh → tím) + `shadow-accent`, hover thêm `shadow-glow` |
+| Ô số KPI | thẻ riêng, nhãn xám nhỏ, số lớn trắng, ô icon màu bên phải | `StatStrip` = lưới thẻ kính tách rời (không còn một dải chia vạch); `KpiCard` giữ ô icon màu bên phải |
+| Biểu đồ | đường cong mượt + vùng tô gradient mờ dần, cột bo tròn gradient | Giữ `AreaChart` / `GradientBars`; chuỗi phụ dùng `--brand-3` (cyan) thay xám |
+| Thẻ chào ("Welcome back") | thẻ lớn đầu dashboard có ảnh nền | `WelcomeCard` ở Tổng quan, nền cực quang động (Lucian #319) |
+| Thẻ "Need help?" cuối sidebar | thẻ gradient + nút | `HelpCard`: nền cực quang + mascot + link Hướng dẫn |
+| Font | Plus Jakarta Display | `Plus Jakarta Sans` cho tiêu đề/số (có dấu tiếng Việt), thân bài giữ `Be Vietnam Pro` |
+
+## 1. Nguyên tắc "chỉ dùng token"
+
+- **Nguồn sự thật:** `src/styles/tokens.css` (màu, bóng, bo góc, gradient, kính) và `src/styles/motion.css` (chuyển động).
+- **Chế độ:** **Tối là mặc định** (`[data-theme="dark"]`, đặt trong `index.html` khi chưa có `localStorage["m26-theme"]`); Sáng (`:root`) là lựa chọn của người dùng. Hai chế độ có cùng cấu trúc: nền gradient + thẻ kính.
+- **Bắt buộc:**
+  1. Mọi màu, cỡ chữ, khoảng cách, bo góc, bóng, gradient và thời lượng chuyển động trong `src/` dùng token / utility đã khai báo.
+  2. **Cấm** mã màu thô (`#...`, `rgb(...)`, `rgba(...)`), cỡ chữ px tùy ý (`text-[13px]`), bóng tùy ý (`shadow-[...rgba...]`) ngoài `src/styles/tokens.css`. `npm run check:tokens` chặn vi phạm (bỏ qua mã vendored `src/styles/lucian/` và `src/mocks/`).
+  3. **Không** tự viết `bg-surface border border-line` cho một khối nội dung – dùng `Card` hoặc utility `glass`.
   4. **Không thay đổi** nhãn tiếng Việt, luồng nghiệp vụ (`flow.ts`, `labels.ts`, `glossary.ts`), route hay API.
 
 ---
 
 ## 2. Màu sắc
 
-### 2.1. Bảng ánh xạ token Mercury → biến CSS
+### 2.1. Token nền, chữ, nhấn
 
-| Tên biến CSS | Vai trò | Mercury token | Sáng (`:root`) | Tối (`[data-theme="dark"]`) |
+| Biến CSS | Vai trò | Sáng (`:root`) | Tối (mặc định) |
+|---|---|---|---|
+| `--bg` | Màu nền gốc (dưới `--bg-image`) | `#eef1fa` | `#060a26` |
+| `--surface` | Nền **đặc**: ô nhập, menu thả, tooltip, bảng chọn | `#ffffff` | `#0f1535` |
+| `--surface-2` | Nền nâng nhẹ: khay Segmented, ô icon nav, chip trung tính | `#e9edf8` | `#1a1f37` |
+| `--sunken` | Nền chìm: hover hàng bảng, vùng phụ | `#f5f7fc` | `#0b1030` |
+| `--border` | Viền mảnh 1px (`border-line`) | `#dfe4f2` | `#232a52` |
+| `--border-strong` | Viền nút phụ, ô nhập | `#c3cbe3` | `#363f70` |
+| `--ink` | Chữ chính, tiêu đề, số | `#0f1535` | `#ffffff` |
+| `--ink-2` | Chữ phụ, mô tả | `#3f4767` | `#c4cbe0` |
+| `--ink-3` | Chữ mờ, chú thích | `#5a6280` | `#a0aec0` |
+| `--accent` | Link, focus ring, icon nhấn, đường biểu đồ chính | `#1a66f5` | `#3d84ff` |
+| `--accent-ink` | Chữ nhấn trên `--accent-soft` | `#0c46c2` | `#b3cbff` |
+| `--accent-soft` | Nền nhấn dịu | `#e8efff` | `#172250` |
+| `--on-accent` | Chữ trên nền `--accent` đặc | `#ffffff` | `#060a26` |
+| `--toast` | Nền Toast | `#0f1535` | `#1a1f37` |
+
+### 2.2. Token thương hiệu, gradient và kính (mới)
+
+| Biến CSS / utility | Giá trị | Dùng ở |
+|---|---|---|
+| `--brand-1` / `--brand-2` | `#0b63f0` / `#6c3cf5` (cả hai chế độ) | Điểm đầu/cuối gradient thương hiệu |
+| `--brand-3` | Sáng `#0f9fd0` · Tối `#21d4fd` | Cyan trang trí: chuỗi phụ biểu đồ, quầng cực quang |
+| `--on-brand` | `#ffffff` | Chữ/icon trên `bg-brand` |
+| `--gradient-brand` → utility **`bg-brand`** | `135deg, brand-1 → brand-2` (đặt luôn `color: var(--on-brand)`) | Nút chính, ô icon nav đang chọn, pill Segmented, avatar, logo, nút theme đang chọn |
+| `--gradient-text` → utility **`text-gradient`** | Sáng: xanh → tím · Tối: trắng → xanh nhạt → tím nhạt | Tiêu đề trang `h1`, chữ logo |
+| `--gradient-line` → utility **`divider-glow`** | vạch 1px mờ hai đầu | Sidebar, header thẻ `divider` |
+| `--bg-image` | navy gradient + 3 quầng (Tối) / canvas sáng + 3 quầng dịu (Sáng) | `body::before` cố định sau toàn trang (`index.css`) |
+| `--glass` → utility **`glass`** | gradient 127deg trong suốt dần + viền `--glass-border` + `--shadow-glass` + `backdrop-filter: blur(var(--glass-blur)) saturate(140%)` | `Card`, `StatCell`, `KpiCard`, bảng danh sách, TopBar khi cuộn |
+| `--glass-strong` → utility **`glass-strong`** | như trên, đặc hơn | Sidebar, ngăn kéo điều hướng mobile |
+| `--glass-blur` | Sáng `24px` · Tối `40px` | |
+
+> **Đặc / kính:** `--surface` luôn là màu **đặc** để chữ trong ô nhập, menu thả, tooltip đọc rõ khi nằm trên thẻ kính.
+> Chỉ khối chứa nội dung mới dùng kính.
+
+### 2.3. Phần mở rộng ngữ nghĩa Cổng C (Đỏ / Vàng / Xanh)
+
+Không đổi so với bản trước – đã đạt AA trên cả hai nền.
+
+| Biến CSS | Vai trò | Sáng | Tối |
+|---|---|---|---|
+| `--red` / `--red-ink` / `--red-soft` | Rủi ro Đỏ | `#e5484d` / `#b4232a` / `#fdebec` | `#ff6369` / `#ff9ea2` / `#3b151a` |
+| `--yellow` / `--yellow-ink` / `--yellow-soft` | Rủi ro Vàng | `#e2a21b` / `#8a5a00` / `#fcf3dc` | `#f5b940` / `#f7cf7f` / `#33270e` |
+| `--green` / `--green-ink` / `--green-soft` | Đạt ngưỡng Xanh | `#2c9f68` / `#16754a` / `#e2f4eb` | `#3dd68c` / `#80e3b3` / `#0e2f21` |
+
+### 2.4. Kiểm chứng tương phản WCAG 2.1 AA (≥ 4.5:1) – `npm run check:contrast`
+
+| Cặp (`chữ / nền`) | Sáng | Tối |
+|---|---|---|
+| `--ink` / `--bg` | 15,77:1 | 19,46:1 |
+| `--ink` / `--surface` | 17,81:1 | 17,81:1 |
+| `--ink-2` / `--surface` | 9,10:1 | 11,00:1 |
+| `--ink-3` / `--surface` | 6,01:1 | 7,90:1 |
+| `--on-accent` / `--accent` | 4,93:1 | 5,51:1 |
+| `--accent-ink` / `--accent-soft` | 6,82:1 | 9,34:1 |
+| `--on-brand` / `--brand-1` | 5,18:1 | 5,18:1 |
+| `--on-brand` / `--brand-2` | 5,83:1 | 5,83:1 |
+| Đỏ / Vàng / Xanh (`-ink` / `-soft`) | 5,68 / 5,36 / 5,00 | 8,15 / 9,87 / 9,37 |
+
+Chữ đặt trên nền động (cực quang) luôn có **lớp phủ** `bg-linear-to-r from-bg/85…` phía sau để giữ tương phản.
+
+---
+
+## 3. Kiểu chữ
+
+### 3.1. Họ chữ
+
+- `--font-sans`: `"Be Vietnam Pro"` – thân bài, nhãn, bảng, form.
+- `--font-display`: `"Plus Jakarta Sans", "Be Vietnam Pro"` – tiêu đề trang, số KPI (gần tinh thần font hình học của trang tham khảo, đủ dấu tiếng Việt).
+- `--font-mono`: `"JetBrains Mono"` – mã batch, ID ảnh, ngưỡng.
+- Cả ba nạp từ Google Fonts trong `index.html`.
+
+### 3.2. Thang 9 kiểu chữ (`@utility t-*`) – không đổi
+
+| Utility | Font | Weight | Cỡ / Line-height | Dùng ở |
 |---|---|---|---|---|
-| `--bg` | Nền trang chính (canvas) | `canvas` | `#f5f6fa` | `#171721` |
-| `--surface` | Nền thẻ, bảng, sidebar, topbar | `surface` | `#ffffff` | `#1e1e2a` |
-| `--surface-2` | Nền nâng nhẹ, chip trung tính, thanh track | `surface_elevated` | `#eceef5` | `#272735` |
-| `--sunken` | Nền chìm (hover hàng bảng, vùng phụ) | `surface_sunken` | `#f8f9fc` | `#13131c` |
-| `--border` | Viền mảnh 1px mặc định (`border-line`) | `border` | `#e2e5ef` | `#2e2e3f` |
-| `--border-strong` | Viền đậm hơn cho nút phụ, hover thẻ | `border_strong` | `#c8cde0` | `#424258` |
-| `--ink` | Chữ chính, tiêu đề, số liệu | `ink` | `#171721` | `#ededf3` |
-| `--ink-2` | Chữ phụ, mô tả, nhãn cột | `ink_secondary` | `#454759` | `#c3c3cc` |
-| `--ink-3` | Chữ mờ, chú thích nhỏ (đạt ≥ 4.5:1 trên `--surface`) | `ink_muted` | `#5e6175` | `#9d9da8` |
-| `--accent` | Màu nhấn chính (nút chính, link, focus ring) | `mercury_indigo` / `mercury_periwinkle` | `#5266eb` | `#9cb4e8` |
-| `--accent-ink` | Chữ màu nhấn trên nền `--accent-soft` | `mercury_indigo_ink` / `mercury_periwinkle_soft` | `#3b4cc4` | `#cdddff` |
-| `--accent-soft` | Nền màu nhấn dịu (chip accent, pill chọn) | `mercury_indigo_soft` / dark indigo tint | `#eef0fd` | `#252b4a` |
-| `--on-accent` | Chữ/icon nằm trực tiếp trên nền `--accent` | `on_accent` | `#ffffff` | `#171721` |
-| `--toast` | Nền thông báo nổi (Toast) | `toast` | `#171721` | `#272735` |
-
-> **Ghi chú chế độ Tối:** Trong thế giới nền đêm ink-violet của Mercury (`#171721` / `#1e1e2a`), `--ink-3` được gán `#9d9da8` (tương phản **6,14:1** trên `#1e1e2a`) thay vì xám tối `#70707d` (không đạt WCAG AA), và `--accent` chuyển sang Mercury Periwinkle `#9cb4e8` đi kèm `--on-accent: #171721` (**8,56:1**).
-
-### 2.2. Phần mở rộng ngữ nghĩa Cổng C (Đỏ / Vàng / Xanh)
-
-Mercury là hệ thiết kế tài chính không có bộ 3 màu phân loại rủi ro Cổng C chuyên biệt cho quy trình gán nhãn AI-assisted (Đỏ: cần sửa gấp, Vàng: cần kiểm tra, Xanh: đạt ngưỡng). Vì vậy hệ thống giữ bộ màu ngữ nghĩa Cổng C đã được hiệu chỉnh để đạt tương phản WCAG AA ≥ 4.5:1 ở cả hai chế độ Sáng và Tối, đồng thời hài hòa với nền trung tính lạnh của Mercury:
-
-| Tên biến CSS | Vai trò Cổng C | Sáng (`:root`) | Tối (`[data-theme="dark"]`) |
-|---|---|---|---|
-| `--red` | Chấm/thanh mức rủi ro Đỏ | `#e5484d` | `#ff6369` |
-| `--red-ink` | Chữ trên chip/nhãn Đỏ | `#b4232a` | `#ff9ea2` |
-| `--red-soft` | Nền chip/nhãn Đỏ | `#fdebec` | `#3b151a` |
-| `--yellow` | Chấm/thanh mức rủi ro Vàng | `#e2a21b` | `#f5b940` |
-| `--yellow-ink` | Chữ trên chip/nhãn Vàng | `#8a5a00` | `#f7cf7f` |
-| `--yellow-soft` | Nền chip/nhãn Vàng | `#fcf3dc` | `#33270e` |
-| `--green` | Chấm/thanh mức đạt ngưỡng Xanh | `#2c9f68` | `#3dd68c` |
-| `--green-ink` | Chữ trên chip/nhãn Xanh | `#16754a` | `#80e3b3` |
-| `--green-soft` | Nền chip/nhãn Xanh | `#e2f4eb` | `#0e2f21` |
-
-### 2.3. Bảng kiểm chứng tương phản WCAG 2.1 AA (≥ 4.5:1)
-
-| Cặp token (`chữ / nền`) | Tỉ lệ Sáng | Tỉ lệ Tối | Trạng thái |
-|---|---|---|---|
-| `--ink` / `--bg` | 16,47:1 | 15,25:1 | Đạt |
-| `--ink` / `--surface` | 17,78:1 | 14,13:1 | Đạt |
-| `--ink-2` / `--surface` | 9,14:1 | 9,42:1 | Đạt |
-| `--ink-3` / `--surface` | 6,10:1 | 6,14:1 | Đạt |
-| `--on-accent` / `--accent` | 4,71:1 | 8,56:1 | Đạt |
-| `--accent-ink` / `--accent-soft` | 6,14:1 | 10,10:1 | Đạt |
-| `--red-ink` / `--red-soft` | 5,68:1 | 8,15:1 | Đạt |
-| `--yellow-ink` / `--yellow-soft` | 5,36:1 | 9,87:1 | Đạt |
-| `--green-ink` / `--green-soft` | 5,00:1 | 9,37:1 | Đạt |
+| `t-display` | display | 600 | 30 / 36 | Tiêu đề trang (kèm `text-gradient`), tên trong thẻ chào |
+| `t-stat` | display | 500 | 30 / 34 | Số KPI (`tabular-nums`) |
+| `t-title` | display | 600 | 20 / 26 | Tiêu đề khu vực |
+| `t-h3` | sans | 600 | 15 / 22 | Tiêu đề `Card` |
+| `t-body` | sans | 400 | 14 / 20 | Nội dung, ô bảng, nút |
+| `t-label` | sans | 500 | 13 / 18 | Nhãn Field, Chip, Segmented |
+| `t-small` | sans | 400 | 12 / 16 | Nhãn StatCell, mô tả phụ |
+| `t-caption` | sans | 500 | 11 / 14 | Tiêu đề cột, chú thích |
+| `t-code` | mono | 400 | 12 / 16 | Batch ID, tên file, ngưỡng |
 
 ---
 
-## 3. Kiểu chữ (Typography)
+## 4. Khoảng cách, bo góc, bóng
 
-### 3.1. Họ chữ và quyết định cho tiếng Việt
+### 4.1. Khoảng cách
+Thang Tailwind bội số 4px như cũ: `gap-1`(4) · `2`(8) · `3`(12) · `4`(16) · `5`(20) · `6`(24) · `8`(32). Khối trang cách nhau `gap-6`; padding thẻ `px-5`/`pt-5`.
 
-- **Font tham chiếu Mercury:** Arcadia Display / Arcadia (độc quyền của Mercury, không hỗ trợ đầy đủ dấu tiếng Việt như `"Ếễộ ữ"`).
-- **Quyết định áp dụng:**
-  - `--font-sans`: `"Be Vietnam Pro", system-ui, sans-serif` — thân bài, nhãn UI, bảng, form (hiển thị dấu tiếng Việt rõ nét ở cỡ nhỏ 11–14px).
-  - `--font-display`: `"Bricolage Grotesque", "Be Vietnam Pro", sans-serif` — tiêu đề trang và con số KPI lớn (giữ sắc thái hình học hiện đại tương đồng Mercury).
-  - `--font-mono`: `"JetBrains Mono", ui-monospace, monospace` — mã batch, ID ảnh, số liệu kỹ thuật, ngưỡng.
+### 4.2. Bo góc (token = thang `rounded-*` của Tailwind)
 
-### 3.2. Thang 9 kiểu chữ (`@utility t-*`)
+| Token | Giá trị | Class | Dùng ở |
+|---|---|---|---|
+| `--radius-sm` | 6px | `rounded-sm` | Chip, skeleton nhỏ |
+| `--radius-md` | 10px | `rounded-md` | Ô icon nav, khối phụ trong form |
+| `--radius-lg` | 12px | `rounded-lg` | Button, mục Segmented, mục menu |
+| `--radius-xl` | 16px | `rounded-xl` | Ô nhập (`inputClass`), mục nav, khay Segmented |
+| `--radius-2xl` | 20px | `rounded-2xl` | **Mọi thẻ kính**: Card, StatCell, KpiCard, bảng, sidebar, TopBar, thẻ chào |
+| `--radius-full` | 9999px | `rounded-full` | Chấm trạng thái, avatar, Meter |
 
-| Utility class | Nhóm Mercury | Font family | Weight | Cỡ chữ | Line-height | Letter-spacing | Dùng ở |
-|---|---|---|---|---|---|---|---|
-| `t-display` | `display` | `--font-display` | 600 | `30px` | `36px` | `-0.6px` | Tiêu đề chính trang |
-| `t-stat` | `stat` | `--font-display` | 500 | `30px` | `34px` | `-0.6px` | Số liệu KPI trong `StatCell` (`tabular-nums`) |
-| `t-title` | `title` | `--font-display` | 600 | `20px` | `26px` | `-0.2px` | Tiêu đề khu vực, tiêu đề form Auth |
-| `t-h3` | `h3` | `--font-sans` | 600 | `15px` | `22px` | `0` | Tiêu đề `Card`, tiêu đề nhóm |
-| `t-body` | `body` | `--font-sans` | 400 | `14px` | `20px` | `0` | Nội dung chính, ô bảng, nút |
-| `t-label` | `label` | `--font-sans` | 500 | `13px` | `18px` | `0` | Nhãn `Field`, `Chip`, `Segmented`, `Toast` |
-| `t-small` | `small` | `--font-sans` | 400 | `12px` | `16px` | `0` | Nhãn `StatCell`, mô tả phụ |
-| `t-caption` | `caption` | `--font-sans` | 500 | `11px` | `14px` | `0.22px` | Tiêu đề cột bảng, delta KPI, chú thích |
-| `t-code` | `code` | `--font-mono` | 400 | `12px` | `16px` | `0` | Batch ID, tên file ảnh, ngưỡng số |
+**Cấm** giá trị tùy ý như `rounded-[14px]`, `gap-[3px]`.
+
+### 4.3. Bóng
+
+| Token | Class | Dùng ở |
+|---|---|---|
+| `--shadow-sm` | `shadow-sm` | Mục nav đang chọn, kim Meter |
+| `--shadow-md` | `shadow-md` | Menu thả, Toast, tooltip, ngăn kéo |
+| `--shadow-glass` | `shadow-glass` (có sẵn trong `glass`) | Thẻ kính |
+| `--shadow-accent` | `shadow-accent` | Nút chính, ô icon nav đang chọn, pill Segmented |
+| `--shadow-glow` | `shadow-glow` | Hover nút chính |
 
 ---
 
-## 4. Khoảng cách, bo góc và bóng
+## 5. Bố cục & Component
 
-### 4.1. Thang khoảng cách (bội số của 4px / 2px chuẩn Tailwind)
-
-| Token / bước | Giá trị | Class Tailwind tương ứng | Dùng ở |
-|---|---|---|---|
-| `1` | `4px` | `gap-1`, `p-1` | Khoảng cách siêu gọn (icon + nhãn nhỏ) |
-| `1.5` | `6px` | `gap-1.5`, `p-1.5` | Bên trong `Chip`, `StatCell` |
-| `2` | `8px` | `gap-2`, `p-2`, `py-2` | Padding nút, khoảng cách giữa các nút |
-| `2.5` | `10px` | `gap-2.5` | Danh sách gọn, hàng skeleton |
-| `3` | `12px` | `gap-3`, `p-3` | Khoảng cách nhóm nhỏ |
-| `3.5` | `14px` | `px-3.5`, `mb-3.5` | Padding ngang nút, header thẻ |
-| `4` | `16px` | `gap-4`, `p-4` | Lưới thẻ, padding `StatCell` dọc |
-| `5` | `20px` | `gap-5`, `px-5`, `p-5` | Padding `Card`, khoảng cách khối trang |
-| `6` | `24px` | `gap-6`, `pt-6` | Khoảng cách khối lớn, padding đầu trang |
-| `7` | `28px` | `pb-7` | Padding đáy trang |
-| `8` | `32px` | `px-8` | Padding ngang khung nội dung chính |
-
-### 4.2. Thang bo góc (`--radius-*`)
-
-| Token CSS | Giá trị | Class Tailwind | Dùng ở |
-|---|---|---|---|
-| `--radius-sm` | `6px` | `rounded-md` | `Chip`, `Skeleton`, nút nhỏ |
-| `--radius-md` | `8px` | `rounded-lg` | `Button`, `Field` input, mục `Segmented` |
-| `--radius-lg` | `12px` | `rounded-xl` | `Card`, `StatStrip`, bảng, `Toast`, panel |
-| `--radius-xl` | `16px` | `rounded-2xl` | Thẻ Auth, hộp thoại nổi |
-| `--radius-full` | `9999px` | `rounded-full` | Chấm trạng thái, thanh `Meter`, pill tròn |
-
-### 4.3. Thang bóng (`--shadow-*`)
-
-| Token CSS | Class Tailwind | Sáng | Tối | Dùng ở |
-|---|---|---|---|---|
-| `--shadow-sm` | `shadow-sm` | Bóng nhẹ ink-violet 6%/4% | Bóng đen 32% | TopBar khi cuộn, pill `Segmented` |
-| `--shadow-md` | `shadow-md` | Bóng nâng thẻ 16%/6% | Bóng đen 52% | Hover `Card` (`.card-hover`), `Toast`, thẻ Auth |
-| `--shadow-accent` | `shadow-accent` | Bóng dịu màu Indigo 32% | Bóng dịu Periwinkle 24% | Nút `Button variant="primary"` |
-
-**Quy định cấm:** Không dùng giá trị tùy ý ngoài thang như `rounded-[10px]`, `gap-[3px]`, `p-[13px]`, `shadow-[0_2px_3px_rgba(...)]`.
-
----
-
-## 5. Quy chuẩn Component
-
-| Component | Biến thể & Token | Trạng thái | Motion |
-|---|---|---|---|
-| **Button** | `primary` (`--accent`, `--on-accent`, `--shadow-accent`); `secondary` (`--surface`, `--ink`, `--border-strong`); `ghost` (trong suốt, `--ink-2`). | Hover (`brightness-110` / `--sunken` / `--surface-2`), Active (`scale-[0.98]`), Focus (`ring-2 ring-accent ring-offset-2 ring-offset-surface`), Disabled (`opacity-50 pointer-events-none`), Loading (`aria-busy="true"`, icon `refresh` xoay). | Chuyển đổi `--dur-fast` / `--dur-base`; icon `arrow-right` trượt `+2px` khi hover. |
-| **Chip** | 5 tone: `red`, `yellow`, `green`, `accent`, `neutral` (`--*-soft` + `--*-ink` + chấm `--*`). Bo `--radius-sm`, chữ `t-label`. | Tĩnh (chỉ thị trạng thái / mức rủi ro). | Không đổi màu hay nhấp nháy gây hiểu nhầm rủi ro. |
-| **Card** | Nền `--surface`, viền `--border`, bo `--radius-lg`, padding `px-5 py-5`. | `hoverable`: viền `--border-strong`, bóng `--shadow-md`, nâng `-2px`. | `.card-hover` dùng `--dur-base` + `--ease-out`. |
-| **StatCell** | Nằm trong `StatStrip` (`--surface`, `divide-line`). Nhãn `t-small text-ink-2`, giá trị `t-stat text-ink`, đơn vị/delta `t-caption`. | Giá trị số hợp lệ hoặc `null` (hiện `–`). | `CountUp` 1 lần khi mount đầu tiên (không chạy với `null` hay reduced-motion). |
-| **Field** | Nhãn `t-label text-ink`, ô nhập nền `--surface`, viền `--border-strong`, bo `--radius-md`, chữ `t-body`. | Hover viền rõ hơn; Focus viền `--accent` + focus ring; Error viền `--red` + dòng lỗi `--red-ink`; Disabled `--sunken` + `opacity-60`. | Chuyển màu viền `--dur-fast`. |
-| **Segmented** | Khay `--surface-2`, bo `--radius-md`; nút chọn dùng pill nền `--surface` + `--shadow-sm`, chữ `--ink` (`t-label`); nút chưa chọn `--ink-2`. | Hover chữ `--ink`; Focus ring chuẩn. | Pill trượt giữa các mục bằng `layoutId` (`--dur-base`, `--ease-out`). |
-| **Toast** | Nền `--toast`, chữ sáng tương phản cao (`--surface` ở Sáng / `--ink` ở Tối), bóng `--shadow-md`, bo `--radius-lg`, chữ `t-label`. | Hiện tạm thời, có thể đóng ngay không bị chặn. | Vào: `y: 12px → 0` + fade (`--dur-base`); Ra: fade (`--dur-fast`) qua `AnimatePresence`. |
-| **Table row** | Nền `--surface`, viền ngăn `--border`, chữ `t-body` / `t-code`. | Hover nền `--sunken` (`.row-hover`). | `.row-hover` `--dur-fast`; `Stagger` tối đa 12 hàng đầu (`30ms`/hàng), hàng thứ 13 trở đi hiện ngay. |
-| **Empty / Error / Loading** | `StatePanel`: nền `--surface` hoặc `--sunken`, viền `--border`, tiêu đề `t-h3`, mô tả `t-body text-ink-2`. `Skeleton`: gradient `--surface-2` → `--sunken`. | Chuyển từ Loading sang nội dung mượt, không nhảy layout. | `Skeleton` shimmer `1.4s` (tắt khi reduced-motion); nội dung thay thế fade-in `--dur-fast` (`120ms`). |
+| Thành phần | Quy chuẩn |
+|---|---|
+| **AppLayout** | Không còn "tấm" trắng: nội dung nằm thẳng trên `--bg-image`. Sidebar nổi (`p-3`, `glass-strong`, `rounded-2xl`, rộng 248px). < LG: ngăn kéo `glass-strong`. |
+| **Sidebar** | Logo `bg-brand` + chữ `text-gradient` in hoa; `divider-glow`; mục nav: ô icon 30px (`rounded-md`) – đang chọn `bg-brand shadow-accent`, chưa chọn `bg-surface-2 text-accent`; nền mục chọn trượt bằng `layoutId` (`bg-surface-2/80` + viền). Cuối: `HelpCard` → thẻ CVAT → chọn Sáng/Tối. |
+| **TopBar (`Page`)** | Trong suốt khi ở đầu trang; cuộn > 4px thì thành `glass` nổi (`lg:mx-3 lg:mt-3 rounded-2xl`). Avatar `bg-brand`. |
+| **Tiêu đề trang** | `t-display text-gradient` + nút `?` kính. |
+| **Button** | `primary`: `bg-brand shadow-accent`, hover `brightness-110 shadow-glow`; `secondary`: `bg-surface/70` + `border-line-strong` + blur, hover viền `accent/60`; `ghost`: chữ `ink-2`. Bo `rounded-lg`, `font-semibold`. Active `scale-[0.98]`, focus ring chuẩn. |
+| **Card** | `glass rounded-2xl` + `u228-glow` (viền sáng theo con trỏ). Header `px-5 pt-5`; `divider` dùng `divider-glow`. |
+| **StatStrip / StatCell** | `StatStrip` = `GlowGroup` lưới (2 cột mobile, hàng ngang ≥ SM, `gap-3/4`); mỗi `StatCell` là thẻ `glass rounded-2xl card-hover u228-glow`. |
+| **KpiCard (Tổng quan)** | Thẻ kính như StatCell; lưới KPI là một `GlowGroup`. |
+| **WelcomeCard (Tổng quan)** | `Aurora` (Lucian #319) + `glass` + lớp phủ trái→phải; lời chào theo giờ, tên người dùng, tóm tắt việc cần làm, 1 nút. |
+| **Field / inputClass** | Nền **đặc** `bg-surface`, viền `line-strong`, `rounded-xl`, focus viền `accent` + ring `accent-soft`. |
+| **Segmented** | Khay `bg-surface-2` viền `line` `rounded-xl`; pill chọn `bg-brand` chữ `on-brand`, trượt bằng `layoutId`. |
+| **Chip** | Không đổi (5 tone `-soft` + `-ink` + chấm). |
+| **Menu thả / Tooltip / Toast** | Nền đặc `bg-surface` (Toast: `--toast`), viền `line-strong`, `shadow-md`. |
+| **Empty / Error** | `StatePanel`: viền đứt `line-strong`, nền `sunken/60` + blur, `rounded-2xl`. |
+| **Mascot** | `ForgeMascot` (gói `page-mascot`, sprite ở `public/mascots/kamran-*.webp`): ở `HelpCard` sidebar (72px) và màn Đăng nhập/Đăng ký (104px). Mỗi màn chỉ **một** mascot. |
 
 ---
 
@@ -177,22 +205,25 @@ Mercury là hệ thiết kế tài chính không có bộ 3 màu phân loại r�
 | Reveal khi cuộn (`Reveal`) | Fade + `translateY(8px → 0)` (`once: true`, `amount: 0.15`; hiện ngay nếu không có `IntersectionObserver`) | `--dur-slow` (`240ms`), `--ease-out` |
 | Đổi tab (`Segmented` / Sidebar NAV) | Pill trượt `layoutId`; lưới ảnh Cổng C đổi tab dùng crossfade (không trượt ngang) | `--dur-base` (`180ms`), `--ease-out` |
 | Đếm số liệu (`CountUp`) | Đếm từ 0 tới giá trị cuối ở lần mount đầu, định dạng `fmtNum` kiểu VN; bỏ qua khi `null` | `≤ 400ms` (`0.36s`), `--ease-out` |
+| Viền thẻ sáng theo con trỏ (Lucian #228) | Quầng sáng chạy theo con trỏ trên viền + lòng thẻ, tràn sang thẻ cạnh; rời chuột mờ dần | rAF, vào ×8/giây, ra ×2,5/giây; reduced-motion: tắt hẳn chuyển tiếp |
+| Nền cực quang (Lucian #319) | 5 quầng trôi chậm, 1 quầng đuổi con trỏ; đổi theme thì màu tan dần | rAF liên tục khi hiện trên màn; reduced-motion: vẽ 1 khung tĩnh |
+| Mascot | Đầu nhìn theo con trỏ; bấm: chớp mắt → tim/lấp lánh, bấm 4 lần nhanh: chóng mặt | `page-mascot`; tắt theo dõi khi không có chuột; reduced-motion: không nhún |
 | Link chữ (`TextLink`) | 1 trong 4 hiệu ứng gạch chân / mũi tên CSS-only | `--dur-base` (`180ms`), `--ease-out` |
 
 ---
 
-## 7. Link Effects (CSS-only)
+## 7. Hiệu ứng từ skill `lucian-uxui` (Lucian UX/UI Prompt, MIT)
 
-Chỉ sử dụng **4 hiệu ứng** trong `src/styles/link-effects.css` (dùng qua component `<TextLink>`), chỉ dùng `--accent`, `--dur-base`, `--ease-out`:
+Mã vendored nằm ở `src/styles/lucian/` và `src/components/lucian/`, mỗi file giữ dòng giấy phép `Lucian UX/UI Prompt #ID`.
+Màu luôn trỏ về token (qua `--ux-*` trong `styles/lucian/tokens.css` hoặc đọc trực tiếp `--brand-*`, `--accent`).
 
-| Class | Prop `effect` | Hiệu ứng | Nơi sử dụng |
-|---|---|---|---|
-| `.link-slide` | `"slide"` (mặc định) | Gạch chân `::after` chạy từ trái sang phải (`scaleX: 0 → 1`), khi rời chuột rút tiếp sang phải | Link trong đoạn văn, link thuật ngữ `InfoTip`, trang Hướng dẫn |
-| `.link-center` | `"center"` | Gạch chân `::after` nở đều từ tâm ra hai bên | Breadcrumb trên TopBar |
-| `.link-wavy` | `"wavy"` | Gạch chân lượn sóng (`text-decoration-style: wavy`) với `text-underline-offset` dịch nhẹ | Link mở sang hệ thống ngoài ("Mở trong CVAT") |
-| `.link-arrow` | `"arrow"` | Biểu tượng `arrow-right` trượt sang phải `+3px` khi hover | Link hành động ngắn ("Xem tất cả", "Tiếp theo" trên thẻ) |
+| # | Thành phần | File | Dùng ở | Chuyển thể |
+|---|---|---|---|---|
+| #228 | Cursor-lit glowing card borders | `styles/lucian/u228.css`, `components/lucian/GlowGroup.tsx` (`useGlow`, `GlowGroup`) | Mọi `Card`; nhóm `StatStrip`, lưới KPI Tổng quan | Gắn lên thẻ thật (`.u228-glow`) thay 4 thẻ mẫu; giữ quầng 160/220px, độ mạnh 1/.5/.14, nhịp vào ×8 – ra ×2,5; màu tím/xanh → `--brand-2`/`--accent`; bỏ qua chạm (touch) |
+| #319 | Cursor-following aurora background | `styles/lucian/u319.css`, `components/lucian/Aurora.tsx` | `HelpCard` (luôn tối), `WelcomeCard` | Khung co giãn; bỏ bảng chọn palette + chữ mẫu; 5 màu đọc từ token, đổi Sáng/Tối thì màu tan dần; dừng khi khuất màn hình hoặc tab ẩn |
+| #435, #438, #072, #450 | (đã có từ trước) | `styles/lucian/*`, `components/lucian/*` | AsyncButton, InlineAlerts, BackToTop… | Không đổi |
 
-Khi `prefers-reduced-motion: reduce`: mọi gạch chân hiển thị tĩnh, không có transition trượt/nở.
+Link hiệu ứng chữ (CSS-only, `src/styles/link-effects.css`, qua `<TextLink>`): `.link-slide` (mặc định), `.link-center` (breadcrumb), `.link-wavy` (link ra hệ thống ngoài), `.link-arrow` (link hành động ngắn). Reduced-motion: gạch chân tĩnh.
 
 ---
 
@@ -216,9 +247,15 @@ Khi `prefers-reduced-motion: reduce`: mọi gạch chân hiển thị tĩnh, kh�
 - **Hiển thị `–` ngay lập tức** khi số liệu là `null` hoặc chưa có dữ liệu.
 - **Giữ khung tỷ lệ ảnh** (`aspect-video` / `aspect-*`) trước khi ảnh tải xong để không gây nhảy layout (CLS).
 
+- **Dùng `glass` cho khối nội dung, nền đặc `bg-surface` cho ô nhập / menu / tooltip.**
+- **Đặt lớp phủ** sau chữ khi chữ nằm trên nền động (cực quang, ảnh).
+
 ### Không làm (Don't)
 - **Không animate chuyển màu giữa Đỏ / Vàng / Xanh** hoặc làm nhấp nháy chip rủi ro — người duyệt ảnh Cổng C có thể hiểu sai mức độ rủi ro của ảnh. Khi đổi tab Đỏ/Vàng/Xanh trong `ReviewPage`, chỉ dùng crossfade, không trượt ngang.
 - **Không chạy `CountUp` khi giá trị là `null`** (không bao giờ đếm từ `0` rồi nhảy sang `–`).
 - **Không tự viết mã hex/rgba/cỡ px tùy ý** ngoài `src/styles/tokens.css`, và không dùng bo góc/khoảng cách ngoài thang (`rounded-[10px]`, `gap-[3px]`).
 - **Không tạo animation dài hơn 400ms** cho tương tác UI, và không khóa thao tác bấm để chờ animation kết thúc.
 - **Không phụ thuộc `IntersectionObserver` để hiển thị nội dung** — nếu trình duyệt/môi trường (jsdom, in trang, tab ẩn) không bắn observer, `Reveal` vẫn phải hiện nội dung bình thường.
+- **Không đặt hai mascot trên cùng một màn hình**, và không dùng mascot cho thông báo lỗi/rủi ro.
+- **Không lồng thẻ kính trong thẻ kính** (blur chồng blur vừa nặng vừa đục) – khối con bên trong thẻ dùng `bg-sunken` / `bg-surface-2`.
+- **Không dùng `bg-brand` cho màu rủi ro** hay trạng thái – gradient thương hiệu chỉ cho hành động chính và điểm nhấn điều hướng.

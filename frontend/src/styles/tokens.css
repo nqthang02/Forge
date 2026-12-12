@@ -1,25 +1,48 @@
-/* Mercury Design System Tokens — Light (:root) & Dark ([data-theme="dark"]).
- * Nguồn: frontend/design/mercury.json & frontend/DESIGN.md
+/* "Aurora Glass" Design System Tokens — Tối ([data-theme="dark"], mặc định) & Sáng (:root).
+ * Cảm hứng: dashboard kính tối (nền navy gradient, thẻ kính mờ, nhấn xanh–tím) — xem frontend/DESIGN.md.
+ * Giữ nguyên TÊN biến cũ (--bg, --surface, --ink, --accent, --red/--yellow/--green…) để mọi component tự đổi theo.
  */
 :root {
-  /* Màu nền & viền (Mercury Light) */
-  --bg: #f5f6fa;
+  /* Nền & viền (Sáng) */
+  --bg: #eef1fa;
   --surface: #ffffff;
-  --surface-2: #eceef5;
-  --sunken: #f8f9fc;
-  --border: #e2e5ef;
-  --border-strong: #c8cde0;
+  --surface-2: #e9edf8;
+  --sunken: #f5f7fc;
+  --border: #dfe4f2;
+  --border-strong: #c3cbe3;
 
-  /* Chữ (Mercury Light) */
-  --ink: #171721;
-  --ink-2: #454759;
-  --ink-3: #5e6175;
+  /* Chữ (Sáng) */
+  --ink: #0f1535;
+  --ink-2: #3f4767;
+  --ink-3: #5a6280;
 
-  /* Màu nhấn (Mercury Indigo) */
-  --accent: #5266eb;
-  --accent-ink: #3b4cc4;
-  --accent-soft: #eef0fd;
+  /* Màu nhấn */
+  --accent: #1a66f5;
+  --accent-ink: #0c46c2;
+  --accent-soft: #e8efff;
   --on-accent: #ffffff;
+
+  /* Thương hiệu: gradient xanh → tím (nút chính, mục nav đang chọn, điểm nhấn) */
+  --brand-1: #0b63f0;
+  --brand-2: #6c3cf5;
+  --brand-3: #0f9fd0;
+  --on-brand: #ffffff;
+  --gradient-brand: linear-gradient(135deg, var(--brand-1) 0%, var(--brand-2) 100%);
+  --gradient-text: linear-gradient(90deg, var(--brand-1), var(--brand-2));
+  --gradient-line: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 18%, transparent), transparent);
+
+  /* Nền trang: các quầng sáng dịu trên canvas */
+  --bg-image:
+    radial-gradient(1100px 640px at 88% -12%, color-mix(in srgb, #6c3cf5 14%, transparent), transparent 62%),
+    radial-gradient(900px 600px at -12% 24%, color-mix(in srgb, #0b63f0 12%, transparent), transparent 60%),
+    radial-gradient(800px 560px at 58% 118%, color-mix(in srgb, #0f9fd0 10%, transparent), transparent 60%),
+    linear-gradient(160deg, #f3f5fc 10%, #eef1fa 55%, #e8ecf8 90%);
+
+  /* Kính (thẻ, sidebar, topbar) */
+  --glass: linear-gradient(127deg, color-mix(in srgb, #ffffff 94%, transparent) 19%, color-mix(in srgb, #ffffff 74%, transparent) 77%);
+  --glass-strong: linear-gradient(112deg, color-mix(in srgb, #ffffff 96%, transparent) 55%, color-mix(in srgb, #ffffff 80%, transparent) 100%);
+  --glass-border: color-mix(in srgb, #0f1535 9%, transparent);
+  --glass-blur: 24px;
 
   /* Mở rộng ngữ nghĩa Cổng C (Đỏ / Vàng / Xanh) */
   --red: #e5484d;
@@ -33,18 +56,21 @@
   --green-soft: #e2f4eb;
 
   /* Toast */
-  --toast: #171721;
+  --toast: #0f1535;
 
-  /* Bóng (Mercury Light) */
-  --shadow-sm: 0 1px 2px 0 color-mix(in srgb, #171721 6%, transparent), 0 1px 3px 0 color-mix(in srgb, #171721 4%, transparent);
-  --shadow-md: 0 8px 20px -10px color-mix(in srgb, #171721 16%, transparent), 0 2px 6px -2px color-mix(in srgb, #171721 6%, transparent);
-  --shadow-accent: 0 2px 6px -1px color-mix(in srgb, #5266eb 32%, transparent);
+  /* Bóng (Sáng) */
+  --shadow-sm: 0 1px 2px 0 color-mix(in srgb, #0f1535 6%, transparent), 0 1px 3px 0 color-mix(in srgb, #0f1535 4%, transparent);
+  --shadow-md: 0 10px 24px -12px color-mix(in srgb, #0f1535 20%, transparent), 0 2px 6px -2px color-mix(in srgb, #0f1535 6%, transparent);
+  --shadow-accent: 0 6px 18px -6px color-mix(in srgb, #0b63f0 45%, transparent);
+  --shadow-glass: 0 18px 40px -28px color-mix(in srgb, #0f1535 28%, transparent);
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, #1a66f5 30%, transparent), 0 10px 30px -10px color-mix(in srgb, #1a66f5 45%, transparent);
 
-  /* Bo góc */
+  /* Bo góc (giá trị cũng là thang rounded-* của Tailwind) */
   --radius-sm: 6px;
-  --radius-md: 8px;
+  --radius-md: 10px;
   --radius-lg: 12px;
   --radius-xl: 16px;
+  --radius-2xl: 20px;
   --radius-full: 9999px;
 
   /* Chuyển động */
@@ -59,24 +85,45 @@
 }
 
 [data-theme="dark"] {
-  /* Màu nền & viền (Mercury Dark) */
-  --bg: #171721;
-  --surface: #1e1e2a;
-  --surface-2: #272735;
-  --sunken: #13131c;
-  --border: #2e2e3f;
-  --border-strong: #424258;
+  /* Nền & viền (Tối – navy đêm) */
+  --bg: #060a26;
+  --surface: #0f1535;
+  --surface-2: #1a1f37;
+  --sunken: #0b1030;
+  --border: #232a52;
+  --border-strong: #363f70;
 
-  /* Chữ (Mercury Dark) */
-  --ink: #ededf3;
-  --ink-2: #c3c3cc;
-  --ink-3: #9d9da8;
+  /* Chữ (Tối) */
+  --ink: #ffffff;
+  --ink-2: #c4cbe0;
+  --ink-3: #a0aec0;
 
-  /* Màu nhấn (Mercury Periwinkle) */
-  --accent: #9cb4e8;
-  --accent-ink: #cdddff;
-  --accent-soft: #252b4a;
-  --on-accent: #171721;
+  /* Màu nhấn (xanh sáng trên nền tối; chữ trên nền accent là navy) */
+  --accent: #3d84ff;
+  --accent-ink: #b3cbff;
+  --accent-soft: #172250;
+  --on-accent: #060a26;
+
+  /* Thương hiệu */
+  --brand-1: #0b63f0;
+  --brand-2: #6c3cf5;
+  --brand-3: #21d4fd;
+  --on-brand: #ffffff;
+  --gradient-text: linear-gradient(90deg, #ffffff, #b3cbff 60%, #c8b6ff);
+  --gradient-line: linear-gradient(90deg, transparent, color-mix(in srgb, #e0e1e2 55%, transparent), transparent);
+
+  /* Nền trang: navy gradient + quầng xanh / tím / cyan */
+  --bg-image:
+    radial-gradient(1100px 680px at 88% -14%, color-mix(in srgb, #4b22e0 34%, transparent), transparent 62%),
+    radial-gradient(900px 620px at -14% 26%, color-mix(in srgb, #0b63f0 26%, transparent), transparent 60%),
+    radial-gradient(820px 600px at 58% 120%, color-mix(in srgb, #21d4fd 12%, transparent), transparent 60%),
+    linear-gradient(159deg, #0f123b 14%, #090d2e 56%, #020515 86%);
+
+  /* Kính */
+  --glass: linear-gradient(127deg, color-mix(in srgb, #060b28 94%, transparent) 19%, color-mix(in srgb, #0a0e23 52%, transparent) 77%);
+  --glass-strong: linear-gradient(112deg, color-mix(in srgb, #060b26 94%, transparent) 58%, color-mix(in srgb, #1a1f37 70%, transparent) 100%);
+  --glass-border: color-mix(in srgb, #ffffff 9%, transparent);
+  --glass-blur: 40px;
 
   /* Mở rộng ngữ nghĩa Cổng C (Đỏ / Vàng / Xanh) */
   --red: #ff6369;
@@ -90,12 +137,14 @@
   --green-soft: #0e2f21;
 
   /* Toast */
-  --toast: #272735;
+  --toast: #1a1f37;
 
-  /* Bóng (Mercury Dark) */
-  --shadow-sm: 0 1px 2px 0 color-mix(in srgb, #000000 32%, transparent);
-  --shadow-md: 0 10px 24px -10px color-mix(in srgb, #000000 52%, transparent);
-  --shadow-accent: 0 2px 8px -1px color-mix(in srgb, #9cb4e8 24%, transparent);
+  /* Bóng (Tối) */
+  --shadow-sm: 0 1px 2px 0 color-mix(in srgb, #000000 40%, transparent);
+  --shadow-md: 0 14px 32px -12px color-mix(in srgb, #000000 70%, transparent);
+  --shadow-accent: 0 8px 22px -6px color-mix(in srgb, #0b63f0 60%, transparent);
+  --shadow-glass: 0 24px 60px -34px color-mix(in srgb, #000000 85%, transparent);
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, #3d84ff 35%, transparent), 0 12px 34px -10px color-mix(in srgb, #3d84ff 55%, transparent);
 
   color-scheme: dark;
 }
@@ -124,19 +173,58 @@
   --color-green-ink: var(--green-ink);
   --color-green-soft: var(--green-soft);
   --color-toast: var(--toast);
+  --color-brand-1: var(--brand-1);
+  --color-brand-2: var(--brand-2);
+  --color-brand-3: var(--brand-3);
+  --color-on-brand: var(--on-brand);
 
   --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque", "Be Vietnam Pro", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Be Vietnam Pro", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   --shadow-sm: var(--shadow-sm);
   --shadow-md: var(--shadow-md);
   --shadow-accent: var(--shadow-accent);
+  --shadow-glass: var(--shadow-glass);
+  --shadow-glow: var(--shadow-glow);
   --shadow-card: var(--shadow-sm);
   --shadow-pop: var(--shadow-md);
 }
 
-/* Thang 9 kiểu chữ Mercury / tiếng Việt (@utility t-*) */
+/* Bề mặt kính: thẻ / ô số / panel (blur chỉ khi trình duyệt hỗ trợ) */
+@utility glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-glass);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+}
+@utility glass-strong {
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-glass);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+}
+/* Nền gradient thương hiệu (chữ trắng ≥ 4.5:1 ở cả hai điểm dừng) */
+@utility bg-brand {
+  background-image: var(--gradient-brand);
+  color: var(--on-brand);
+}
+/* Chữ gradient cho logo / tiêu đề lớn */
+@utility text-gradient {
+  background-image: var(--gradient-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* Vạch ngăn mờ hai đầu (sidebar, header thẻ lớn) */
+@utility divider-glow {
+  height: 1px;
+  background-image: var(--gradient-line);
+}
+
+/* Thang 9 kiểu chữ / tiếng Việt (@utility t-*) */
 @utility t-display {
   font-family: var(--font-display);
   font-weight: 600;

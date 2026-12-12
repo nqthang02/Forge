@@ -117,7 +117,7 @@ def connected_server(conn, user_id: int) -> str | None:
 
 
 def _missing_files(plan: dict[str, list[dict]]) -> list[str]:
-    files = [storage.from_db(i["path"]) for imgs in plan.values() for i in imgs]
+    files = [storage.fetch(i["path"]) for imgs in plan.values() for i in imgs]
     return [p.name for p in files if p is None or not p.is_file()]
 
 
@@ -135,7 +135,8 @@ def push(conn, batch: dict, user_id: int) -> None:
     missing = _missing_files(plan)
     if missing:
         raise Conflict(f"Máy chạy Backend không có {len(missing)} file ảnh của batch (vd {missing[0]}) – ảnh nằm trên "
-                       "máy đã tạo batch. Tạo batch trên máy này hoặc chép thư mục data/ sang rồi đẩy lại.")
+                       "máy đã tạo batch và chưa có trên cloud. Bật lưu cloud (M26_STORAGE=s3) rồi chạy "
+                       "scripts.migrate_to_cloud trên máy đó, hoặc chép thư mục data/ sang rồi đẩy lại.")
     try:
         cvat_server.record(conn, batch, client)
         project_id = _batch_project(conn, client, batch)
@@ -156,6 +157,7 @@ def push(conn, batch: dict, user_id: int) -> None:
                 coco = pipeline.build_coco([_image_qc(conn, i) for i in imgs], {i["file_name"]: i["file_name"] for i in imgs})
                 path = storage.coco_path(batch["id"], kind)
                 path.write_text(json.dumps(coco), encoding="utf-8")
+                storage.keep(path)
                 client.import_coco(tid, str(path))
             repo_cvat.upsert(conn, batch["id"], kind, tid, client.get_jobs(tid), client.task_url(tid))
             repo_cvat.mark_imported(conn, batch["id"], kind)
@@ -248,6 +250,8 @@ def pull(conn, batch: dict, user_id: int) -> None:
             ann, ev = storage.export_paths(batch["id"], t["kind"])
             client.export_coco(t["cvat_task_id"], str(ann))
             client.export_events(t["cvat_task_id"], str(ev))
+            storage.keep(ann)
+            storage.keep(ev)
             repo_cvat.set_export(conn, batch["id"], t["kind"], storage.to_db(ann), storage.to_db(ev))
             conn.commit()
     except CvatAuthError:
@@ -301,6 +305,8 @@ def store_upload(conn, batch: dict, kind: str, annotations: bytes, events: bytes
     ann_p, ev_p = storage.export_paths(batch["id"], kind)
     ann_p.write_text(json.dumps(coco), encoding="utf-8")
     ev_p.write_text(json.dumps(ev), encoding="utf-8")
+    storage.keep(ann_p)
+    storage.keep(ev_p)
     repo_cvat.set_export(conn, batch["id"], kind, storage.to_db(ann_p), storage.to_db(ev_p))
     return _finish_if_complete(conn, batch)
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -34,6 +34,17 @@ class Settings(BaseSettings):
     allow_signup: bool = True
     import_root: Path | None = Field(default=None, validation_alias="M26_IMPORT_ROOT")
     session_days: int = 7
+
+    # --- Lưu ảnh lên cloud (bucket chuẩn S3: Backblaze B2 / Cloudflare R2 / MinIO), xem services/blob.py ---
+    storage: Literal["local", "s3"] = Field(default="local", validation_alias="M26_STORAGE")
+    s3_endpoint: str = ""  # vd https://s3.us-west-004.backblazeb2.com hoặc https://<account>.r2.cloudflarestorage.com
+    s3_region: str = ""  # B2: us-west-004 ... ; R2: auto
+    s3_bucket: str = ""
+    s3_access_key_id: str = Field(default="", repr=False)
+    s3_secret_access_key: SecretStr = Field(default=SecretStr(""), repr=False)
+    s3_prefix: str = ""  # tách nhiều môi trường dùng chung 1 bucket (vd "demo", "dev")
+    s3_url_ttl: int = 600  # giây sống của link xem ảnh ký tạm
+    user_quota_mb: int = Field(default=2048, validation_alias="M26_USER_QUOTA_MB")  # 0 = không giới hạn
 
     @field_validator("cors_origins", "cvat_allowed_hosts", mode="before")
     @classmethod

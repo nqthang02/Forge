@@ -9,6 +9,8 @@ argon2-cffi>=23
 cryptography>=42
 email-validator>=2
 httpx>=0.27
+boto3>=1.34  # lưu ảnh lên cloud chuẩn S3 (Backblaze B2 / Cloudflare R2), chỉ dùng khi M26_STORAGE=s3
+moto[s3]>=5  # test: giả lập S3
 pytest>=8
 respx>=0.21
 # Pipeline cài riêng:  pip install -e ../pipeline

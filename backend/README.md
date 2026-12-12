@@ -109,6 +109,7 @@ Thiếu `CVAT_TOKEN_KEY` trong `.env` → backend **dừng ngay khi khởi độ
 | `CORS_ORIGINS` | Domain web demo (phân cách dấu phẩy) |
 | `M26_FAKE_PIPELINE` | `1` = **luôn** Pipeline giả (máy FE/dev, dữ liệu mẫu); `0` = **luôn** Pipeline thật (thí nghiệm/demo – thiếu thư viện/model thì báo lỗi, không lặng lẽ dùng số giả) |
 | `CVAT_URL`, `CVAT_TOKEN` | Chỉ cho `scripts/check_cvat_events.py` (A-03). API không dùng |
+| `M26_STORAGE`, `S3_*`, `M26_USER_QUOTA_MB` | Lưu ảnh lên cloud – xem mục dưới |
 | `M26_DEMO_PASSWORD` | Mật khẩu tài khoản `demo@m26.vn` do `scripts.seed_demo` tạo (≥ 8 ký tự) |
 
 ## Dữ liệu và tài khoản
@@ -143,6 +144,40 @@ tài khoản `demo@m26.vn` (mật khẩu = `M26_DEMO_PASSWORD` trong `.env`) và
 - Ảnh tổng hợp nằm ở `data/import/demo-m26/`; link CVAT trỏ `cvat.edufun.ai` nhưng task **không tồn tại**;
   kết nối CVAT của demo ở trạng thái `invalid` (web hiện "nối lại"). Không có GT → `miou = null`.
 - DB đã có dữ liệu mẫu (vd DB cloud do máy khác nạp) → script **chỉ tạo file** trong `data/` của máy đang chạy.
+
+## Lưu ảnh lên cloud (Backblaze B2 / Cloudflare R2, miễn phí dưới 10 GB)
+
+Vấn đề cũ: DB dùng chung chỉ lưu đường dẫn, ảnh/overlay nằm trong `data/` của máy đã tạo batch → máy khác 404.
+Bật `M26_STORAGE=s3`: ảnh tải lên, overlay, COCO, export CVAT được đẩy lên bucket riêng tư; máy thiếu file tự tải về
+`data/` khi cần; web xem ảnh qua link ký tạm (bucket không public). Code dùng chuẩn S3 nên B2 và R2 như nhau.
+
+**Tạo bucket Backblaze B2 (0 đ, không cần thẻ):**
+1. <https://www.backblaze.com/sign-up/cloud-storage> → đăng ký → **Buckets → Create a Bucket**: tên vd `m26-images`,
+   **Private**, tắt mã hóa/khóa object (không cần).
+2. Ghi lại **Endpoint** của bucket (vd `s3.us-west-004.backblazeb2.com`) → vùng là phần giữa (`us-west-004`).
+3. **Application Keys → Add a New Application Key**: chỉ cho bucket `m26-images`, quyền **Read and Write** →
+   copy `keyID` và `applicationKey` (chỉ hiện 1 lần).
+4. `.env`:
+   ```env
+   M26_STORAGE=s3
+   S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+   S3_REGION=us-west-004
+   S3_BUCKET=m26-images
+   S3_ACCESS_KEY_ID=<keyID>
+   S3_SECRET_ACCESS_KEY=<applicationKey>
+   ```
+   (Cloudflare R2: `S3_ENDPOINT=https://<account_id>.r2.cloudflarestorage.com`, `S3_REGION=auto`, token R2 quyền
+   Object Read & Write cho 1 bucket.)
+5. `pip install -r requirements.txt` (thêm `boto3`) → khởi động lại Backend. Thiếu biến → Backend dừng và báo thiếu gì.
+6. Đưa ảnh batch cũ lên (chạy trên **từng máy** đã tạo batch, không xóa file local):
+   ```bash
+   .venv/Scripts/python -m scripts.migrate_to_cloud            # chạy thử: liệt kê
+   .venv/Scripts/python -m scripts.migrate_to_cloud --apply    # đẩy thật
+   ```
+
+Lưu ý: `M26_IMPORT_ROOT` phải nằm trong `data/` (mặc định `data/import`) thì ảnh tải lên mới lên cloud. Mọi máy dùng
+chung một DB phải dùng chung bucket và `S3_PREFIX`. Trang web **Ảnh của tôi** (`/my-images`) hiện dung lượng, hạn mức
+(`M26_USER_QUOTA_MB`, mặc định 2 GB) và cho xóa batch (`DELETE /batches/{id}`, không xóa task trên CVAT).
 
 ## PostgreSQL cloud dùng chung (Neon, miễn phí)
 

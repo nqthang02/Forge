@@ -16,7 +16,7 @@ PILOT_KINDS = ("pilot_red", "pilot_yellow", "pilot_green")
 
 def _load(path: str | Path | None) -> dict | list:
     """Đọc JSON; đường dẫn từ DB có thể tương đối theo data/ (storage.to_db)."""
-    return json.loads(storage.from_db(str(path)).read_text(encoding="utf-8"))
+    return json.loads(storage.fetch(str(path)).read_text(encoding="utf-8"))
 
 
 def _name(f: str) -> str:
@@ -96,7 +96,7 @@ def run(conn, batch: dict) -> None:
         avf = None
         if branch == "pilot":
             ai_parts = [_load(str(storage.coco_path(batch["id"], k))) for k in kinds
-                        if storage.coco_path(batch["id"], k).is_file()]
+                        if storage.fetch(storage.to_db(storage.coco_path(batch["id"], k))).is_file()]
             risk_of = {i["file_name"]: i["risk"] for i in images if i["file_name"] in files}
             sampled = {i["file_name"] for i in images if i["risk"] == "green" and i["in_review_sample"]}
             avf = ai_final.compute(merge_coco(ai_parts), final, risk_of, sampled)
@@ -177,7 +177,9 @@ def confirmed_names(batch: dict, images: list[dict], kinds: set[str], escalated:
 def write_confirmed(batch: dict, images: list[dict], tasks: dict, escalated: bool) -> None:
     ann, _ = storage.export_paths(batch["id"], "baseline")  # cùng thư mục data/cvat_exports/<batch_id>/
     names = confirmed_names(batch, images, set(tasks), escalated)
-    (ann.parent / "confirmed_images.txt").write_text("".join(f"{n}\n" for n in names), encoding="utf-8")
+    txt = ann.parent / "confirmed_images.txt"
+    txt.write_text("".join(f"{n}\n" for n in names), encoding="utf-8")
+    storage.keep(txt)
 
 
 def _branch_metrics(ev: dict | None, sums: list[dict]) -> dict | None:
@@ -207,7 +209,7 @@ def _branch_metrics(ev: dict | None, sums: list[dict]) -> dict | None:
 def _kind_objects(conn, batch_id: int) -> dict[str, int]:
     out = {}
     for t in repo_cvat.list_for_batch(conn, batch_id):
-        if t["export_path"] and storage.from_db(t["export_path"]).is_file():
+        if t["export_path"] and storage.fetch(t["export_path"]).is_file():
             out[t["kind"]] = len(_load(t["export_path"]).get("annotations", []))
     return out
 

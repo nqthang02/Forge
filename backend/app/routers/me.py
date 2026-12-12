@@ -5,8 +5,8 @@ from fastapi import APIRouter, Response
 
 from app.auth import CurrentUser
 from app.db.session import Conn
-from app.schemas import CvatConnectIn, CvatStatusOut
-from app.services import cvat_conn
+from app.schemas import CvatConnectIn, CvatStatusOut, StorageOut
+from app.services import cvat_conn, library
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -27,3 +27,9 @@ def get_status(user: CurrentUser, conn: Conn):
 def disconnect(user: CurrentUser, conn: Conn):
     cvat_conn.delete(conn, user["id"])
     return Response(status_code=204)
+
+
+@router.get("/storage", response_model=StorageOut)
+def storage_overview(user: CurrentUser, conn: Conn):
+    """Ảnh của tôi: dung lượng đã dùng / hạn mức, các batch kèm ảnh bìa."""
+    return library.overview(conn, user["id"])

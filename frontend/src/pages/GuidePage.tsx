@@ -168,7 +168,7 @@ export function GuidePage() {
       >
         <nav
           aria-label="Mục lục hướng dẫn"
-          className="sticky top-16 z-20 flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-surface/95 px-3 py-2 backdrop-blur-sm"
+          className="sticky top-16 z-20 flex flex-wrap items-center gap-1.5 glass rounded-2xl px-3 py-2"
         >
           {TOC_SECTIONS.map((s) => {
             const active = activeSection === s.id;
@@ -390,7 +390,7 @@ function GlossarySection() {
   }, [hash]);
 
   return (
-    <section id="thuat-ngu" className="scroll-mt-28 rounded-xl border border-line bg-surface px-5 pb-5 pt-[18px]">
+    <section id="thuat-ngu" className="scroll-mt-28 glass rounded-2xl px-5 pb-5 pt-[18px]">
       <header className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3">
         <div className="min-w-[14rem] flex-1">
           <h2 className="t-h3">4. Từ điển thuật ngữ</h2>

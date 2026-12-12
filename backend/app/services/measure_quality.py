@@ -19,11 +19,11 @@ PILOT_KINDS = ("pilot_red", "pilot_yellow", "pilot_green")
 
 
 def _load(path) -> dict | list:
-    return json.loads(storage.from_db(str(path)).read_text(encoding="utf-8"))
+    return json.loads(storage.fetch(str(path)).read_text(encoding="utf-8"))
 
 
 def _file_ok(path) -> bool:
-    return bool(path) and storage.from_db(str(path)).is_file()
+    return bool(path) and storage.fetch(str(path)).is_file()
 
 
 def _client_events(events: list) -> int:

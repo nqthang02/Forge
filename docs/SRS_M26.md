@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Phiên bản | **4.3** · 2026-12-12 |
+| Phiên bản | **4.4** · 2026-12-12 |
 | Người giữ tài liệu | Pipeline (leader nhóm, admin CVAT) |
 | Dùng cho | Pipeline · Backend · Frontend |
 | Căn cứ | Đề bài [`de-bai-M26.md`](de-bai-M26.md) · sơ đồ đã chốt [`diagrams/M26_quy_trinh_chot.pdf`](diagrams/M26_quy_trinh_chot.pdf) |
@@ -53,7 +53,7 @@ AI tạo mask gợi ý cho 8 lớp đối tượng giao thông trong ảnh BDD10
 | Thí nghiệm | Số liệu, file JSON cho biểu đồ | Pipeline | `experiments/` |
 
 ### 1.4 Ngoài phạm vi (không làm trong 8 ngày)
-Grounding DINO · fine-tune encoder SAM2 (chỉ fine-tune **decoder**, xem 4.1) · lưu trữ R2/S3 · Celery/Redis · Alembic · vai quản trị/nhiều vai trên web · **giao job, organization, mời thành viên trong hệ thống** (người dùng tự quản trên CVAT của họ) · đăng nhập Google/GitHub · **công cụ vẽ/sửa mask trên web** · hàng đợi theo object có khóa · tự chỉnh ngưỡng QC · webhook CVAT · xuất YOLO-Seg · xóa batch.
+Grounding DINO · fine-tune encoder SAM2 (chỉ fine-tune **decoder**, xem 4.1) · Celery/Redis · Alembic · vai quản trị/nhiều vai trên web · **giao job, organization, mời thành viên trong hệ thống** (người dùng tự quản trên CVAT của họ) · đăng nhập Google/GitHub · **công cụ vẽ/sửa mask trên web** · hàng đợi theo object có khóa · tự chỉnh ngưỡng QC · webhook CVAT · xuất YOLO-Seg.
 
 ---
 
@@ -349,6 +349,7 @@ Mọi file có `generated_at` (ISO 8601) và `model_version`. Tên hợp lệ ch
 - **Chỉ Backend ghi DB.** Token CVAT của người dùng lưu trong bảng `cvat_connections` **ở dạng mã hóa** (SEC-06), không log, không trả qua API. `.env` không còn token CVAT dùng chung (`CVAT_TOKEN` chỉ còn cho script kiểm tra A-03).
 - Mọi quy tắc bảo mật: **mục 10.1** (bắt buộc, có test).
 - Phục vụ overlay và ảnh từ `data/outputs/` (không sinh khi xem).
+- **Lưu ảnh cloud (4.4, `M26_STORAGE=s3`)**: bucket chuẩn S3 riêng tư (Backblaze B2 / Cloudflare R2). `data/` là bộ đệm: khóa trên bucket = đường dẫn tương đối theo `data/` (đúng giá trị lưu DB). Ghi xong ảnh tải lên, overlay, COCO, export/log CVAT → đẩy lên bucket; máy nào thiếu file → tải từ bucket về `data/` khi cần (chạy AI, đẩy CVAT, đo). Xem ảnh: kiểm quyền rồi 302 tới link ký tạm `S3_URL_TTL` giây. Hạn mức mỗi tài khoản `M26_USER_QUOTA_MB` (tính theo `images.bytes`). `M26_IMPORT_ROOT` phải nằm trong `data/`. Ảnh batch cũ: `scripts.migrate_to_cloud`. `M26_STORAGE=local` = như trước.
 - CORS cho `http://localhost:5173` và các domain trong biến `CORS_ORIGINS` (phân cách dấu phẩy), `allow_credentials=True` (cookie phiên).
 - Lỗi trả `{"detail": "..."}`; mã 401 khi chưa đăng nhập; 409 khi gọi sai trạng thái batch hoặc chưa nối CVAT; 404 khi không có (kể cả tài nguyên của người khác); 422 khi dữ liệu gửi lên sai; 429 khi đăng nhập sai quá nhiều; **502 khi CVAT hoặc mạng lỗi** (Frontend gợi ý dùng đường làm tay).
 
@@ -386,6 +387,9 @@ Gốc `VITE_API_URL` (mặc định `http://localhost:8000`). JSON `snake_case`,
 | 26 | `POST /batches/upload` | multipart `name` + nhiều file ảnh (SEC-09) → như endpoint 2 | – | `validated` | B21 (P1) |
 | 28 | `GET /batches/{id}/measure/preflight` | `{ok, errors[], warnings[], checks[]}`. Lỗi (chặn Đo): `files_missing`, `annotations_invalid`, `events_empty` (log không có thao tác client). Cảnh báo: `job_not_accepted` | `results_pulled`, `measured` | – | B09 |
 | 29 | `GET /metrics/per_image?batch_id=` · `GET /metrics/per_image.csv?batch_id=` | Số liệu từng ảnh: `branch, risk, touched, annotators, seconds, clicks, objects, seconds_per_object, clicks_per_object, miou, ai_vs_final`. CSV UTF-8 có BOM (mở thẳng bằng Excel) | `measured` | – | B09 |
+| 31 | `DELETE /batches/{id}` | Xóa batch của mình → 204: DB + overlay/COCO/export + ảnh tải lên riêng của batch (local và cloud). Không xóa task trên CVAT, không xóa ảnh của split/thư mục dùng chung. Đang `ai_running` → 409 | mọi trạng thái trừ `ai_running` | – | B22 |
+| 32 | `GET /me/storage` | `{storage: "local"\|"s3", used_bytes, quota_bytes, batches: [{id, name, status, created_at, image_count, bytes, cover_url}]}` – trang Ảnh của tôi | – | – | B22 |
+| 33 | `GET /images/{id}/original` | Ảnh gốc (xem được cả trước khi chạy AI). File có trên máy → trả thẳng; không có mà lưu cloud → **302** tới link ký tạm | – | – | B22 |
 | 30 | `GET /metrics/history?limit=20` | Một điểm cho mỗi batch **đã đo** của người dùng, cũ → mới: `time_saved_pct`, `miou_pilot`, `clicks_per_object_pilot`, `seconds_per_object_pilot`, `review_share` (đọc số đã lưu lúc Đo) – sparkline trang Tổng quan | – | – | F11 |
 
 **2.5 – xác thực:** mọi endpoint **trừ 1, 19, 20** cần cookie phiên `m26_session`; thiếu/hết hạn → 401 `{"detail": "Chưa đăng nhập"}`. Frontend gọi API với `credentials: "include"`; request ghi phải đi từ origin hợp lệ (SEC-03). `GET /metrics/compare` thêm khối `ai_vs_final` và `baseline_source` (mục 9.1). File mẫu mới: `19-auth-register.json` … `26-batch-upload.json`; sửa `01`, `02`, `16`.
@@ -862,4 +866,5 @@ Time saved là **kết quả đo**, không phải cam kết. Pilot không nhanh 
 | **4.0** | 2026-12-07 | **Chốt sơ đồ mới "thêm fine-tune ở 3 điểm, gộp 5 ô"**: fine-tune YOLO-World + decoder SAM2 ở GĐ0 trên seed; khởi động QC từ seed (IoU < 0,7 = sai); học lại YOLO-World + SAM2 + QC chỉ trên nhãn người xác nhận; batch sau ưu tiên ảnh khó; kho GT 3 phần seed / pool / test vàng (gold_calib + gold_report). Hợp đồng 1.2.0: `segment(..., sam_version)`; `p6_rounds.py` |
 | **4.1** | 2026-12-07 | Gộp với SRS **2.4/2.5** của Backend (PR #2, code đã merge): mục 6, 7, 8, 9.2, 10.1, 11.2, 11.3 theo 2.5 – tài khoản web, mỗi người nối CVAT của mình, task `pilot_red/yellow/green` + `baseline` (`baseline_half`), Cổng D tự duyệt, `ai_vs_final`, SEC-01…14; **bỏ** thiết kế task `pilot_h1/h2`, `baseline_h1/h2`, `review_green` của 3.0. Pipeline (mục 0–5, 4.1) giữ 4.0; định nghĩa mIoU/GT giữ 4.0; thêm C-16 |
 | **4.2** | 2026-12-11 | Giai đoạn đo (Backend): lấy lại/upload lại/đo lại khi đã `measured` (xoá số cũ); endpoint **#28** kiểm tra trước khi đo, **#29** số liệu theo ảnh (+ CSV); `compare` thêm góc nhìn "ảnh đã mở", `scope`, `warnings`, `data_quality`, `experiment_report`; ảnh có `branch`, mẫu duyệt chỉ ở nhánh Pilot; **9.3 báo cáo gộp A + B** (`scripts/report_experiment.py`, `verdict`); 8.1 server CVAT tự nhận diện (`batches.cvat_server`), báo cáo gộp chỉ chặn khi khác công cụ SAM2 |
+| **4.4** | 2026-12-12 | **Lưu ảnh lên cloud** (kế hoạch 12/12): bỏ "lưu trữ R2/S3" và "xóa batch" khỏi ngoài phạm vi; `M26_STORAGE=s3` + biến `S3_*`; cột `images.bytes`; endpoint **#31** xóa batch, **#32** Ảnh của tôi, **#33** ảnh gốc; trang web "Ảnh của tôi"; `scripts.migrate_to_cloud` |
 | **4.3** | 2026-12-12 | Trang Tổng quan kiểu dashboard (kế hoạch `docs/ke-hoach-tong-the-giao-dien-2026-12-12.md`): `GET /batches` thêm `baseline`, `baseline_half`, `review_count`; endpoint **#30** `GET /metrics/history` |

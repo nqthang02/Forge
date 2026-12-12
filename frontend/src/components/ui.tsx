@@ -1,5 +1,6 @@
 // Thành phần cơ bản theo hệ "Labelpilot v3" (Figma: Button v3, Chip v3, Field, StatCell).
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { GlowGroup, useGlow } from "./lucian/GlowGroup";
 import { Link, type LinkProps } from "react-router-dom";
 import * as m from "motion/react-m";
 import type { Tone } from "../labels";
@@ -11,13 +12,13 @@ import { CountUp } from "./motion";
 type Variant = "primary" | "secondary" | "ghost";
 
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-accent text-on-accent shadow-accent hover:brightness-110",
-  secondary: "bg-surface text-ink border border-line-strong hover:bg-sunken",
-  ghost: "text-ink-2 hover:bg-surface-2",
+  primary: "bg-brand shadow-accent hover:brightness-110 hover:shadow-glow",
+  secondary: "bg-surface/70 text-ink border border-line-strong backdrop-blur-sm hover:border-accent/60 hover:bg-surface",
+  ghost: "text-ink-2 hover:bg-surface-2 hover:text-ink",
 };
 
 export const buttonClass = (variant: Variant = "secondary", extra = "") =>
-  `inline-flex items-center justify-center gap-[7px] rounded-lg px-3.5 py-2 t-body font-medium whitespace-nowrap transition-all duration-150
+  `inline-flex items-center justify-center gap-[7px] rounded-lg px-4 py-2 t-body font-semibold whitespace-nowrap transition-all duration-150
    active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]} ${extra}`;
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -125,14 +126,17 @@ export function Card({
   children: ReactNode;
 }) {
   const hasHeader = Boolean(title || aside || menu?.length);
+  const ref = useRef<HTMLElement>(null);
+  useGlow(ref);
   return (
     <section
-      className={`min-w-0 rounded-[14px] border border-line bg-surface ${fill ? "flex h-full flex-col" : ""} ${
+      ref={ref}
+      className={`u228-glow glass min-w-0 rounded-2xl ${fill ? "flex h-full flex-col" : ""} ${
         hoverable ? "card-hover" : ""
       } ${className}`}
     >
       {hasHeader && (
-        <header className={`flex items-start gap-3 px-5 pt-[18px] ${divider ? "border-b border-line pb-3.5" : "pb-3.5"}`}>
+        <header className={`relative flex items-start gap-3 px-5 pt-5 pb-3.5`}>
           <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-1.5">
             <div className="min-w-0 flex-1 basis-[12rem]">
               <h2 className="t-h3 [overflow-wrap:anywhere]">{title}</h2>
@@ -141,6 +145,7 @@ export function Card({
             {aside && <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1">{aside}</div>}
           </div>
           {menu && menu.length > 0 && <CardMenu items={menu} />}
+          {divider && <span aria-hidden className="divider-glow absolute inset-x-5 bottom-0" />}
         </header>
       )}
       <div className={`min-w-0 px-5 pb-5 ${hasHeader && divider ? "pt-4" : hasHeader ? "" : "pt-[18px]"} ${fill ? "flex flex-1 flex-col" : ""} ${bodyClassName}`}>
@@ -187,7 +192,7 @@ function CardMenu({ items }: { items: CardMenuItem[] }) {
         <div
           id={id}
           role="menu"
-          className="anim-pop absolute right-0 top-9 z-20 min-w-44 rounded-xl border border-line bg-surface p-1 shadow-md"
+          className="anim-pop absolute right-0 top-9 z-20 min-w-44 rounded-xl border border-line-strong bg-surface p-1 shadow-md"
         >
           {items.map((it) =>
             it.to ? (
@@ -286,7 +291,7 @@ export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
 
 export function SkeletonStatStrip({ count = 4 }: { count?: number }) {
   return (
-    <div className="flex divide-x divide-line overflow-hidden rounded-[14px] border border-line bg-surface shadow-card">
+    <div className="flex gap-4 [&>*]:glass [&>*]:rounded-2xl">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="flex flex-1 flex-col gap-2 px-5 py-4">
           <Skeleton className="h-3 w-20" />
@@ -300,7 +305,7 @@ export function SkeletonStatStrip({ count = 4 }: { count?: number }) {
 
 export function SkeletonCard({ rows = 3 }: { rows?: number }) {
   return (
-    <div className="rounded-[14px] border border-line bg-surface shadow-card px-5 py-4">
+    <div className="glass rounded-2xl px-5 py-4">
       <Skeleton className="mb-4 h-4 w-40" />
       <div className="flex flex-col gap-2.5">
         {Array.from({ length: rows }).map((_, i) => (
@@ -315,7 +320,7 @@ export function SkeletonGrid({ count = 6 }: { count?: number }) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="overflow-hidden rounded-[14px] border border-line bg-surface shadow-card">
+        <div key={i} className="overflow-hidden glass rounded-2xl">
           <Skeleton className="aspect-video w-full rounded-none" />
           <div className="flex flex-col gap-2.5 p-3.5">
             <Skeleton className="h-4 w-3/4" />
@@ -370,7 +375,7 @@ export function StatCell({
     value
   );
   return (
-    <div className="relative flex min-w-0 flex-1 flex-col items-start gap-2 px-5 py-[18px]">
+    <div className="u228-glow glass card-hover relative flex min-w-0 flex-1 flex-col items-start gap-2 rounded-2xl px-5 py-[18px]">
       <p className="t-small text-ink-2">{label}</p>
       <p className="flex items-baseline gap-2">
         <span className="t-stat tabular-nums">{content}</span>
@@ -383,13 +388,13 @@ export function StatCell({
 
 export function StatStrip({ children }: { children: ReactNode }) {
   return (
-    <div className="grid grid-cols-2 divide-line overflow-hidden rounded-[14px] border border-line bg-surface sm:flex sm:divide-x">{children}</div>
+    <GlowGroup className="grid grid-cols-2 gap-3 sm:flex sm:gap-4">{children}</GlowGroup>
   );
 }
 
 // ---------- Form ----------
 export const inputClass =
-  "w-full rounded-[10px] border border-line-strong bg-surface px-3 py-2.5 t-body text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-2 focus:ring-accent-soft";
+  "w-full rounded-xl border border-line-strong bg-surface px-3.5 py-2.5 t-body text-ink outline-none placeholder:text-ink-3 transition-[border-color,box-shadow] duration-150 focus:border-accent focus:ring-2 focus:ring-accent-soft";
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -416,7 +421,7 @@ export function Segmented<T extends string>({ value, options, onChange }: Segmen
   const id = useId();
   const layoutId = `seg-${id}`;
   return (
-    <div className="flex gap-0.5 rounded-[9px] bg-surface-2 p-[3px]">
+    <div className="flex gap-0.5 rounded-xl border border-line bg-surface-2 p-[3px]">
       {options.map((o) => {
         const active = value === o.value;
         return (
@@ -425,8 +430,8 @@ export function Segmented<T extends string>({ value, options, onChange }: Segmen
             type="button"
             aria-pressed={active}
             onClick={() => onChange(o.value)}
-            className={`relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 py-1.5 t-label transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 ${
-              active ? "text-ink" : "text-ink-3 hover:text-ink"
+            className={`relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 t-label transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 ${
+              active ? "text-on-brand" : "text-ink-3 hover:text-ink"
             }`}
           >
             {active && (
@@ -435,7 +440,7 @@ export function Segmented<T extends string>({ value, options, onChange }: Segmen
                 data-layout-id={layoutId}
                 aria-hidden
                 transition={{ duration: DUR.base, ease: EASE_OUT }}
-                className="absolute inset-0 rounded-[7px] bg-surface shadow-sm"
+                className="absolute inset-0 rounded-lg bg-brand shadow-accent"
               />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">
