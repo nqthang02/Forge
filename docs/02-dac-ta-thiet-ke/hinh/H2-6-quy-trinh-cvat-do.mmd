@@ -1,0 +1,18 @@
+flowchart TD
+    S((Bắt đầu: batch ai_done)) --> P{Đẩy tự động được?}
+    P -- Có --> AUTO[Hệ thống tạo project + task Đỏ/Vàng/Xanh<br/>và task baseline nếu là batch thí nghiệm, import mask gợi ý]
+    P -- Không --> MAN[Người dùng tạo task trên CVAT rồi nhập id task]
+    AUTO --> IN[in_cvat]
+    MAN --> IN
+    IN --> ED[Người dùng sửa mask trên CVAT, dùng SAM2 hỗ trợ]
+    ED --> D[Cổng D: tự duyệt toàn bộ ảnh Đỏ + ảnh mẫu, chấp nhận job]
+    D --> PULL{Lấy kết quả tự động được?}
+    PULL -- Có --> EXP[Hệ thống export nhãn COCO + log sự kiện]
+    PULL -- Không --> UP[Người dùng upload file nhãn và log]
+    EXP --> RP[results_pulled]
+    UP --> RP
+    RP --> PF[Kiểm tra trước khi đo]
+    PF --> OK{Có lỗi chặn?}
+    OK -- Có --> FIX[Hiện lỗi: thiếu file, log rỗng...] --> PULL
+    OK -- Không --> M[Tính mIoU, clicks/object, giây/object,<br/>time saved, AI so với nhãn cuối]
+    M --> MS[measured] --> X((Kết thúc: xem So sánh))

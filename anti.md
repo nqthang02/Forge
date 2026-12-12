@@ -19,7 +19,7 @@
 
 ### Giai đoạn 1 — Khởi tạo & Chốt xương sống quy trình (`05/12 – 07/12`)
 - **05–06/12:** Dựng cấu trúc 3 thư mục độc lập (`pipeline/`, `backend/`, `frontend/`), chốt hợp đồng `types.py` (`1.0.0 → 1.1.0`), bỏ Grounding DINO (chỉ dùng `YOLO-World` + `SAM2` qua `ultralytics` để chạy mượt trên cả Windows CPU lẫn GPU). Chạy thật Phần 1–5 trên BDD100K (`v0` mIoU `0.5286`, SAM2 oracle `0.8218`).
-- **07/12:** Chốt sơ đồ quy trình mới **"Fine-tune ở 3 điểm, gộp 5 ô"** (`docs/diagrams/M26_quy_trinh_chot.pdf`, SRS `4.0`, hợp đồng `1.2.0`): fine-tune đồng thời Detector + decoder SAM2 (box nhiễu ±5–10%) + Learned QC (`IoU < 0.70` = sai), chốt ngưỡng Đỏ/Vàng/Xanh từ phân vị 30/70 cross-validation trên tập `seed` (tuyệt đối không chỉnh ngưỡng trên test vàng).
+- **07/12:** Chốt sơ đồ quy trình mới **"Fine-tune ở 3 điểm, gộp 5 ô"** (`docs/02-dac-ta-thiet-ke/hinh/M26_quy_trinh_chot.pdf`, SRS `4.0`, hợp đồng `1.2.0`): fine-tune đồng thời Detector + decoder SAM2 (box nhiễu ±5–10%) + Learned QC (`IoU < 0.70` = sai), chốt ngưỡng Đỏ/Vàng/Xanh từ phân vị 30/70 cross-validation trên tập `seed` (tuyệt đối không chỉnh ngưỡng trên test vàng).
 - **07/12 (Vòng 1–7 trên Colab):** Mở rộng pool BDD (+3.864 ảnh), bổ sung tập **`gold_hard` (160 ảnh lớp khó)** → nhận **`v8 + sam_v8 + qc-8`** (`0.6580` BDD vàng, `+24%` vs `v0`).
 
 ### Giai đoạn 2 — Ghép Full-stack & Mở rộng miền đường phố đông xe máy (`08/12 – 09/12`)
@@ -47,7 +47,7 @@
   - Train trên Colab L4 (`yolo26x.pt` 25ep @ `1280` + `sam2.1_s.pt` 3ep + tối ưu 8 ngưỡng `conf` trên 600 ảnh seed+IDD + `qc-13` 6 đặc trưng trên 3.000 ảnh seed+IDD), lưu riêng tại `Vong12_v13/`.
   - **Vượt cổng Bootstrap 90% CI (`NHẬN ✅`)** trước `v12`: phá kỷ lục BDD vàng (**`0.6876`**), IDD 300 (**`0.6181`**, và **`0.6184`** ở `960`), Gộp 500 (**`0.6459`**, **+20.60% vs `v0`**), và đẩy **Test Vàng VN 150 ảnh** từ `0.5053` (`v12 @ 640`) lên **`0.5623`** (lớp khó VN **`0.3768`**, `motorcycle 66.4%`, `rider 66.3%`, `bus 55.8%`).
   - Đặt **`v13 + sam_v13 + qc-13 + imgsz=960 + 8-conf`** làm mặc định toàn hệ thống (Backend `models_seed.py` hỗ trợ song song `sam2.1_t.pt` & `sam2.1_s.pt`; Frontend `ModelsPage.tsx` hiển thị `Detector (YOLO26-X + SAM2.1-S)`).
-  - Soạn sẵn bộ mẫu báo cáo & 11 slide bảo vệ tại `docs/report/TEMPLATE_BAO_CAO_VA_SLIDE_M26.md`.
+  - Soạn sẵn bộ mẫu báo cáo & 11 slide bảo vệ tại `docs/noi-bo/bao-cao/TEMPLATE_BAO_CAO_VA_SLIDE_M26.md`.
   - **Vận hành host thật trên máy Windows (12/12 chiều–tối):**
     - Nối chung **Neon PostgreSQL Cloud** + **Backblaze B2 S3** (`forge-m26-images-2026`) + build `frontend/dist` + chạy **Backend (`v13`) + Caddy (`:8088`) + Cloudflare Tunnel (`cloudflared`)** thành công (`200 OK` cả web, API lẫn CORS).
     - Bật song song **CVAT local Docker `v2.82.0` (`http://localhost:8080`)** cùng 2 server online (`cvat.edufun.ai`, `app.cvat.ai`) trong `.env` (`ALLOW_INSECURE_CVAT=1`, `CVAT_LOCAL_URL=http://localhost:8080`) để test & quay video demo không bị giới hạn task.
@@ -97,7 +97,7 @@
    - Backend dùng cookie phiên `HttpOnly` (`SameSite=Lax`, `SESSION_COOKIE_SECURE=1`). Phục vụ `frontend/dist` và reverse-proxy `/api/*` qua cùng 1 cổng Caddy giúp Frontend & Backend chung 1 origin HTTPS, không mất cookie khi F5 và không bị giới hạn payload upload.
 6. **Quy ước Git & Tự cập nhật máy Host:**
    - Nhánh `main` khóa push trực tiếp (`auto-pr.yml`). Mọi thay đổi push lên nhánh phụ (`nop/<tên>-<việc>`) → GitHub Actions tự mở PR → Leader duyệt Merge.
-   - Trên máy Host: KHÔNG sửa file tracked trực tiếp và KHÔNG chạy `uvicorn` tay song song khi `LabelForge-AutoUpdate` đã quản lý cổng `8000` (xem `docs/huong-dan-tu-dong-deploy-windows.md`).
+   - Trên máy Host: KHÔNG sửa file tracked trực tiếp và KHÔNG chạy `uvicorn` tay song song khi `LabelForge-AutoUpdate` đã quản lý cổng `8000` (xem `docs/noi-bo/huong-dan/huong-dan-tu-dong-deploy-windows.md`).
    - Lưu ý PowerShell 5.1: trong `deploy/windows/auto-update.ps1`, hàm `Git` phải gọi tường minh `git.exe` (không gọi `'git'`) để tránh đệ quy vô hạn.
 
 ---
@@ -106,10 +106,10 @@
 
 | Khu vực | File trọng yếu | Vai trò |
 |---|---|---|
-| **Tài liệu & Báo cáo** | `docs/SRS_M26.md` · `CLAUDE.md` · `anti.md` | Đặc tả chung, ngữ cảnh nhanh & nhật ký tổng hợp |
-| | `docs/report/TEMPLATE_BAO_CAO_VA_SLIDE_M26.md` | Mẫu báo cáo cuối + 11 slide demo (đã điền đủ số tới `v13`) |
-| | `docs/huong-dan-deploy-host-cloudflare.md` | Hướng dẫn dựng máy Host (Caddy + Cloudflare Tunnel) |
-| | `docs/huong-dan-cap-nhat-cloud-storage-cho-server.md` | Hướng dẫn nối lưu ảnh S3 (Backblaze B2) & migrate ảnh cũ |
+| **Tài liệu & Báo cáo** | `docs/02-dac-ta-thiet-ke/DAC_TA_KY_THUAT.md` · `CLAUDE.md` · `anti.md` | Đặc tả chung, ngữ cảnh nhanh & nhật ký tổng hợp |
+| | `docs/noi-bo/bao-cao/TEMPLATE_BAO_CAO_VA_SLIDE_M26.md` | Mẫu báo cáo cuối + 11 slide demo (đã điền đủ số tới `v13`) |
+| | `docs/noi-bo/huong-dan/huong-dan-deploy-host-cloudflare.md` | Hướng dẫn dựng máy Host (Caddy + Cloudflare Tunnel) |
+| | `docs/noi-bo/huong-dan/huong-dan-cap-nhat-cloud-storage-cho-server.md` | Hướng dẫn nối lưu ảnh S3 (Backblaze B2) & migrate ảnh cũ |
 | **AI Pipeline** | `pipeline/configs/default.yaml` | Nguồn duy nhất của mọi ngưỡng (`imgsz=960`, 8-conf, ngưỡng `qc-13`) |
 | | `pipeline/m26pipeline/types.py` | Hợp đồng H1 (`1.2.0`) giữa Pipeline & Backend |
 | | `pipeline/scripts/p6_v13_goi_a.py` + `colab_v13_goi_a.ipynb` | Train & chấm đối chứng trọn gói `v13` Gói A trên Colab GPU |
@@ -125,6 +125,6 @@
 
 ## 6. Việc còn lại để chốt 100% dự án
 
-1. **Thí nghiệm người thật Baseline vs Pilot trên CVAT (`clicks/object`, `time_saved_pct`):** Chạy 1 batch thí nghiệm sạch bằng `v13 + qc-13` (2 người làm chéo 2 nửa H1/H2), kéo log `events.csv` + `annotations.zip` để chạy đo đối chứng và điền nốt Mục 6 trong `docs/report/TEMPLATE_BAO_CAO_VA_SLIDE_M26.md`.
+1. **Thí nghiệm người thật Baseline vs Pilot trên CVAT (`clicks/object`, `time_saved_pct`):** Chạy 1 batch thí nghiệm sạch bằng `v13 + qc-13` (2 người làm chéo 2 nửa H1/H2), kéo log `events.csv` + `annotations.zip` để chạy đo đối chứng và điền nốt Mục 6 trong `docs/noi-bo/bao-cao/TEMPLATE_BAO_CAO_VA_SLIDE_M26.md`.
 2. **Hoàn thiện bộ 200 ảnh VN *(tùy chọn)*:** Khi Thắng nộp file JSON thứ 4, bỏ vào `data/Test_VietNam/leabed data/` và chạy lại `p9_eval_vn.py --export-merged-gt` để mở rộng tập Test Vàng VN từ 150 → 200 ảnh.
 3. **Hoàn tất tự động cập nhật máy Host:** Merge PR `nop/fix-auto-update-git-exe` vào `main` → kéo về máy host và chạy `auto-update.ps1 -Force` để bàn giao hẳn `uvicorn` cho Task Scheduler (`LabelForge-AutoUpdate`), giữ Caddy + Cloudflare Tunnel chạy liên tục (hoặc nâng cấp sang Cloudflare Named Tunnel nếu cần tên miền cố định).

@@ -1,0 +1,12 @@
+erDiagram
+    users ||--o{ sessions : "có"
+    users ||--o| cvat_connections : "nối"
+    users ||--o{ batches : "sở hữu"
+    batches ||--o{ images : "chứa"
+    images ||--o{ predictions : "có object AI"
+    images ||--o| image_ai_final : "AI so với nhãn cuối"
+    batches ||--o{ cvat_tasks : "pilot_red/yellow/green, baseline"
+    batches ||--o{ annot_stats : "log CVAT theo job/frame"
+    batches ||--o{ eval_results : "mIoU theo nhánh"
+    model_versions }o--|| batches : "model_version, qc_model"
+    login_attempts }o--|| users : "đếm đăng nhập sai"

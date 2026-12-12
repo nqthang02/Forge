@@ -1,0 +1,18 @@
+flowchart TD
+    S((Bắt đầu)) --> F[Người dùng nhập tên batch, chọn nguồn ảnh]
+    F --> V1{Dữ liệu hợp lệ?<br/>tên 1-100 ký tự, ảnh jpg/png ≤ 15 MB, ≤ 200 ảnh}
+    V1 -- Không --> ERR[Hệ thống báo lỗi 413 / 422] --> F
+    V1 -- Có --> SAVE[Hệ thống lưu ảnh: local hoặc Backblaze B2]
+    SAVE --> GA[Cổng A: kiểm tra từng ảnh]
+    GA --> INV[Ảnh lỗi ghi lý do: corrupt, blurry, wrong_size...]
+    GA --> ST1[Batch ở trạng thái validated]
+    ST1 --> RUN[Người dùng bấm Chạy AI]
+    RUN --> BG[Hệ thống chạy nền: ai_running]
+    BG --> DET[YOLO26-X phát hiện box]
+    DET --> GB[Cổng B: NMS, bỏ box nhỏ, luật rider]
+    GB --> SEG[SAM2.1-S tạo mask]
+    SEG --> GC[Cổng C: qc-13 chấm P mask sai]
+    GC --> RISK[Gán Đỏ / Vàng / Xanh, chọn ảnh mẫu duyệt, vẽ overlay]
+    RISK --> OK{Có lỗi giữa chừng?}
+    OK -- Có --> FAIL[failed, cho phép Chạy AI lại] --> RUN
+    OK -- Không --> DONE[ai_done] --> X((Kết thúc))

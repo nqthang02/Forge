@@ -120,7 +120,7 @@ function Get-RunningBatches {
 }
 
 function Start-Backend {
-    if (-not (Test-Path $Python)) { throw "Không thấy $Python. Làm Bước 2 trong docs/huong-dan-deploy-host-cloudflare.md trước." }
+    if (-not (Test-Path $Python)) { throw "Không thấy $Python. Làm Bước 2 trong docs/noi-bo/huong-dan/huong-dan-deploy-host-cloudflare.md trước." }
     # Backend mới chưa chạy batch nào: dọn đánh dấu cũ (vd. sót lại khi máy tắt đột ngột).
     New-Item -ItemType Directory -Force -Path $RunningDir | Out-Null
     Get-ChildItem -Path $RunningDir -Filter '*.running' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue

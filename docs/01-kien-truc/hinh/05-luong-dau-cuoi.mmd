@@ -1,0 +1,27 @@
+sequenceDiagram
+    actor U as Người dùng
+    participant FE as Frontend
+    participant BE as Backend
+    participant PL as m26pipeline
+    participant ST as B2 / data
+    participant CV as CVAT
+    U->>FE: Đăng nhập, nối CVAT (token hoặc tài khoản)
+    FE->>BE: PUT /me/cvat
+    BE->>CV: kiểm tra kết nối (chống SSRF, danh sách host cho phép)
+    BE-->>FE: đã kết nối (token mã hoá Fernet, chỉ hiện 4 ký tự cuối)
+    U->>FE: Tải ảnh lên / chọn split
+    FE->>BE: POST /batches/upload
+    BE->>ST: lưu ảnh gốc
+    BE->>PL: validate_images (Cổng A)
+    U->>FE: Chạy AI
+    FE->>BE: POST /batches/{id}/run (202)
+    BE->>PL: detect → qc_boxes → segment → qc_masks (nền)
+    BE->>ST: overlay PNG
+    FE->>BE: GET /batches/{id} (thăm dò tiến độ)
+    U->>FE: Đẩy lên CVAT
+    BE->>CV: tạo project + task Đỏ/Vàng/Xanh (+ baseline), import COCO
+    U->>CV: sửa mask, tự duyệt (Cổng D)
+    U->>FE: Lấy kết quả → Đo
+    BE->>CV: export nhãn + log sự kiện
+    BE->>PL: compute_miou, parse_cvat_logs, compare_ai_final
+    BE-->>FE: GET /metrics/compare – mIoU, clicks/object, giây/object, time saved

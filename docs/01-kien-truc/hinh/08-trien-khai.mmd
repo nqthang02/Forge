@@ -1,0 +1,14 @@
+flowchart TB
+    DEV[Máy thành viên] -->|push nhánh| GH[GitHub]
+    GH -->|auto-pr.yml mở PR| PR[Pull request]
+    PR -->|leader merge| MAIN[main]
+    subgraph HOST["Máy host Windows"]
+        TS[Task Scheduler<br/>LabelForge-AutoUpdate 2 phút] --> AUS[deploy/windows/auto-update.ps1]
+        AUS -->|git pull, pip install,<br/>npm run build, restart uvicorn| UV[uvicorn :8000]
+        CAD[Caddy :8088] --> UV
+        CAD --> DIST[frontend/dist]
+        CFD[cloudflared] --> CAD
+        CVL[CVAT local Docker :8080]
+    end
+    MAIN -.->|thăm dò| AUS
+    INTERNET([Internet]) -->|HTTPS| CFD

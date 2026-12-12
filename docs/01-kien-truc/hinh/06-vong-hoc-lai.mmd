@@ -1,0 +1,11 @@
+flowchart LR
+    SEED[(seed – train)] --> FT0[GĐ0: fine-tune detector<br/>+ decoder SAM2 + khởi động QC]
+    POOL[(pool)] --> BATCH[Batch vòng k]
+    FT0 --> RUN[GĐ1–2: chạy AI + 4 cổng]
+    BATCH --> RUN --> HUMAN[GĐ3: người xác nhận<br/>Đỏ, Vàng, ảnh mẫu]
+    HUMAN --> RETRAIN[GĐ4: học lại detector + SAM2 + QC<br/>chỉ trên nhãn người xác nhận]
+    RETRAIN --> EVAL{Test vàng 200 ảnh<br/>bootstrap CI 90%}
+    GOLD[(test vàng – chỉ chấm)] --> EVAL
+    EVAL -->|tốt hơn thật| ACT[Nhận v k+1 làm model mặc định]
+    EVAL -->|không| KEEP[Giữ model cũ]
+    ACT --> RUN

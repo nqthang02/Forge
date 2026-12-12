@@ -1,0 +1,10 @@
+flowchart TD
+    S((Bắt đầu)) --> C[Kỹ sư AI gom nhãn người đã xác nhận<br/>Đỏ, Vàng, ảnh mẫu; không lấy Xanh tự nhận]
+    C --> T[Fine-tune detector + decoder SAM2 + học lại QC trên Kaggle/Colab GPU]
+    T --> EV[Chấm trên test vàng 200 ảnh, lớp khó, IDD, ảnh Việt Nam]
+    EV --> Q{Tốt hơn có ý nghĩa thống kê?<br/>bootstrap CI 90%}
+    Q -- Không --> KEEP[Giữ model đang dùng, ghi lý do]
+    Q -- Có --> ACT[Cập nhật gold_v0_v1.json, đặt model mới làm mặc định]
+    ACT --> DEP[Host tự cập nhật khi main có code mới]
+    KEEP --> X((Kết thúc))
+    DEP --> X

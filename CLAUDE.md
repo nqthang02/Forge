@@ -2,25 +2,25 @@
 
 File này giúp Claude Code (và thành viên mới) nắm nhanh ngữ cảnh. Cập nhật mục **Tiến độ** sau mỗi buổi làm.
 
-> **Đọc thêm khi bắt đầu phiên mới (theo thứ tự):** `docs/SRS_M26.md` (SRS chung) →
-> `docs/context/nhat-ky-phien-2026-12-12.md` (hoàn tất Gói A `v13` YOLO26-X + SAM2.1-S + 8-conf + `qc-13` 6 đặc trưng, chấm 150 ảnh VN, đặt làm mặc định toàn hệ thống) →
-> `docs/context/nhat-ky-phien-2026-12-10.md` (hoàn tất v12 YOLO26-L 40ep) →
-> `docs/context/nhat-ky-phien-2026-12-09.md` (vòng 8–9 BDD+IDD, sửa Cổng B/tiling, chuẩn bị vòng 10 & 200 ảnh Việt Nam) →
-> `docs/context/nhat-ky-phien-2026-12-07.md` (sơ đồ chốt MỚI: fine-tune 3 điểm, chạy vòng trên Kaggle) →
-> `docs/context/nhat-ky-phien-2026-12-06.md` (sơ đồ chốt, bỏ DINO, PostgreSQL, CVAT 2.76.0) →
-> `docs/context/nhat-ky-phien-2026-12-05.md` (phiên đầu). Mỗi nhật ký có mục **những đề xuất đã bị gạt đi (đừng đề xuất lại)**.
+> **Đọc thêm khi bắt đầu phiên mới (theo thứ tự):** `docs/02-dac-ta-thiet-ke/DAC_TA_KY_THUAT.md` (SRS chung) →
+> `docs/noi-bo/nhat-ky-phien/nhat-ky-phien-2026-12-12.md` (hoàn tất Gói A `v13` YOLO26-X + SAM2.1-S + 8-conf + `qc-13` 6 đặc trưng, chấm 150 ảnh VN, đặt làm mặc định toàn hệ thống) →
+> `docs/noi-bo/nhat-ky-phien/nhat-ky-phien-2026-12-10.md` (hoàn tất v12 YOLO26-L 40ep) →
+> `docs/noi-bo/nhat-ky-phien/nhat-ky-phien-2026-12-09.md` (vòng 8–9 BDD+IDD, sửa Cổng B/tiling, chuẩn bị vòng 10 & 200 ảnh Việt Nam) →
+> `docs/noi-bo/nhat-ky-phien/nhat-ky-phien-2026-12-07.md` (sơ đồ chốt MỚI: fine-tune 3 điểm, chạy vòng trên Kaggle) →
+> `docs/noi-bo/nhat-ky-phien/nhat-ky-phien-2026-12-06.md` (sơ đồ chốt, bỏ DINO, PostgreSQL, CVAT 2.76.0) →
+> `docs/noi-bo/nhat-ky-phien/nhat-ky-phien-2026-12-05.md` (phiên đầu). Mỗi nhật ký có mục **những đề xuất đã bị gạt đi (đừng đề xuất lại)**.
 > Chỗ nào nhật ký 05/12 mâu thuẫn với 06/12 hoặc SRS thì theo bản mới.
 
 ## 1. Dự án là gì
 - **Build phase 8 ngày** (bắt đầu 2026-12-05), đề **M26 – SAM/SAM2 Assisted Segmentation** (mức Nâng cao).
 - Bài toán: AI tạo mask gợi ý từ box/point, annotator chỉnh trên **CVAT** (`cvat.edufun.ai`).
 - Dữ liệu: **BDD100K segmentation**. Đầu ra: demo app / CVAT workflow + so sánh thời gian.
-- Chỉ số (Baseline → Pilot): **mIoU, clicks/object, time saved**. Đề bài gốc: `docs/de-bai-M26.md`.
+- Chỉ số (Baseline → Pilot): **mIoU, clicks/object, time saved**. Đề bài gốc: `docs/02-dac-ta-thiet-ke/de-bai-M26.md`.
 - **Đây là sản phẩm demo.** Trọng tâm là **quy trình và bài toán**, không phải hạ tầng.
 
 ## 2. Quy trình (xương sống của dự án)
-**Sơ đồ CHỐT 07/12: "Quy trình M26 thêm fine-tune ở 3 điểm, gộp 5 ô"** (thay sơ đồ 06/12). Chi tiết: `docs/SRS_M26.md` mục 4.1.
-File sơ đồ: **`docs/diagrams/M26_quy_trinh_chot.pdf`** (bản 07/12). Bản 06/12 (.pdf/.html) ở `docs/diagrams/nhap/M26_quy_trinh_chot_2026-12-06.*`.
+**Sơ đồ CHỐT 07/12: "Quy trình M26 thêm fine-tune ở 3 điểm, gộp 5 ô"** (thay sơ đồ 06/12). Chi tiết: `docs/02-dac-ta-thiet-ke/DAC_TA_KY_THUAT.md` mục 4.1.
+File sơ đồ: **`docs/02-dac-ta-thiet-ke/hinh/M26_quy_trinh_chot.pdf`** (bản 07/12).
 
 ```
 Kho GT BDD100K 3 phần không trùng ảnh: seed (train.txt 1.500) · pool (pool.txt 1.476) · test vàng (gold_calib+gold_report 200,
@@ -54,7 +54,7 @@ Ba điểm phải làm tốt nhất:
 - Mỗi người chỉ sửa thư mục của mình.
 - **Không họp.** Pipeline tự quyết hợp đồng (`pipeline/m26pipeline/types.py`), xong phần nào thì báo backend; ghi thay đổi vào `pipeline/CHANGELOG.md`.
 - Backend chỉ import từ `m26pipeline` (11 hàm + tiện ích trong `pipeline/m26pipeline/__init__.py`, hợp đồng 1.1.0).
-- **SRS chung của nhóm: `docs/SRS_M26.md`** (API, bảng DB, quy ước CVAT, chỉ số). Làm khác SRS thì sửa SRS trước, báo nhóm.
+- **SRS chung của nhóm: `docs/02-dac-ta-thiet-ke/DAC_TA_KY_THUAT.md`** (API, bảng DB, quy ước CVAT, chỉ số). Làm khác SRS thì sửa SRS trước, báo nhóm.
 - Backend/frontend **giữ đơn giản**: không Alembic, không hàng đợi. Ảnh có thể lưu cloud chuẩn S3 (B2/R2) khi `M26_STORAGE=s3` (SRS 4.4, 12/12). Database: **PostgreSQL 16** (docker compose, `DATABASE_URL` trong `.env`), chỉ Backend ghi DB; Pipeline không đụng DB.
 - CVAT server `cvat.edufun.ai` = **v2.76.0** (2026-12-06) → `cvat-sdk==2.76.0`. Mỗi người dùng web tự nối CVAT của mình (token mã hóa trong DB); Backend tạo task qua `cvat-sdk` trong tài khoản đó: `pilot_red/yellow/green` + `baseline` (chỉ batch thí nghiệm, nửa `baseline_half`) – SRS 4.1 mục 8.2; luôn có đường làm tay dự phòng.
 - Frontend **không làm công cụ vẽ mask**; sửa nhãn làm trong CVAT, web chỉ mở link.
@@ -94,9 +94,9 @@ Rủi ro cần kiểm tra sớm: CVAT đã bật ghi log sự kiện chưa (cầ
 - ✅ 2026-12-06: **thư mục này là repo bài làm** (không dùng repo Labelpilot của nhóm). SRS v2.0 + dọn cấu trúc.
 - ✅ 2026-12-06 (đêm): **chạy thật Phần 1–5** trên BDD100K (GT từ semantic seg_maps). v0 gold_report mIoU 0,522; oracle box 0,822;
   qc-1 AUC 0,79; Cổng C kiểm chứng Đỏ < Vàng < Xanh trên gold_report; SRS **3.2**, CHANGELOG **0.6.1**, 49 test qua.
-  Chi tiết + việc còn chờ người: `docs/context/nhat-ky-phien-2026-12-06.md` mục 9.
+  Chi tiết + việc còn chờ người: `docs/noi-bo/nhat-ky-phien/nhat-ky-phien-2026-12-06.md` mục 9.
 - ✅ 2026-12-07: **chốt sơ đồ mới "fine-tune ở 3 điểm"** (SRS 4.0, hợp đồng 1.2.0, CHANGELOG 0.7.0). `p6_rounds.py` chạy nhiều vòng
-  trên Kaggle GPU (Kaggle CLI, token ở `~/.kaggle/access_token`), sao lưu mỗi giai đoạn. Xem `docs/context/nhat-ky-phien-2026-12-07.md`.
+  trên Kaggle GPU (Kaggle CLI, token ở `~/.kaggle/access_token`), sao lưu mỗi giai đoạn. Xem `docs/noi-bo/nhat-ky-phien/nhat-ky-phien-2026-12-07.md`.
 - ✅ 2026-12-07 (tối): vòng 6–7 trên Colab (pool +3.864 ảnh, test lớp khó 160 ảnh, ảnh 960) → **v8 được nhận**: mIoU test vàng
   0,658 (v0 0,529), lớp khó trên test lớp khó 0,202 → 0,244. **Bộ dùng cho test thật: v8 + sam_v8 + qc-8** (Drive `Vong7/`,
   không commit model). Tổng kết: `experiments/results/rounds/TONG_KET.md`.
@@ -109,15 +109,14 @@ Rủi ro cần kiểm tra sớm: CVAT đã bật ghi log sự kiện chưa (cầ
   nhưng `accept_boot` chặn duy nhất do 5 ảnh `rider` test vàng → active tự động `v9 + qc-11`. Đã sửa Cổng B (miễn trừ cặp
   đồng tồn tại `rider` + xe hai bánh), cài `tiling` tùy chọn, thêm `p9_eval_vn.py` chấm 200 ảnh VN, và chuẩn bị nhánh nâng cấp
   Detector **`v12 (yolo26l.pt)` + `sam_v12` + `qc-12`** (`p6_v12_yolo26.py`, `colab_v12_yolo26.ipynb`, giữ nguyên backup YOLO-World).
-  Chi tiết: `docs/context/nhat-ky-phien-2026-12-09.md`.
-- ✅ 2026-12-10: hoàn tất **Vòng 11 (`v12` YOLO26-L · 18ep & 40ep + `sam_v12` + `qc-12`)** trên 9.092 ảnh BDD+IDD — cả 2 mốc đều **NHẬN ✅** trước cả `v11` và `v9`. Bản `v12 (40ep)` phá mốc 60% IDD (**60,43%**), kỷ lục Gộp 500 (**62,93%**, +18,94% vs v0), SAM2 oracle **87,87%**, BDD vàng **66,67%** (cần người 32,0%, IDD cần người 69,0%). Chi tiết: `docs/context/nhat-ky-phien-2026-12-10.md`.
-- ✅ 2026-12-12: hoàn tất **Vòng 12 – Gói A (`v13` YOLO26-X · 25ep @ 1280 + `sam_v13/sam2.1_s.pt` 3ep + 8 ngưỡng `conf` + `qc-13` 6 đặc trưng)**, sửa triệt để lỗi CVAT RLE `"iscrowd": 1`, gộp kiểm chứng 150 ảnh Test Vàng Việt Nam (0 lệch tọa độ). **`v13` NHẬN ✅** trước `v12`: BDD vàng **68,76%** (lớp khó **29,33%**), IDD 300 **61,81%** (**61,84%** @ 960, lớp khó **40,18%**), Gộp 500 **64,59%** (+20,60% vs v0), Test Vàng VN 150 ảnh **56,23%** (lớp khó **37,68%**, `motorcycle 66,4%`, `rider 66,3%`, +5,70% vs `v12 @ 640`), Cổng C BDD cần người **30,5%** (`69,5%` Xanh). Đã đặt **`v13 + sam_v13 + qc-13 + imgsz=960 + 8-conf`** làm mặc định toàn hệ thống (`default.yaml`, `gold_v0_v1.json`, `qc_by_risk.json`, `models_seed.py`, `ModelsPage.tsx`) và soạn `docs/report/TEMPLATE_BAO_CAO_VA_SLIDE_M26.md`. Chi tiết: `docs/context/nhat-ky-phien-2026-12-12.md`.
+  Chi tiết: `docs/noi-bo/nhat-ky-phien/nhat-ky-phien-2026-12-09.md`.
+- ✅ 2026-12-10: hoàn tất **Vòng 11 (`v12` YOLO26-L · 18ep & 40ep + `sam_v12` + `qc-12`)** trên 9.092 ảnh BDD+IDD — cả 2 mốc đều **NHẬN ✅** trước cả `v11` và `v9`. Bản `v12 (40ep)` phá mốc 60% IDD (**60,43%**), kỷ lục Gộp 500 (**62,93%**, +18,94% vs v0), SAM2 oracle **87,87%**, BDD vàng **66,67%** (cần người 32,0%, IDD cần người 69,0%). Chi tiết: `docs/noi-bo/nhat-ky-phien/nhat-ky-phien-2026-12-10.md`.
+- ✅ 2026-12-12: hoàn tất **Vòng 12 – Gói A (`v13` YOLO26-X · 25ep @ 1280 + `sam_v13/sam2.1_s.pt` 3ep + 8 ngưỡng `conf` + `qc-13` 6 đặc trưng)**, sửa triệt để lỗi CVAT RLE `"iscrowd": 1`, gộp kiểm chứng 150 ảnh Test Vàng Việt Nam (0 lệch tọa độ). **`v13` NHẬN ✅** trước `v12`: BDD vàng **68,76%** (lớp khó **29,33%**), IDD 300 **61,81%** (**61,84%** @ 960, lớp khó **40,18%**), Gộp 500 **64,59%** (+20,60% vs v0), Test Vàng VN 150 ảnh **56,23%** (lớp khó **37,68%**, `motorcycle 66,4%`, `rider 66,3%`, +5,70% vs `v12 @ 640`), Cổng C BDD cần người **30,5%** (`69,5%` Xanh). Đã đặt **`v13 + sam_v13 + qc-13 + imgsz=960 + 8-conf`** làm mặc định toàn hệ thống (`default.yaml`, `gold_v0_v1.json`, `qc_by_risk.json`, `models_seed.py`, `ModelsPage.tsx`) và soạn `docs/noi-bo/bao-cao/TEMPLATE_BAO_CAO_VA_SLIDE_M26.md`. Chi tiết: `docs/noi-bo/nhat-ky-phien/nhat-ky-phien-2026-12-12.md`.
 
 ## 8. Tài liệu liên quan
-- `docs/SRS_M26.md`: **SRS chung v2.0** – yêu cầu, ranh giới file, hợp đồng H1–H3, **chia việc C/B/F/A theo ngày** (mục 11).
-- `docs/diagrams/M26_quy_trinh_chot.pdf`: **sơ đồ đã chốt 07/12** (fine-tune 3 điểm). Bản cũ + nháp: `docs/diagrams/nhap/`.
-- `docs/ke-hoach-pipeline-checklist.md`: checklist chi tiết việc của Pipeline; đánh dấu khi xong.
-- `docs/luu-tru/`: đặc tả cũ + sơ đồ `.drawio` cũ, **hết hiệu lực**.
+- `docs/02-dac-ta-thiet-ke/DAC_TA_KY_THUAT.md`: **SRS chung v2.0** – yêu cầu, ranh giới file, hợp đồng H1–H3, **chia việc C/B/F/A theo ngày** (mục 11).
+- `docs/02-dac-ta-thiet-ke/hinh/M26_quy_trinh_chot.pdf`: **sơ đồ đã chốt 07/12** (fine-tune 3 điểm).
+- `docs/noi-bo/ke-hoach/ke-hoach-pipeline-checklist.md`: checklist chi tiết việc của Pipeline; đánh dấu khi xong.
 - Repo nhóm `github.com/NamhocFPT/Labelpilot` (clone ở `../Labelpilot`, không sửa): SRS khác (31 FR, 3 tuần, editor web). Đã lấy vài ý vào SRS v2.0; người dùng chọn **không** theo repo đó.
 - Project cũ `../m26-sam-annotator` là **dự án riêng, không trộn chung, không sửa**.
 - Bản nháp gốc của sơ đồ và đặc tả nằm ở `D:\Vin AI Thực Chiến Khóa 5\Lab\`.

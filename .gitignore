@@ -96,3 +96,6 @@ Thumbs.db
 deploy/state/
 frontend/dist-new/
 frontend/dist-old/
+
+# Thư mục nháp của Claude (không đưa lên repo)
+Claude outputs/

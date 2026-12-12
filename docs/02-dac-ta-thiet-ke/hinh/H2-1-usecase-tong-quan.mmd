@@ -1,0 +1,31 @@
+flowchart LR
+    K["👤 Khách"]
+    U["👤 Người dùng<br/>(người gán nhãn, chủ batch)"]
+    E["👤 Kỹ sư AI<br/>(vận hành model)"]
+    CV["🖥️ CVAT<br/>(hệ thống ngoài)"]
+    subgraph SYS["Hệ thống LabelForge"]
+        direction TB
+        UC1(["UC001 Đăng ký"])
+        UC2(["UC002 Đăng nhập / Đăng xuất"])
+        UC3(["UC003 Kết nối CVAT"])
+        UC4(["UC004 Tạo batch"])
+        UC5(["UC005 Chạy AI gán nhãn"])
+        UC6(["UC006 Xem phân loại Đỏ/Vàng/Xanh"])
+        UC7(["UC007 Đẩy lên CVAT"])
+        UC8(["UC008 Lấy kết quả từ CVAT"])
+        UC9(["UC009 Đo chỉ số"])
+        UC10(["UC010 Xem so sánh và báo cáo"])
+        UC11(["UC011 Xem tổng quan"])
+        UC12(["UC012 Quản lý ảnh và dung lượng"])
+        UC13(["UC013 Xem version model"])
+        UC14(["UC014 Học lại và nhận model mới"])
+    end
+    UC15(["UC015 Sửa và tự duyệt nhãn (Cổng D)"])
+    K --- UC1
+    K --- UC2
+    U --- UC2 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13
+    U --- UC15
+    UC7 --- CV
+    UC8 --- CV
+    UC15 --- CV
+    E --- UC14

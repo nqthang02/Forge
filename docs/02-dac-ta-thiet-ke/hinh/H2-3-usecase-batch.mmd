@@ -1,0 +1,37 @@
+flowchart LR
+    U["👤 Người dùng"]
+    CV["🖥️ CVAT"]
+    UC4(["UC004 Tạo batch"])
+    UC4a(["Tải ảnh lên"])
+    UC4b(["Chọn tập ảnh có sẵn (split)"])
+    UC4c(["Bật batch thí nghiệm (Baseline)"])
+    GA(["Cổng A: kiểm tra ảnh"])
+    UC5(["UC005 Chạy AI gán nhãn"])
+    GB(["Cổng B: kiểm tra box"])
+    GC(["Cổng C: chấm rủi ro"])
+    UC6(["UC006 Xem phân loại"])
+    UC6a(["Xem chi tiết ảnh, overlay"])
+    UC7(["UC007 Đẩy lên CVAT"])
+    UC7a(["Nhập task CVAT tay"])
+    UC8(["UC008 Lấy kết quả"])
+    UC8a(["Upload kết quả tay"])
+    UC9(["UC009 Đo chỉ số"])
+    PF(["Kiểm tra trước khi đo"])
+    UC10(["UC010 Xem so sánh, báo cáo"])
+    UC10a(["Báo cáo gộp 2 người"])
+    UC10b(["Tải số liệu từng ảnh CSV"])
+    U --- UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10
+    UC4a -. extend .-> UC4
+    UC4b -. extend .-> UC4
+    UC4c -. extend .-> UC4
+    UC4 -. include .-> GA
+    UC5 -. include .-> GB
+    UC5 -. include .-> GC
+    UC6a -. extend .-> UC6
+    UC7a -. extend .-> UC7
+    UC8a -. extend .-> UC8
+    UC9 -. include .-> PF
+    UC10a -. extend .-> UC10
+    UC10b -. extend .-> UC10
+    UC7 --- CV
+    UC8 --- CV
