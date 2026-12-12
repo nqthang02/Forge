@@ -1,0 +1,20 @@
+flowchart LR
+    K["👤 Khách"]
+    U["👤 Người dùng"]
+    UC1(["UC001 Đăng ký"])
+    UC2(["UC002 Đăng nhập"])
+    UC2b(["Đăng xuất"])
+    UC3(["UC003 Kết nối CVAT"])
+    UC3a(["Nối bằng access token"])
+    UC3b(["Nối bằng tài khoản / mật khẩu CVAT"])
+    UC3c(["Kiểm tra lại kết nối"])
+    UC3d(["Xoá kết nối"])
+    K --- UC1
+    K --- UC2
+    U --- UC2b
+    U --- UC3
+    UC3a -. "extend" .-> UC3
+    UC3b -. "extend" .-> UC3
+    UC3c -. "extend" .-> UC3
+    UC3d -. "extend" .-> UC3
+    UC3 -. "include" .-> UC2

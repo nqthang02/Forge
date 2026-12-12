@@ -1,0 +1,14 @@
+flowchart LR
+    IMG[/Ảnh batch/] --> A{Cổng A<br/>kiểm tra ảnh}
+    A -->|lỗi, mờ, sai định dạng,<br/>ảnh thuộc test vàng| X[Loại + lý do]
+    A -->|hợp lệ| DET[YOLO26-X<br/>8 ngưỡng conf theo lớp, imgsz 960]
+    DET --> B{Cổng B<br/>kiểm tra box}
+    B -->|NMS, bỏ box nhỏ,<br/>luật rider + xe hai bánh, cờ suspect| SAM[SAM2.1-S<br/>box → mask]
+    SAM --> C{Cổng C – learned QC<br/>qc-13: P mask sai}
+    C -->|rủi ro cao| RED[Đỏ<br/>sửa kỹ · duyệt 100%]
+    C -->|trung bình| YEL[Vàng<br/>xem nhanh · mẫu 20%]
+    C -->|thấp| GRN[Xanh<br/>tự nhận · mẫu 5%]
+    RED & YEL & GRN --> CVAT[CVAT: task pilot_red / pilot_yellow / pilot_green]
+    CVAT --> D{Cổng D<br/>người dùng tự duyệt}
+    D -->|mẫu Xanh sai > 5%| ALERT[Báo động: duyệt hết Xanh]
+    D --> OUT[/Nhãn đã xác nhận – COCO RLE/]

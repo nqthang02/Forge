@@ -2,8 +2,8 @@
 
 Phụ trách: **Frontend**. Chỉ sửa trong thư mục này.
 
-- Yêu cầu: [`docs/SRS_M26.md`](../docs/SRS_M26.md) mục 7 (FR-F01…F14) và 6.3 (API). Hợp đồng API chi tiết, mã lỗi:
-  [`docs/ban-giao-frontend.md`](../docs/ban-giao-frontend.md) + JSON mẫu [`backend/api-examples/`](../backend/api-examples/).
+- Yêu cầu: [`docs/02-dac-ta-thiet-ke/DAC_TA_KY_THUAT.md`](../docs/02-dac-ta-thiet-ke/DAC_TA_KY_THUAT.md) mục 7 (FR-F01…F14) và 6.3 (API). Hợp đồng API chi tiết, mã lỗi:
+  [`docs/noi-bo/ban-giao/ban-giao-frontend.md`](../docs/noi-bo/ban-giao/ban-giao-frontend.md) + JSON mẫu [`backend/api-examples/`](../backend/api-examples/).
 - Giao diện: Figma **"Labelpilot — UI/UX phác thảo"**, trang `LabelPilotUI` (hệ thành phần v3, bản Sáng + Tối).
 - Web là lớp **điều phối và báo cáo**: chỉ gọi API Backend, **không gọi CVAT**, **không vẽ/sửa mask**
   (sửa trong CVAT – web chỉ mở link tab mới).

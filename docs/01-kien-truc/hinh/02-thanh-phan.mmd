@@ -1,0 +1,37 @@
+flowchart TB
+    subgraph FE["frontend/src"]
+        P[pages/*<br/>Overview, Batches, BatchDetail, Review,<br/>ImageDetail, MyImages, Compare, Models, Settings, Guide]
+        C[components/*<br/>Layout, Pagination, StatePanel, motion, ui]
+        H[api/hooks.ts<br/>TanStack Query]
+        M[mocks/<br/>dữ liệu giả theo JSON mẫu H2]
+        P --> C
+        P --> H
+        H -.->|VITE_USE_MOCK| M
+    end
+    subgraph BE["backend/app"]
+        R[routers/<br/>auth · me · batches · images · cvat · metrics · experiments · health]
+        MW[middleware.py · security.py · auth.py<br/>phiên cookie, CSRF, giới hạn đăng nhập]
+        S1[services/runner.py · pipeline.py · fake_pipeline.py<br/>chạy AI nền]
+        S2[services/cvat_flow.py · cvat_client.py · cvat_conn.py · cvat_server.py]
+        S3s[services/measure.py · measure_quality.py · ai_final.py · experiment_report.py]
+        S4[services/blob.py · storage.py · library.py · uploads.py]
+        S5[services/states.py · gates.py · models_seed.py]
+        DBM[db/ – schema.sql, repo]
+        R --> MW
+        R --> S1 & S2 & S3s & S4 & S5
+        S1 & S2 & S3s & S4 & S5 --> DBM
+    end
+    subgraph PLP["pipeline/m26pipeline"]
+        API[__init__.py – hàm công khai<br/>types.py – CONTRACT_VERSION 1.2.0]
+        D1[data/ – bdd100k, idd, split, validate]
+        D2[detection/ – detect, qc_boxes<br/>segmentation/ – segment<br/>qc/ – qc_masks]
+        D3[export/ – coco, cvat_io, overlay]
+        D4[metrics/ – miou, cvat_logs, ai_final]
+        D5[training/ – finetune, sam_finetune, qc_train,<br/>conf_tune, evaluate]
+        CFG[configs/default.yaml – mọi ngưỡng]
+        API --> D1 & D2 & D3 & D4 & D5
+        D2 --> CFG
+    end
+    H -->|REST /api| R
+    S1 -->|import| API
+    S3s -->|import| API

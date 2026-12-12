@@ -1,0 +1,18 @@
+flowchart TD
+    S((Bắt đầu)) --> A{Đã có tài khoản?}
+    A -- Chưa --> R[Đăng ký] --> L
+    A -- Rồi --> L[Đăng nhập]
+    L --> C{Đã nối CVAT?}
+    C -- Chưa --> CC[Kết nối CVAT trong Cài đặt] --> B
+    C -- Rồi --> B[Tạo batch: tải ảnh hoặc chọn split]
+    B --> GA[Cổng A loại ảnh lỗi]
+    GA --> AI[Chạy AI: phát hiện, tạo mask, chấm rủi ro]
+    AI --> V[Xem phân loại Đỏ / Vàng / Xanh]
+    V --> P[Đẩy lên CVAT]
+    P --> E[Sửa nhãn và tự duyệt trên CVAT]
+    E --> G[Lấy kết quả về]
+    G --> PF{Kiểm tra trước khi đo đạt?}
+    PF -- Không --> E
+    PF -- Có --> M[Đo chỉ số]
+    M --> CMP[Xem So sánh: mIoU, clicks, giây/object, time saved]
+    CMP --> X((Kết thúc))

@@ -1,4 +1,4 @@
-// Nhãn tiếng Việt cho mọi mã trả về từ Backend (docs/ban-giao-frontend.md mục 4).
+// Nhãn tiếng Việt cho mọi mã trả về từ Backend (docs/noi-bo/ban-giao/ban-giao-frontend.md mục 4).
 import type { Kind, Risk, Split, Status } from "./api/types";
 
 export type Tone = "red" | "yellow" | "green" | "accent" | "neutral";

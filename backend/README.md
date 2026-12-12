@@ -1,9 +1,8 @@
 # Backend – API M26 (SRS 2.5)
 
 Phụ trách: **nhóm Backend**. Chỉ sửa trong thư mục này (và `docker-compose.yml` ở gốc repo).
-Yêu cầu: `docs/SRS_M26.md` **bản 2.5** – mục 6 (API, bảng), 8 (CVAT), 9.1 (chỉ số), **10.1 (bảo mật SEC-01…14)**.
-Kế hoạch: `docs/superpowers/plans/2026-12-06-backend-db.md` (phần 1) và `…-backend-db-phan2.md` (phần 2).
-Bàn giao: `docs/ban-giao-backend.md`.
+Yêu cầu: `docs/02-dac-ta-thiet-ke/DAC_TA_KY_THUAT.md` **bản 2.5** – mục 6 (API, bảng), 8 (CVAT), 9.1 (chỉ số), **10.1 (bảo mật SEC-01…14)**.
+Bàn giao: `docs/noi-bo/ban-giao/ban-giao-backend.md`.
 
 Backend là lớp **mỏng**: người dùng đăng nhập (email + mật khẩu), nối CVAT của mình bằng access token
 (lưu mã hóa), tạo batch → gọi `m26pipeline` chạy AI → đẩy task lên **CVAT của chính họ** → lấy kết quả → đo.
@@ -30,7 +29,7 @@ backend/
 ├── scripts/             dev_db.py (tạo bảng, tạo tài khoản) · seed_demo.py (dữ liệu mẫu đầy đủ cho FE)
 │                        smoke_pipeline.py (Pipeline thật qua API) · check_cvat_events.py (A-03) · push_merge_main.sh
 ├── postman/             collection Postman + CVAT giả để test tay (xem postman/README.md)
-└── tests/               230 test (xem docs/ban-giao-backend.md)
+└── tests/               230 test (xem docs/noi-bo/ban-giao/ban-giao-backend.md)
 ```
 
 ## API (26 endpoint)
@@ -55,7 +54,7 @@ Công khai: **1, 19, 20**. Còn lại cần cookie phiên (thiếu → 401). Tà
 
 JSON mẫu từng endpoint: `api-examples/` (Frontend copy sang `frontend/src/mocks/`). Tài liệu tự sinh: `/docs`.
 
-**Frontend cần biết** (đầy đủ: `docs/ban-giao-frontend.md`): gọi API với `credentials: "include"`; mọi request ghi gửi kèm header
+**Frontend cần biết** (đầy đủ: `docs/noi-bo/ban-giao/ban-giao-frontend.md`): gọi API với `credentials: "include"`; mọi request ghi gửi kèm header
 `X-Requested-With: m26-web` (hoặc chạy đúng origin trong `CORS_ORIGINS`); 401 → trang Đăng nhập;
 409 có chữ "Kết nối CVAT" → dẫn sang trang Kết nối CVAT.
 

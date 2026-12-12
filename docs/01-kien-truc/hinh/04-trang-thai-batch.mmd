@@ -1,0 +1,11 @@
+stateDiagram-v2
+    [*] --> validated: Tạo batch, Cổng A chạy ngay
+    validated --> ai_running: Chạy AI (#6)
+    failed --> ai_running: Chạy AI lại, bỏ qua ảnh đã có risk
+    ai_running --> ai_done
+    ai_running --> failed: lỗi hoặc backend khởi động lại
+    ai_done --> in_cvat: Đẩy lên CVAT hoặc nhập task tay
+    in_cvat --> results_pulled: Lấy kết quả hoặc upload tay
+    results_pulled --> measured: Preflight rồi Đo
+    measured --> results_pulled: Lấy lại, xoá số đo cũ
+    measured --> measured: Đo lại

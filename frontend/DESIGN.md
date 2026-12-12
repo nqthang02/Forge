@@ -1,8 +1,7 @@
 # Quy chuẩn giao diện Frontend — "Aurora Glass"
 
 > Cập nhật 2026-12-12: thay bảng màu Mercury (nền sáng phẳng) bằng **Aurora Glass** – dashboard kính tối, nền navy gradient,
-> nhấn xanh → tím. Tên biến CSS giữ nguyên, nên mọi component cũ tự đổi theo. File này là nguồn quy chuẩn duy nhất;
-> `frontend/design/mercury.json` chỉ còn giá trị tham khảo lịch sử.
+> nhấn xanh → tím. Tên biến CSS giữ nguyên, nên mọi component cũ tự đổi theo. File này là nguồn quy chuẩn duy nhất.
 
 > **Tên hiển thị sản phẩm: "Lumen"** (đổi từ "Labelpilot" ngày 2026-12-12) – dùng ở `<title>`, logo sidebar, breadcrumb gốc, nhãn mascot.
 > Các dấu `[Labelpilot]` trong chú thích mã vendored là ghi chú lịch sử, không hiển thị cho người dùng.

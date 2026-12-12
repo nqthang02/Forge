@@ -1,0 +1,30 @@
+flowchart LR
+    subgraph User["Người dùng"]
+        BR[Trình duyệt]
+    end
+    subgraph Host["Máy host (Windows)"]
+        CD[Caddy :8088]
+        FE[Frontend React<br/>frontend/dist]
+        BE[Backend FastAPI :8000]
+        PL[m26pipeline<br/>YOLO26-X + SAM2.1-S + qc-13]
+        AU[LabelForge-AutoUpdate<br/>Task Scheduler 2 phút]
+    end
+    subgraph Cloud["Dịch vụ cloud"]
+        CF[Cloudflare Tunnel]
+        DB[(Neon PostgreSQL 16)]
+        S3[(Backblaze B2 – chuẩn S3)]
+        GH[GitHub – nhánh main]
+        KG[Kaggle / Colab GPU]
+    end
+    CV[CVAT<br/>cvat.edufun.ai · app.cvat.ai · Docker local]
+
+    BR -->|HTTPS| CF --> CD
+    CD -->|tệp tĩnh| FE
+    CD -->|/api/* → bỏ tiền tố| BE
+    BE -->|gọi hàm Python| PL
+    BE -->|SQL| DB
+    BE -->|ảnh gốc, overlay, COCO| S3
+    BE -->|cvat-sdk: tạo project/task, import, export, log| CV
+    BR -->|sửa mask, tự duyệt Cổng D| CV
+    AU -->|git pull, build, restart| GH
+    KG -.->|trọng số model mới sau mỗi vòng| PL
