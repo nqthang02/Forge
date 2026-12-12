@@ -140,3 +140,32 @@ def test_min_one_sample_per_nonempty_group(client, new_batch, monkeypatch):
     for risk in ("yellow", "green"):
         expected = 1 if d["risk_counts"][risk] > 0 else 0
         assert d["sample_counts"][risk] == expected
+
+
+def test_running_marker_file(monkeypatch, tmp_path):
+    """Có M26_RUNNING_DIR → file batch-<id>.running tồn tại khi đang chạy, mất khi xong (kể cả khi lỗi)."""
+    from app.services import runner
+
+    d = tmp_path / "running"
+    seen = []
+    monkeypatch.setenv("M26_RUNNING_DIR", str(d))
+    monkeypatch.setattr(runner, "_run_batch", lambda bid: seen.append((d / f"batch-{bid}.running").exists()))
+    runner.run_batch(7)
+    assert seen == [True] and not list(d.iterdir())
+
+    def boom(bid):
+        raise RuntimeError("x")
+    monkeypatch.setattr(runner, "_run_batch", boom)
+    with pytest.raises(RuntimeError):
+        runner.run_batch(8)
+    assert not list(d.iterdir())
+
+
+def test_no_marker_without_env(monkeypatch, tmp_path):
+    from app.services import runner
+
+    monkeypatch.delenv("M26_RUNNING_DIR", raising=False)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(runner, "_run_batch", lambda bid: None)
+    runner.run_batch(1)
+    assert not list(tmp_path.rglob("*.running"))

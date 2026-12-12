@@ -4,10 +4,15 @@
   không làm hỏng DB; chạy lại chỉ chạy ảnh chưa có kết quả (không nhân đôi predictions).
 - Lỗi 1 ảnh: ghi images.error, chạy tiếp. Mọi ảnh lỗi hoặc lỗi chung → batch failed.
 - Khởi động server: batch còn ai_running (bị cắt ngang) → failed, error = "server_restarted".
+- Có biến M26_RUNNING_DIR (script deploy/windows/auto-update.ps1 đặt) → trong lúc chạy ghi file
+  batch-<id>.running ở đó, để script tự cập nhật không restart backend giữa chừng.
 """
 from __future__ import annotations
 
 import logging
+import os
+from contextlib import contextmanager
+from pathlib import Path
 
 from app.config import get_settings
 from app.db import repo_batches, repo_images
@@ -26,7 +31,31 @@ def _progress(conn, batch_id: int) -> None:
     )
 
 
+@contextmanager
+def _running_marker(batch_id: int):
+    """Đánh dấu batch đang chạy bằng 1 file (chỉ khi có M26_RUNNING_DIR). Lỗi ghi file không chặn việc chạy AI."""
+    d = os.environ.get("M26_RUNNING_DIR")
+    marker = Path(d) / f"batch-{batch_id}.running" if d else None
+    if marker is not None:
+        try:
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.write_text(str(os.getpid()), encoding="ascii")
+        except OSError:
+            log.warning("Không ghi được %s", marker)
+            marker = None
+    try:
+        yield
+    finally:
+        if marker is not None:
+            marker.unlink(missing_ok=True)
+
+
 def run_batch(batch_id: int) -> None:
+    with _running_marker(batch_id):
+        _run_batch(batch_id)
+
+
+def _run_batch(batch_id: int) -> None:
     with connect(get_settings().database_url) as conn:
         try:
             batch = repo_batches.get_any(conn, batch_id)
