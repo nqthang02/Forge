@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Phiên bản | **4.4** · 2026-12-12 |
-| Người giữ tài liệu | Pipeline (leader nhóm, admin CVAT) |
+| Người soạn / giữ tài liệu | Nguyễn Hoài Nam (Leader nhóm) |
 | Dùng cho | Pipeline · Backend · Frontend |
 | Căn cứ | Đề bài [`de-bai-M26.md`](de-bai-M26.md) · sơ đồ đã chốt [`diagrams/M26_quy_trinh_chot.pdf`](hinh/M26_quy_trinh_chot.pdf) |
 | Thay thế | Mọi đặc tả cũ (đã dọn khỏi repo, còn trong lịch sử git) và mọi README cũ nói khác file này |
@@ -89,8 +89,8 @@ Grounding DINO · fine-tune encoder SAM2 (chỉ fine-tune **decoder**, xem 4.1) 
 
 | Vai | Người | Làm gì |
 |---|---|---|
-| **Pipeline** | Leader (1 người) | `pipeline/`, `cvat/`, `experiments/`, `docs/`; admin CVAT; điều phối thí nghiệm; giữ SRS |
-| **Backend** | 1 người | `backend/`, `docker-compose.yml` |
+| **Pipeline** | 1 người | `pipeline/`, `cvat/`, `experiments/`; admin CVAT; điều phối thí nghiệm |
+| **Backend** | Leader (1 người) | `backend/`, `docker-compose.yml`, `docs/`; soạn & giữ SRS |
 | **Frontend** | 1–2 người | `frontend/`. 2 người: FE-A trang Batch + Phân loại; FE-B khung chung + trang So sánh |
 | Người dùng web | Bất kỳ ai có tài khoản (cá nhân, không giao việc cho nhau) | Đăng nhập, nối CVAT của mình, tạo batch, sửa và **tự duyệt** trên CVAT, xem số liệu. Thí nghiệm ngày 7: 2 thành viên nhóm, mỗi người một tài khoản (mục 9.2) |
 
@@ -105,7 +105,7 @@ Grounding DINO · fine-tune encoder SAM2 (chỉ fine-tune **decoder**, xem 4.1) 
 | `backend/api-examples/*.json` | Backend | Frontend **copy** sang `frontend/src/mocks/` |
 | `frontend/**` | Frontend | Đọc |
 | `cvat/**`, `experiments/**` | Pipeline | Backend đọc `cvat/labels.json` và `experiments/results/*.json` để trả qua API |
-| `docs/**`, `README.md`, `CLAUDE.md`, `.env.example`, `.gitignore`, `data/README.md`, `models/README.md` | Pipeline | Đề xuất qua tin nhắn |
+| `docs/**`, `README.md`, `CLAUDE.md`, `.env.example`, `.gitignore`, `data/README.md`, `models/README.md` | Leader (Nguyễn Hoài Nam) | Đề xuất qua tin nhắn |
 | `data/splits/*.txt` | Pipeline | Đọc (có commit) |
 | `data/`, `models/`, `.env` còn lại | Không commit | Mỗi người có bản riêng (mục 11.8) |
 

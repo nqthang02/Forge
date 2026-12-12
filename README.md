@@ -116,8 +116,8 @@ chuyển ảnh lên cloud: [`docs/noi-bo/huong-dan/huong-dan-cap-nhat-cloud-stor
 
 | Thành viên | MSSV | GitHub | Vai trò chính (theo SRS mục 3 và lịch sử commit) |
 |---|---|---|---|
-| Nguyễn Đức Thắng | 2A202603158 | `nqthang02` | Leader · AI Pipeline, thí nghiệm, CVAT admin, giữ SRS |
-| Nguyễn Hoài Nam | 2A202603186 | `NamhocFPT` | Backend, tích hợp Frontend, deploy host |
+| Nguyễn Hoài Nam | 2A202603186 | `NamhocFPT` | Leader · Backend, tích hợp Frontend, deploy host, soạn & giữ SRS |
+| Nguyễn Đức Thắng | 2A202603158 | `nqthang02` | AI Pipeline, thí nghiệm, CVAT admin |
 | Đinh Đức Hiếu | 2A202603327 | `hieudd04268` | Frontend, CVAT local |
 | Doãn Thị Phương Thảo | 2A202603255 | `[…]` | Gán nhãn tay bộ ảnh test Việt Nam |
 | Nguyễn Quang Thức | 2A202603116 | `[…]` | Chuẩn bị dữ liệu cho demo |
