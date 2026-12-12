@@ -4,6 +4,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -30,6 +31,10 @@ class Settings(BaseSettings):
     cvat_allowed_hosts: Annotated[list[str], NoDecode] = ["cvat.edufun.ai", "app.cvat.ai"]
     allow_insecure_cvat: bool = False  # cho phép http://localhost (dev)
     cvat_local_url: str = "http://localhost:8080"  # CVAT tự cài bằng Docker (cvat/local/); chỉ hiện khi allow_insecure_cvat
+    # Link https công khai của CVAT chạy trên CHÍNH máy host này (vd Cloudflare Quick Tunnel). Tự được phép nối
+    # (không cần thêm vào CVAT_ALLOWED_HOSTS) và hiện đầu danh sách. Đổi link → lúc khởi động Backend tự sửa link cũ
+    # trong DB (services/cvat_rehost.py), người dùng không phải nối lại.
+    cvat_public_url: str = ""
     session_cookie_secure: bool = False  # True khi chạy HTTPS
     allow_signup: bool = True
     import_root: Path | None = Field(default=None, validation_alias="M26_IMPORT_ROOT")
@@ -73,8 +78,23 @@ class Settings(BaseSettings):
     @property
     def cvat_servers(self) -> list[str]:
         """Danh sách URL CVAT đầy đủ cho web chọn: CVAT local (nếu bật) rồi các host https được phép."""
+        public = [self.cvat_public_url] if self.cvat_public_url else []
         local = [self.cvat_local_url.rstrip("/")] if self.allow_insecure_cvat and self.cvat_local_url else []
-        return local + [f"https://{h}" for h in self.cvat_allowed_hosts]
+        out = public + local + [f"https://{h}" for h in self.cvat_allowed_hosts]
+        return list(dict.fromkeys(out))  # bỏ trùng, giữ thứ tự
+
+    @property
+    def cvat_public_host(self) -> str:
+        """Host của CVAT_PUBLIC_URL (chữ thường), rỗng nếu không đặt."""
+        return (urlsplit(self.cvat_public_url).hostname or "").lower() if self.cvat_public_url else ""
+
+    @field_validator("cvat_public_url", mode="after")
+    @classmethod
+    def _check_public_url(cls, v: str) -> str:
+        v = v.strip().rstrip("/")
+        if v and (urlsplit(v).scheme != "https" or not urlsplit(v).hostname or urlsplit(v).path):
+            raise ValueError("CVAT_PUBLIC_URL phải có dạng https://<tên-miền> (không có đường dẫn phía sau)")
+        return v
 
     @field_validator("cvat_url", mode="after")
     @classmethod

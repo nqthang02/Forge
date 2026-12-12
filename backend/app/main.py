@@ -14,6 +14,7 @@ from app.errors import register_handlers
 from app.security import check_key
 from app import middleware
 from app.routers import auth, batches, cvat, experiments, health, images, me, metrics
+from app.services import cvat_rehost
 from app.services.models_seed import seed_models
 from app.services.runner import recover_interrupted
 
@@ -39,6 +40,7 @@ def _startup() -> None:
     with connect(settings.database_url) as conn:
         init_schema(conn)
         seed_models(conn)
+        cvat_rehost.sync(conn, settings.cvat_public_url, settings.data_dir)
         n = recover_interrupted(conn)
         if n:
             log.warning("%d batch đang chạy AI bị cắt ngang khi tắt server → failed (bấm Chạy AI lại)", n)

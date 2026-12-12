@@ -89,8 +89,9 @@ def check_cvat_url(url: str) -> str:
         pass
     elif parts.scheme != "https":
         raise Invalid("URL CVAT phải bắt đầu bằng https://")
-    elif host not in {h.lower() for h in s.cvat_allowed_hosts}:
-        raise Invalid(f"Server CVAT không nằm trong danh sách cho phép: {', '.join(s.cvat_allowed_hosts)}")
+    elif host not in {h.lower() for h in s.cvat_allowed_hosts} | ({s.cvat_public_host} - {""}):
+        allowed = [*([s.cvat_public_host] if s.cvat_public_host else []), *s.cvat_allowed_hosts]
+        raise Invalid(f"Server CVAT không nằm trong danh sách cho phép: {', '.join(allowed)}")
     try:  # chặn IP trần (kể cả IP nội bộ) dù lỡ được khai trong danh sách
         if ipaddress.ip_address(host) and host not in _LOCAL_HOSTS:
             raise Invalid("URL CVAT phải dùng tên miền, không dùng địa chỉ IP")
