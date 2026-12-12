@@ -3,6 +3,7 @@ import { Aurora } from "./lucian/Aurora";
 import { BackToTop } from "./lucian/BackToTop";
 import { ForgeMascot } from "./ForgeMascot";
 import { GuideTour } from "./guide/GuideTour";
+import { ErrorBoundary } from "./ErrorScreen";
 import logo from "../assets/logo.png";
 import { createContext, Fragment, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -232,9 +233,11 @@ export function AppLayout() {
       {/* overflow-x-clip: lưới chặn cuối cùng để không phần tử nào làm tràn ngang trang (không phá sticky như overflow-hidden). */}
       <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         <PageTransition routeKey={location.pathname} className="flex min-w-0 flex-1 flex-col">
-          <Suspense fallback={<SkeletonPage />}>
-            <Outlet />
-          </Suspense>
+          <ErrorBoundary resetKey={location.pathname}>
+            <Suspense fallback={<SkeletonPage />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </PageTransition>
       </div>
       <BackToTop />
@@ -314,7 +317,7 @@ export function Page({ crumbs, title, subtitle, actions, helpAnchor, children }:
         }`}
       >
         <MenuButton />
-        <nav className="flex min-w-0 flex-1 items-center gap-2 t-small text-ink-2" aria-label="Breadcrumb">
+        <nav className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden t-small text-ink-2" aria-label="Breadcrumb">
           {[{ label: "LabelForge", to: "/" }, ...crumbs].map((c, i, all) => (
             <Fragment key={i}>
               {i > 0 && <span className={`text-ink-3 ${i < all.length - 1 ? "max-sm:hidden" : ""}`}>/</span>}
@@ -331,6 +334,7 @@ export function Page({ crumbs, title, subtitle, actions, helpAnchor, children }:
         <UserMenu />
       </header>
       <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-4 pb-12 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+        {title && (
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <div className="flex items-center gap-2.5">
@@ -348,6 +352,7 @@ export function Page({ crumbs, title, subtitle, actions, helpAnchor, children }:
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1">{actions}</div>}
         </div>
+        )}
         {children}
       </main>
     </>

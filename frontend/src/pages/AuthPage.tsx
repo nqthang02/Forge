@@ -16,13 +16,13 @@ const FAILS_KEY = "m26-login-fails";
 const COPY = {
   login: {
     title: "Đăng nhập",
-    sub: "Chào mừng trở lại – batch đang dở vẫn chờ bạn.",
-    cta: "Vào bảng điều khiển",
+    sub: "AI gán nhãn trước, bạn chỉ sửa chỗ đáng ngờ.",
+    cta: "Đăng nhập",
     busy: "Đang đăng nhập…",
   },
   register: {
     title: "Tạo tài khoản",
-    sub: "Vài giây là xong, rồi nối CVAT của bạn.",
+    sub: "30 giây tạo tài khoản, nối CVAT là bắt tay vào gán nhãn.",
     cta: "Tạo tài khoản",
     busy: "Đang tạo tài khoản…",
   },
@@ -93,6 +93,15 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
       window.removeEventListener("pointermove", onMove);
       if (raf) cancelAnimationFrame(raf);
     };
+  }, []);
+
+  // Tải trước giao diện chính trong lúc người dùng nhập (lazy chunk) để vào app ngay sau khi đăng nhập.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      void import("./OverviewPage");
+      void import("../components/Layout");
+    }, 800);
+    return () => clearTimeout(t);
   }, []);
 
   if (me.data) return <Navigate to={next} replace />;
@@ -237,7 +246,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
 
           <button type="submit" className="auth-btn mt-1 grid place-items-center" disabled={locked || mutation.isPending} aria-busy={mutation.isPending || undefined}>
             {mutation.isPending ? (
-              <span className="flex items-center gap-2.5">
+              <span className="relative z-10 flex items-center gap-2.5" role="status">
                 <span className="spin" aria-hidden />
                 {copy.busy}
               </span>

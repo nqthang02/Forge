@@ -280,8 +280,39 @@ export function useImages(batchId: number, { risk, sample, changed, page }: Imag
   });
 }
 
+/** Toàn bộ id ảnh của một nhóm (tab Phân loại), đúng thứ tự lưới (QC thấp → cao): dùng cho nút ‹ › ở Chi tiết ảnh.
+ *  Gọi từng trang 100 ảnh tới hết (batch thường ≤ 50 ảnh nên chỉ 1 lần gọi). */
+export function useImageSequence(batchId: number | undefined, filter: Omit<ImageFilter, "page"> | null) {
+  const params = new URLSearchParams({ size: "100" });
+  if (filter?.risk) params.set("risk", filter.risk);
+  if (filter?.sample) params.set("sample", "true");
+  if (filter?.changed !== undefined) params.set("changed", String(filter.changed));
+  const query = params.toString();
+  return useQuery({
+    queryKey: [...keys.images(batchId ?? 0), "seq", query],
+    queryFn: async () => {
+      const ids: number[] = [];
+      for (let page = 1; page <= 50; page++) {
+        const res = await api<ImagePage>(`/batches/${batchId}/images?${query}&page=${page}`);
+        ids.push(...res.items.map((i) => i.id));
+        if (res.items.length === 0 || ids.length >= res.total) break;
+      }
+      return ids;
+    },
+    enabled: batchId !== undefined && filter !== null,
+    staleTime: 60_000,
+  });
+}
+
 export const useImage = (id: number) =>
   useQuery({ queryKey: keys.image(id), queryFn: () => api<ImageDetail>(`/images/${id}`), staleTime: Infinity });
+
+/** Tải trước chi tiết ảnh (ảnh kế bên khi bấm ‹ ›) để chuyển ảnh không phải chờ. */
+export function usePrefetchImage() {
+  const qc = useQueryClient();
+  return (id: number) =>
+    qc.prefetchQuery({ queryKey: keys.image(id), queryFn: () => api<ImageDetail>(`/images/${id}`), staleTime: Infinity });
+}
 
 /** Ảnh overlay PNG do Backend vẽ sẵn (`/images/{id}/overlay`, cần cookie → web và API cùng site).
  *  Chế độ mock: bộ giả lập trả data URI qua cùng đường dẫn. */

@@ -560,6 +560,10 @@ const routes: Route[] = [
     const img = findImage(id);
     return overlay(img.risk, img.objects);
   }],
+  ["GET", /^\/images\/(\d+)\/original$/, ([id]) => {
+    const img = findImage(id);
+    return overlay(img.risk, []);
+  }],
   [
     "GET",
     /^\/images\/(\d+)\/cvat-url$/,

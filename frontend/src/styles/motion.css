@@ -130,3 +130,36 @@
   .progress-indeterminate { animation: none; left: 0; width: 100%; opacity: .6; }
   .progress-fill::after, .upload-bob { animation: none; }
 }
+
+/* Thanh kéo (độ đậm lớp tô ở Chi tiết ảnh): rãnh tô gradient brand tới --fill, núm tròn trắng viền accent. */
+.range-brand {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  height: 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  background: linear-gradient(90deg, var(--brand-1), var(--brand-2)) 0 / var(--fill, 50%) 100% no-repeat, var(--surface-2);
+}
+.range-brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.range-brand::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--on-brand);
+  border: 3px solid var(--accent);
+  box-shadow: var(--shadow-glow);
+}
+.range-brand::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--on-brand);
+  border: 3px solid var(--accent);
+}
+
+/* Màn lỗi: nhân vật đèn giao thông nhún nhẹ cạnh mã lỗi. */
+.error-bob { animation: errorBob 3.2s var(--ease-in-out) infinite; transform-origin: bottom center; }
+@keyframes errorBob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .error-bob { animation: none; } }
