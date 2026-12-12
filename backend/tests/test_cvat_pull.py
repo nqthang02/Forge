@@ -41,9 +41,18 @@ def test_pull_revoked_token_409(client, in_cvat, fake_cvat):
     assert r.status_code == 409 and client.get("/me/cvat").json()["status"] == "invalid"
 
 
-def test_pull_wrong_state_409(client, in_cvat):
-    client.post(f"/batches/{in_cvat['bid']}/cvat/pull")
-    assert client.post(f"/batches/{in_cvat['bid']}/cvat/pull").status_code == 409
+def test_pull_again_overwrites(client, in_cvat, tmp_data_dir):
+    bid = in_cvat["bid"]
+    client.post(f"/batches/{bid}/cvat/pull")
+    r = client.post(f"/batches/{bid}/cvat/pull")  # lấy lại (SRS 4.2) – ghi đè, vẫn results_pulled
+    assert r.status_code == 200 and r.json()["status"] == "results_pulled"
+
+
+def test_pull_wrong_state_409(client, db, make_split, fake_on, pipeline_not_ready, fake_cvat, connect_cvat):
+    connect_cvat(client)
+    make_split("experiment", ["a.jpg", "b.jpg"])
+    bid = client.post("/batches", json={"name": "x", "split": "experiment"}).json()["id"]
+    assert client.post(f"/batches/{bid}/cvat/pull").status_code == 409  # chưa lên CVAT
 
 
 def _up(client, bid, kind, ann=COCO_EMPTY, ev=b"[]"):

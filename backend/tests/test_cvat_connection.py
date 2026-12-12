@@ -108,3 +108,68 @@ def test_credentials_helper(client, fake_cvat_http, db):
     cvat_conn.mark_invalid(db, uid)
     with pytest.raises(Conflict):
         cvat_conn.credentials(db, uid)
+
+
+# ---------- Nối bằng tài khoản + mật khẩu (Backend tự tạo access token, không lưu mật khẩu) ----------
+PASSWORD = "mat-khau-bi-mat-9876"
+
+
+def _mock_token_create(fake_cvat_http, url="https://cvat.edufun.ai"):
+    def handler(request: httpx.Request):
+        if request.headers.get("authorization", "") == "Basic " + __import__("base64").b64encode(
+                f"nam:{PASSWORD}".encode()).decode():
+            body = json.loads(request.content)
+            assert body["name"] == "M26 web" and body["read_only"] is False and body["expiry_date"]
+            return httpx.Response(201, json={"id": 1, "name": "M26 web", "value": TOKEN})
+        return httpx.Response(401, json={"detail": "Invalid username/password."})
+
+    fake_cvat_http.router.post(f"{url}/api/auth/access_tokens").mock(side_effect=handler)
+    fake_cvat_http.router.post(f"{url}/api/auth/login").mock(return_value=httpx.Response(400, json={}))
+
+
+def test_connect_by_login_ok(client, fake_cvat_http, db, caplog):
+    caplog.set_level(logging.DEBUG)
+    _mock_token_create(fake_cvat_http)
+    r = client.put("/me/cvat", json={"url": "https://cvat.edufun.ai", "username": "nam", "password": PASSWORD})
+    assert r.status_code == 200 and r.json()["cvat_username"] == "nam" and r.json()["token_last4"] == "wxyz"
+    row = db.execute("select * from cvat_connections").fetchone()
+    assert decrypt_token(row["token_enc"]) == TOKEN
+    assert PASSWORD not in json.dumps(row, default=str) and PASSWORD not in caplog.text and PASSWORD not in r.text
+
+
+def test_connect_by_login_wrong_password_422(client, fake_cvat_http, db):
+    _mock_token_create(fake_cvat_http)
+    r = client.put("/me/cvat", json={"url": "https://cvat.edufun.ai", "username": "nam", "password": "SaiMatKhau#42"})
+    detail = r.json()["detail"]
+    assert r.status_code == 422 and "tên đăng nhập “nam”" in detail and "https://cvat.edufun.ai" in detail
+    assert "SaiMatKhau#42" not in r.text  # không lộ mật khẩu
+    assert db.execute("select count(*) n from cvat_connections").fetchone()["n"] == 0
+
+
+def test_connect_by_login_email_uses_email_field(client, fake_cvat_http):
+    _mock_token_create(fake_cvat_http)
+    route = fake_cvat_http.router.routes[-1]  # POST /api/auth/login (trả 400)
+    r = client.put("/me/cvat", json={"url": "https://cvat.edufun.ai", "username": "nam@vi.du", "password": "sai"})
+    assert r.status_code == 422 and "email “nam@vi.du”" in r.json()["detail"]
+    assert json.loads(route.calls.last.request.content) == {"email": "nam@vi.du", "password": "sai"}
+
+
+def test_connect_body_needs_exactly_one_way(client, fake_cvat_http):
+    for body in ({"url": "https://cvat.edufun.ai"},
+                 {"url": "https://cvat.edufun.ai", "token": TOKEN, "username": "nam", "password": PASSWORD},
+                 {"url": "https://cvat.edufun.ai", "username": "nam"}):
+        assert client.put("/me/cvat", json=body).status_code == 422, body
+    assert fake_cvat_http.router.calls.call_count == 0
+
+
+def test_connect_by_login_bad_url_without_network(client, fake_cvat_http):
+    r = client.put("/me/cvat", json={"url": "https://evil.com", "username": "nam", "password": PASSWORD})
+    assert r.status_code == 422 and fake_cvat_http.router.calls.call_count == 0
+
+
+def test_health_lists_local_cvat_when_enabled(client, monkeypatch):
+    from app.config import get_settings
+    assert "http://localhost:8080" not in client.get("/health").json()["cvat_servers"]
+    monkeypatch.setattr(get_settings(), "allow_insecure_cvat", True)
+    servers = client.get("/health").json()["cvat_servers"]
+    assert servers[0] == "http://localhost:8080" and "https://cvat.edufun.ai" in servers

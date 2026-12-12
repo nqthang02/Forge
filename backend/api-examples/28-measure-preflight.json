@@ -1,0 +1,34 @@
+{
+  "method": "GET",
+  "path": "/batches/{id}/measure/preflight",
+  "request": null,
+  "note": "Cần đăng nhập. Trạng thái cần: results_pulled hoặc measured. errors ≠ [] → POST /measure trả 409 (sửa rồi Lấy lại kết quả / Upload tay). warnings → vẫn đo được, được ghi vào data_quality của báo cáo. Frontend: thẻ 'Hoàn tất & đo' ở trang batch.",
+  "response": {
+    "ok": true,
+    "errors": [],
+    "warnings": [
+      {
+        "code": "job_not_accepted",
+        "kind": "pilot_yellow",
+        "text": "Job #302 còn ở annotation / in progress – chưa duyệt xong"
+      }
+    ],
+    "checks": [
+      {
+        "code": "files_present",
+        "passed": true,
+        "text": "4/4 task có nhãn + log"
+      },
+      {
+        "code": "events_present",
+        "passed": true,
+        "text": "Log: 1512 sự kiện thao tác"
+      },
+      {
+        "code": "jobs_accepted",
+        "passed": false,
+        "text": "Có job chưa chuyển acceptance"
+      }
+    ]
+  }
+}

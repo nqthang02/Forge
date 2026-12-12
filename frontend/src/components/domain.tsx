@@ -1,9 +1,11 @@
 // Thành phần nghiệp vụ dùng lại giữa các trang: chip trạng thái, phân bổ rủi ro, thanh 6 bước, nút mở CVAT, chọn batch.
 import { useState } from "react";
+import * as m from "motion/react-m";
 import { fetchCvatUrl } from "../api/hooks";
 import { RISKS, type BatchDetail, type BatchSummary, type Branch, type Risk, type RiskCounts, type Status } from "../api/types";
 import { CURRENT_WEB_STEP, WEB_STEPS, stepLabelWithGate } from "../flow";
 import { RISK_LABEL, STATUS_META } from "../labels";
+import { DUR, EASE_OUT } from "../lib/motion";
 import { Icon } from "./Icon";
 import { useErrorToast } from "./Toast";
 import { Button, Chip, TONE_BG, inputClass } from "./ui";
@@ -19,11 +21,17 @@ export function RiskMix({ counts }: { counts: RiskCounts }) {
   const total = counts.red + counts.yellow + counts.green;
   if (total === 0) return <span className="t-small text-ink-3">chưa chạy AI</span>;
   return (
-    <div className="flex w-full max-w-[166px] gap-0.5" title={RISKS.map((r) => `${RISK_LABEL[r]} ${counts[r]}`).join(" · ")}>
+    <m.div
+      initial={{ scaleX: 0 }}
+      animate={{ scaleX: 1 }}
+      transition={{ duration: DUR.slow, ease: EASE_OUT }}
+      className="flex w-full max-w-[166px] origin-left gap-0.5"
+      title={RISKS.map((r) => `${RISK_LABEL[r]} ${counts[r]}`).join(" · ")}
+    >
       {RISKS.filter((r) => counts[r] > 0).map((r) => (
         <span key={r} className={`h-1.5 rounded-[2px] ${TONE_BG[r]}`} style={{ flexGrow: counts[r] }} />
       ))}
-    </div>
+    </m.div>
   );
 }
 
@@ -97,11 +105,17 @@ export function BatchStepper({
                 clickable ? "cursor-pointer hover:bg-sunken" : "cursor-default"
               } ${isSelected ? "bg-sunken ring-1 ring-accent/40" : ""}`}
             >
-              <span className={`mb-1.5 grid size-8 place-items-center rounded-full border-[1.5px] transition-transform ${clickable ? "group-hover:scale-105" : ""} ${DOT[s]}`}>
+              <span className={`relative mb-1.5 grid size-8 place-items-center rounded-full border-[1.5px] transition-transform ${clickable ? "group-hover:scale-105" : ""} ${DOT[s]}`}>
+                {(s === "active" || s === "running") && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute -inset-1 rounded-full border border-accent/50 animate-pulse motion-reduce:animate-none"
+                  />
+                )}
                 {s === "done" ? (
                   <Icon name="check" size={16} />
                 ) : s === "running" ? (
-                  <Icon name="refresh" size={16} className="animate-spin" />
+                  <Icon name="refresh" size={16} className="animate-spin motion-reduce:animate-none" />
                 ) : s === "error" ? (
                   <Icon name="alert" size={16} />
                 ) : (
@@ -195,5 +209,42 @@ export function BatchPicker({ batches, value, onChange }: { batches: BatchSummar
       </select>
       <Icon name="chevron" className="pointer-events-none absolute right-3 text-ink-2" />
     </label>
+  );
+}
+
+/** Ảnh/overlay không tải được (404): DB cloud dùng chung chỉ lưu ĐƯỜNG DẪN, file nằm trong data/ của máy đã tạo batch. */
+export function MissingImage({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-4 text-center text-white/80">
+      <Icon name="alert" size={compact ? 18 : 24} />
+      <p className={compact ? "t-caption" : "t-label"}>Không có file ảnh trên máy này</p>
+      {!compact && (
+        <p className="max-w-md t-small text-white/60">
+          Database dùng chung chỉ lưu đường dẫn; ảnh và overlay nằm trong thư mục data/ của máy đã tạo batch. Batch demo không có ảnh thật.
+          Tạo batch mới trên máy này (tải ảnh lên) để xem ảnh và đẩy lên CVAT.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Gốc CVAT của link task: "https://cvat.edufun.ai/tasks/12" → "https://cvat.edufun.ai". */
+export const taskServer = (url: string) => url.split("/tasks/")[0];
+
+/** Task của batch nằm trên CVAT khác CVAT đang nối (vd batch demo seed trỏ cvat.edufun.ai, bạn nối local). */
+export function OtherCvatNotice({ taskUrls, connected }: { taskUrls: string[]; connected: string | null | undefined }) {
+  const others = [...new Set(taskUrls.map(taskServer))].filter((s) => s !== connected);
+  if (!others.length) return null;
+  return (
+    <p className="rounded-lg bg-yellow-soft px-4 py-3 t-label text-yellow-ink">
+      Task của batch này nằm trên <span className="t-code">{others.join(", ")}</span>
+      {connected ? (
+        <>
+          , còn bạn đang nối <span className="t-code">{connected}</span>
+        </>
+      ) : null}
+      . Nút "Mở" dẫn tới CVAT cũ. Batch demo (tạo bằng dev_db --seed) có id task giả, không mở được. Muốn làm trên CVAT đang nối: tạo batch mới trên
+      máy chạy Backend rồi bấm Đẩy lên CVAT.
+    </p>
   );
 }

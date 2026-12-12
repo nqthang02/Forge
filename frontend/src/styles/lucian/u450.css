@@ -1,0 +1,18 @@
+/* Lucian UX/UI Prompt #450 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#450 */
+/* Port vào Labelpilot (11/12): giữ nguyên hình dạng + giá trị chuyển động; chỉ đổi khung gốc (sân demo 340px → chỗ đặt thật)
+   và thêm các dòng đánh dấu [Labelpilot]. Màu lấy từ --ux-* (styles/lucian/tokens.css, nối sang token Mercury). */
+.u450-top{position:fixed;right:24px;bottom:24px;z-index:40;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--ux-surface);color:var(--ux-ink);box-shadow:0 0 0 1px var(--ux-line),0 10px 22px -12px var(--ux-shadow-strong);overflow:hidden;transition:transform .5s var(--ux-spring),opacity .25s,visibility 0s}
+.u450-top:hover{transform:translateY(-2px)}
+.u450-top:active{transform:scale(.92)}
+.u450-top>*{grid-area:1/1}
+.u450-top svg.rg{position:absolute;inset:0;width:44px;height:44px;transform:rotate(-90deg)}
+.u450-top .rg circle{fill:none;stroke-width:2.5}
+.u450-top .rg .tr{stroke:var(--ux-line)}
+.u450-top .rg .pr{stroke:var(--ux-accent);stroke-linecap:round;stroke-dasharray:122.5;stroke-dashoffset:calc(122.5 * (1 - var(--p,0)));transition:stroke-dashoffset var(--pd,.8s) cubic-bezier(.4,0,.2,1)}
+.u450-top svg.ar{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.u450-top.is-fly svg.ar{animation:u450-fly .7s cubic-bezier(.5,0,.3,1)}
+@keyframes u450-fly{45%{transform:translateY(-30px);opacity:0}46%{transform:translateY(26px);opacity:0}}
+.u450-top.is-hide{transform:translateY(10px) scale(.6);opacity:0;visibility:hidden;transition:transform .35s var(--ux-ease),opacity .25s,visibility 0s .35s}
+.u450 button:focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px}
+/* [Labelpilot] chỉ dùng nút Lên đầu (bỏ bong bóng hỗ trợ); ẩn tới khi cuộn xa */
+@media (max-width:639px){.u450-top{right:16px;bottom:16px}}

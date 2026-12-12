@@ -102,3 +102,41 @@ def test_image_without_objects(client, new_batch, monkeypatch, db):
     img = db.execute("select * from images where valid").fetchone()
     assert img["risk"] == "red" and img["overlay_path"] and img["reasons"] == ["no_objects"]
     assert db.execute("select count(*) n from predictions").fetchone()["n"] == 0
+
+
+def test_min_one_sample_per_nonempty_group(client, new_batch, monkeypatch):
+    """Nhóm Vàng/Xanh có ảnh thì Cổng D luôn có ít nhất 1 ảnh mẫu (lấy mẫu theo hash có thể ra 0)."""
+    real = pl.process_image
+
+    def no_sample(*a, **k):
+        qc, size = real(*a, **k)
+        if qc.risk != "red":
+            qc.in_review_sample = False
+        return qc, size
+
+    monkeypatch.setattr(pl, "process_image", no_sample)
+    bid = new_batch(12)
+    client.post(f"/batches/{bid}/run")
+    d = status(client, bid)
+    for risk in ("yellow", "green"):
+        expected = 1 if d["risk_counts"][risk] > 0 else 0
+        assert d["sample_counts"][risk] == expected
+
+
+def test_min_one_sample_per_nonempty_group(client, new_batch, monkeypatch):
+    """Nhóm Vàng/Xanh có ảnh thì Cổng D luôn có ít nhất 1 ảnh mẫu (lấy mẫu theo hash có thể ra 0)."""
+    real = pl.process_image
+
+    def no_sample(*a, **k):
+        qc, size = real(*a, **k)
+        if qc.risk != "red":
+            qc.in_review_sample = False
+        return qc, size
+
+    monkeypatch.setattr(pl, "process_image", no_sample)
+    bid = new_batch(12)
+    client.post(f"/batches/{bid}/run")
+    d = status(client, bid)
+    for risk in ("yellow", "green"):
+        expected = 1 if d["risk_counts"][risk] > 0 else 0
+        assert d["sample_counts"][risk] == expected

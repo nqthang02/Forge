@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     cvat_token_key: SecretStr = Field(default=SecretStr(""), repr=False)  # khóa Fernet mã hóa token CVAT
     cvat_allowed_hosts: Annotated[list[str], NoDecode] = ["cvat.edufun.ai", "app.cvat.ai"]
     allow_insecure_cvat: bool = False  # cho phép http://localhost (dev)
+    cvat_local_url: str = "http://localhost:8080"  # CVAT tự cài bằng Docker (cvat/local/); chỉ hiện khi allow_insecure_cvat
     session_cookie_secure: bool = False  # True khi chạy HTTPS
     allow_signup: bool = True
     import_root: Path | None = Field(default=None, validation_alias="M26_IMPORT_ROOT")
@@ -57,6 +58,12 @@ class Settings(BaseSettings):
     def import_dir(self) -> Path:
         """Gốc duy nhất được phép cho image_dir (SEC-08). Mặc định data/import."""
         return self.import_root or (self.data_dir / "import").resolve()
+
+    @property
+    def cvat_servers(self) -> list[str]:
+        """Danh sách URL CVAT đầy đủ cho web chọn: CVAT local (nếu bật) rồi các host https được phép."""
+        local = [self.cvat_local_url.rstrip("/")] if self.allow_insecure_cvat and self.cvat_local_url else []
+        return local + [f"https://{h}" for h in self.cvat_allowed_hosts]
 
     @field_validator("cvat_url", mode="after")
     @classmethod

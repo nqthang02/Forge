@@ -1,0 +1,51 @@
+{
+  "method": "GET",
+  "path": "/metrics/per_image?batch_id=3",
+  "request": null,
+  "note": "Cần đăng nhập, batch measured. Mỗi ảnh một dòng. branch: ảnh thuộc nhánh nào trong batch này. touched=false: không có thao tác nào (vd ảnh Xanh tự nhận) → seconds_per_object null. risk, in_review_sample, ai_vs_final chỉ có ở nhánh Pilot. miou null khi không có GT. Bản CSV: GET /metrics/per_image.csv?batch_id=3 (UTF-8 BOM).",
+  "response": [
+    {
+      "image_id": 812,
+      "file_name": "b1c66a42-6f7d68ca.jpg",
+      "half": "H1",
+      "branch": "baseline",
+      "risk": null,
+      "in_review_sample": null,
+      "touched": true,
+      "annotators": [
+        "A"
+      ],
+      "seconds": 468.9,
+      "clicks": 99,
+      "objects": 9,
+      "seconds_per_object": 52.1,
+      "clicks_per_object": 11.0,
+      "miou": 0.7,
+      "ai_vs_final": null
+    },
+    {
+      "image_id": 813,
+      "file_name": "b1d0091f-75824d0d.jpg",
+      "half": "H2",
+      "branch": "pilot",
+      "risk": "red",
+      "in_review_sample": true,
+      "touched": true,
+      "annotators": [
+        "A"
+      ],
+      "seconds": 171.2,
+      "clicks": 26,
+      "objects": 8,
+      "seconds_per_object": 21.4,
+      "clicks_per_object": 3.2,
+      "miou": 0.74,
+      "ai_vs_final": {
+        "kept": 4,
+        "edited": 3,
+        "deleted": 1,
+        "added": 1
+      }
+    }
+  ]
+}

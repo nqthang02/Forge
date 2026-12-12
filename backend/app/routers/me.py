@@ -13,7 +13,9 @@ router = APIRouter(prefix="/me", tags=["me"])
 
 @router.put("/cvat", response_model=CvatStatusOut)
 def connect(body: CvatConnectIn, user: CurrentUser, conn: Conn):
-    return cvat_conn.save(conn, user["id"], body.url, body.token.get_secret_value())
+    if body.token is not None:
+        return cvat_conn.save(conn, user["id"], body.url, body.token.get_secret_value())
+    return cvat_conn.save_by_login(conn, user["id"], body.url, body.username, body.password.get_secret_value())
 
 
 @router.get("/cvat", response_model=CvatStatusOut)

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Phiên bản | **4.1** · 2026-12-07 |
+| Phiên bản | **4.3** · 2026-12-12 |
 | Người giữ tài liệu | Pipeline (leader nhóm, admin CVAT) |
 | Dùng cho | Pipeline · Backend · Frontend |
 | Căn cứ | Đề bài [`de-bai-M26.md`](de-bai-M26.md) · sơ đồ đã chốt [`diagrams/M26_quy_trinh_chot.pdf`](diagrams/M26_quy_trinh_chot.pdf) |
@@ -165,7 +165,9 @@ created ─► validated ─► ai_running ─► ai_done ─► in_cvat ─► 
 | Chạy AI (#6) | `validated`, `failed` | `ai_running` → `ai_done` hoặc `failed` |
 | Đẩy lên CVAT (#11) hoặc nhập task tay (#12) | `ai_done` | `in_cvat` khi đủ **các task cần tạo** (mục 8.2) |
 | Lấy kết quả (#13) hoặc upload tay (#14) | `in_cvat`, `results_pulled`, `measured` | `results_pulled` khi mọi task đã có file export + log (lấy lại được, ghi đè) |
-| Đo (#15) | `results_pulled`, `measured` | `measured` (đo lại được, ghi đè) |
+| Kiểm tra trước khi đo (#28) | `results_pulled`, `measured` | – (chỉ đọc) |
+| Đo (#15) | `results_pulled`, `measured` | `measured` (đo lại được, ghi đè). Kiểm tra #28 có **lỗi** → **409** "Chưa đo được: …" |
+| Lấy lại / upload lại khi đang `measured` | `measured` | xoá số đo cũ (`eval_results`, `images.miou_final/objects_final`) → `results_pulled`, phải Đo lại |
 | Khởi động lại Backend | batch đang `ai_running` | chuyển `failed`, `error = "Backend khởi động lại giữa chừng"` |
 | Gọi sai trạng thái | – | **409** |
 
@@ -358,21 +360,21 @@ Gốc `VITE_API_URL` (mặc định `http://localhost:8000`). JSON `snake_case`,
 |---|---|---|---|---|---|
 | 1 | `GET /health` | `{status, contract_version, allow_signup, cvat_allowed_hosts}` (2.5: bỏ `cvat_reachable`) | – | – | – |
 | 2 | `POST /batches` | Body `{name, image_dir}` hoặc `{name, split}`; thêm `baseline?`, `baseline_half?` (2.5) | – | `validated` | B01, B18 |
-| 3 | `GET /batches` | Danh sách batch **của người đăng nhập** (mới nhất trước) | – | – | B01, B15 |
+| 3 | `GET /batches` | Danh sách batch **của người đăng nhập** (mới nhất trước); 4.3: thêm `baseline`, `baseline_half`, `review_count` (ảnh người phải xem: mọi Đỏ + mẫu Vàng/Xanh nhánh Pilot) | – | – | B01, B15 |
 | 4 | `GET /batches/{id}` | Chi tiết + tiến độ + đếm màu + task CVAT | – | – | B01 |
 | 5 | `GET /batches/{id}/invalid` | Ảnh bị loại + lý do | – | – | B01 |
 | 6 | `POST /batches/{id}/run` | Chạy AI ở nền, trả 202 | `validated`, `failed` | `ai_running` | B02 |
-| 7 | `GET /batches/{id}/images?risk=&sample=&page=&size=` | Ảnh theo rủi ro | ≥ `ai_done` | – | B04 |
+| 7 | `GET /batches/{id}/images?risk=&sample=&branch=&page=&size=` | Ảnh theo rủi ro; mỗi ảnh có `branch` (`pilot`\|`baseline`). `sample=true` chỉ trả ảnh nhánh Pilot | ≥ `ai_done` | – | B04 |
 | 8 | `GET /images/{id}` | Chi tiết ảnh + object | ≥ `ai_done` | – | B04 |
 | 9 | `GET /images/{id}/overlay` | PNG | ≥ `ai_done` | – | B04 |
 | 10 | `GET /images/{id}/cvat-url?branch=pilot\|baseline` | `{url}` | ≥ `in_cvat` | – | B10 |
 | 11 | `POST /batches/{id}/cvat/push` | Tạo task + import **trong CVAT của chủ batch** | `ai_done` + đã nối CVAT | `in_cvat` | B05, B17 |
 | 12 | `PUT /batches/{id}/cvat/tasks` | Body `[{kind, cvat_task_id}]`; task phải đọc được bằng kết nối CVAT của chủ batch | `ai_done` + đã nối CVAT | `in_cvat` | B06, B17 |
-| 13 | `POST /batches/{id}/cvat/pull` | Export nhãn + log | `in_cvat` | `results_pulled` | B07 |
-| 14 | `POST /batches/{id}/cvat/upload` | multipart `kind`, `annotations`, `events` | `in_cvat` | `results_pulled` khi đủ 4 kind | B08 |
-| 15 | `POST /batches/{id}/measure` | Tính chỉ số | `results_pulled` | `measured` | B09 |
-| 16 | `GET /metrics/compare?batch_id=` | Bảng so sánh | `measured` | – | B09 |
-| 17 | `GET /experiments/{name}` | Trả `experiments/results/{name}.json` | – | – | B11 |
+| 13 | `POST /batches/{id}/cvat/pull` | Export nhãn + log (lấy lại được, ghi đè) | `in_cvat`, `results_pulled`, `measured` | `results_pulled` | B07 |
+| 14 | `POST /batches/{id}/cvat/upload` | multipart `kind`, `annotations`, `events` | `in_cvat`, `results_pulled`, `measured` | `results_pulled` khi đủ các kind | B08 |
+| 15 | `POST /batches/{id}/measure` | Chạy kiểm tra #28 rồi tính chỉ số; lưu `data_quality` từng nhánh, mIoU + số object từng ảnh | `results_pulled`, `measured` | `measured` | B09 |
+| 16 | `GET /metrics/compare?batch_id=` | Bảng so sánh; thêm (4.2) `time_saved_pct_touched`, `scope`, `warnings`, `data_quality`, `experiment_report`; mỗi nhánh thêm góc nhìn "ảnh đã mở" (`*_touched`) | `measured` | – | B09 |
+| 17 | `GET /experiments/{name}` | Trả `experiments/results/{name}.json`; `name` thuộc danh sách cố định hoặc `experiment_<tên>` (báo cáo gộp, mục 9.3) | – | – | B11 |
 | 18 | `GET /models` | Phiên bản model | – | – | B13 |
 | 19 | `POST /auth/register` | Body `{email, password, display_name?}` → 201 người dùng + đặt cookie phiên. `ALLOW_SIGNUP=0` → 403 | – | – | B14 |
 | 20 | `POST /auth/login` | Body `{email, password}` → 200 người dùng + cookie. Sai → 401 thông báo chung; quá 5 lần/15 phút → 429 | – | – | B14 |
@@ -382,6 +384,9 @@ Gốc `VITE_API_URL` (mặc định `http://localhost:8000`). JSON `snake_case`,
 | 24 | `GET /me/cvat` | Trạng thái kết nối (`connected=false` nếu chưa nối) | – | – | B16 |
 | 25 | `DELETE /me/cvat` | Xóa kết nối → 204 | – | – | B16 |
 | 26 | `POST /batches/upload` | multipart `name` + nhiều file ảnh (SEC-09) → như endpoint 2 | – | `validated` | B21 (P1) |
+| 28 | `GET /batches/{id}/measure/preflight` | `{ok, errors[], warnings[], checks[]}`. Lỗi (chặn Đo): `files_missing`, `annotations_invalid`, `events_empty` (log không có thao tác client). Cảnh báo: `job_not_accepted` | `results_pulled`, `measured` | – | B09 |
+| 29 | `GET /metrics/per_image?batch_id=` · `GET /metrics/per_image.csv?batch_id=` | Số liệu từng ảnh: `branch, risk, touched, annotators, seconds, clicks, objects, seconds_per_object, clicks_per_object, miou, ai_vs_final`. CSV UTF-8 có BOM (mở thẳng bằng Excel) | `measured` | – | B09 |
+| 30 | `GET /metrics/history?limit=20` | Một điểm cho mỗi batch **đã đo** của người dùng, cũ → mới: `time_saved_pct`, `miou_pilot`, `clicks_per_object_pilot`, `seconds_per_object_pilot`, `review_share` (đọc số đã lưu lúc Đo) – sparkline trang Tổng quan | – | – | F11 |
 
 **2.5 – xác thực:** mọi endpoint **trừ 1, 19, 20** cần cookie phiên `m26_session`; thiếu/hết hạn → 401 `{"detail": "Chưa đăng nhập"}`. Frontend gọi API với `credentials: "include"`; request ghi phải đi từ origin hợp lệ (SEC-03). `GET /metrics/compare` thêm khối `ai_vs_final` và `baseline_source` (mục 9.1). File mẫu mới: `19-auth-register.json` … `26-batch-upload.json`; sửa `01`, `02`, `16`.
 
@@ -528,11 +533,15 @@ frontend/src/
 ### 8.1 Máy chủ
 - `cvat.edufun.ai` tự host, **phiên bản 2.76.0** (kiểm tra 2026-12-06 qua `GET /api/server/about`). Backend dùng **`cvat-sdk==2.76.0`**. Admin nâng cấp server → sửa dòng này + `backend/requirements.txt` cùng lúc.
 - **2.5:** mỗi người dùng tự tạo Personal Access Token trên CVAT của mình rồi dán vào trang **Kết nối CVAT** trên web (endpoint 23). Backend lưu mã hóa, dùng token đó cho mọi thao tác CVAT của batch họ sở hữu. Server CVAT được phép: `CVAT_ALLOWED_HOSTS` (mặc định `cvat.edufun.ai`, `app.cvat.ai`). Không gửi token qua chat, không commit. `CVAT_TOKEN` trong `.env` chỉ còn dùng cho script kiểm tra `scripts/check_cvat_events.py`.
+- **4.2 – server CVAT tự nhận diện:** mỗi người dùng nối CVAT bản nào cũng được. Lúc đẩy task / nhập task tay / lấy kết quả, Backend gọi `GET /api/server/about` + `GET /api/lambda/functions` và ghi `batches.cvat_server` = `{url, version, sam2, checked_at, version_first?}` (best-effort: không hỏi được thì để `null`, không chặn). Hiện ở `GET /batches/{id}` và `GET /metrics/compare`. Báo cáo gộp (9.3) so server hai batch: `same` · `compatible` (khác server/bản, cùng công cụ SAM2 → gộp + lưu ý) · `mixed` (một bên có SAM2, một bên không → `not_ready`, trừ khi `--allow-mixed-servers`, khi đó ghi "chỉ tham khảo") · `unknown` (thiếu thông tin → gộp + lưu ý kiểm tra tay). Bộ đọc log đã kiểm trên 2.76 / 2.82 / 2.84; bản khác vẫn đo, kèm lưu ý.
 - Quyền tải log sự kiện (`POST /api/events/export`) bằng token **người dùng thường** phải được xác nhận ở A-03 – điều kiện để đo clicks/thời gian.
 - SAM2 trong CVAT qua Nuclio (FR-V01, P1). Analytics/log sự kiện bật và export được (FR-V02, **P0, kiểm tra ngày 3**).
 
 ### 8.2 Task
-Mỗi batch, project `M26`, 4 task:
+Mỗi batch **một project CVAT riêng, tên = tên batch** (10/12; trước đây dùng chung project `M26`), chứa tối đa 4 task:
+- Tên đã có project khác trong CVAT của người dùng (batch cũ trùng tên, project tạo tay) → thêm hậu tố ` (batch #<id>)`.
+- Id project lưu ở `batches.cvat_project_id`; bấm "Đẩy lên CVAT" lại dùng đúng project đó (bị xoá trên CVAT thì tạo lại).
+- Link project trả trong `GET /batches/{id}` → `cvat_project_url`.
 
 | Kind | Tên task | Ảnh | Nhãn gợi ý | Ai làm |
 |---|---|---|---|---|
@@ -543,6 +552,10 @@ Mỗi batch, project `M26`, 4 task:
 
 - Nhãn: `cvat/labels.json`, kiểu **`any`** (Pilot nhận mask, Baseline vẽ polygon).
 - Thứ tự frame trong task Pilot: theo `qc_score` tăng dần (ảnh rủi ro nhất trước). Task Baseline: theo tên file.
+- Sau khi tạo task, Backend **đọc lại danh sách ảnh của task từ CVAT** để ghi `pilot_frame` / `baseline_frame` (không giả định
+  CVAT giữ thứ tự upload); số ảnh lệch → báo lỗi, không ghi. Mỗi task đặt `segment_size` = số ảnh → đúng 1 job.
+- Đẩy lại sau lỗi: task đã tạo không tạo lại; task Pilot đã tạo nhưng import nhãn lỗi (`cvat_tasks.annotations_imported = false`)
+  → lần bấm sau import tiếp vào task cũ.
 - **2.5 (thay quy tắc 2.4):** task tạo trong tài khoản CVAT của chủ batch, **mỗi task 1 job**, hệ thống không giao job. Batch thí nghiệm: ảnh có `half = baseline_half` chỉ vào task `baseline`, ảnh còn lại chỉ vào 3 task Pilot (không ai làm một ảnh hai lần). Batch thường: không có task `baseline`. Màu không có ảnh thì không tạo task màu đó. Người dùng có thể tự chia sẻ task trong CVAT của họ – ngoài phạm vi hệ thống.
 - Import/export: **COCO 1.0**, mask RLE.
 - Annotator Baseline **không dùng** công cụ AI; Pipeline kiểm tra sự kiện AI tool trong log và loại job vi phạm.
@@ -588,6 +601,26 @@ Backend lấy log của từng task qua API events của CVAT 2.76 (cách gọi 
 | Mốc Baseline (2.5) | Batch thí nghiệm: lấy từ chính batch. Batch thường: lấy giây/object và clicks/object Baseline của **batch thí nghiệm đã đo gần nhất của cùng người dùng** (`baseline_source.batch_id`); không có → `time_saved_pct = null` |
 
 Thời gian Pilot gồm cả 3 task Pilot và thời gian tự duyệt ở Cổng D (tách theo stage `validation` khi log cho phép).
+
+**4.2 – bổ sung cho giai đoạn đo** (kế hoạch `docs/ke-hoach-giai-doan-do-2026-12-10.md`):
+
+| Khái niệm | Cách tính |
+|---|---|
+| Click | Chỉ thao tác sửa nhãn phía client (tạo/sửa/xoá/vẽ object); không tính chuyển ảnh, zoom, lưu, sự kiện server |
+| Góc nhìn "ảnh đã mở" (`*_touched`) | Chỉ object ở ảnh có ít nhất một sự kiện của người làm. Ảnh Xanh tự nhận không ai mở thì không vào mẫu số. Báo cáo cả hai góc nhìn; con số chính vẫn là góc nhìn toàn bộ |
+| Phạm vi so sánh (`scope`) | `experiment_single`: batch thí nghiệm của một người (hai nửa ảnh khác nhau → chỉ để theo dõi) · `normal_with_reference`: Baseline mượn batch khác · `normal_no_reference`: không có Baseline |
+| `data_quality` (theo nhánh) | task, job đã duyệt / tổng, sự kiện client / tổng, người làm, ảnh đã mở, ảnh Xanh tự nhận, frame không khớp ảnh, ảnh cần làm mà không có log (Đỏ: mọi ảnh; Vàng/Xanh: ảnh mẫu; Baseline: mọi ảnh) |
+
+### 9.3 Báo cáo thí nghiệm gộp A + B (4.2)
+
+Mỗi batch thí nghiệm chỉ có một người, Baseline và Pilot nằm trên hai nửa ảnh khác nhau, nên **con số báo cáo chính là bản gộp hai batch** (A: Baseline H1, B: Baseline H2): mỗi ảnh có đúng một lần Baseline và một lần Pilot, mỗi người làm cả hai cách.
+
+- Chạy ở `backend/`: `python -m scripts.report_experiment --batches <A> <B> --name exp1 [--allow-same-user]`. Ghi `experiments/results/experiment_exp1.json` + `.md` và cập nhật `experiment_index.json` (batch → tên báo cáo; `compare.experiment_report` đọc từ đây).
+- Server CVAT của hai người không bắt buộc giống nhau – xem 8.1 (chỉ chặn khi khác công cụ SAM2). Báo cáo có khối `cvat_servers` và mục "Server CVAT" trong file `.md`.
+- Điều kiện: đúng 2 batch, cả hai `measured`, đều `split=experiment` + `baseline`, hai nửa Baseline khác nhau, hai người khác nhau (trừ khi có cờ), cùng tập ảnh.
+- Số gộp = **tổng giây ÷ tổng object** (không lấy trung bình các tỉ lệ). Kèm: theo từng người, cặp ảnh (Baseline vs Pilot cùng ảnh), tỉ lệ ảnh Pilot nhanh hơn, phân bố (min/25%/trung vị/75%/max), Pilot theo màu, cảnh báo dữ liệu.
+- Kết luận (`verdict`): `not_ready` (thiếu log / ảnh cần làm không có log / job chưa duyệt) → `fail_quality` (mIoU Pilot thấp hơn Baseline quá 0,02) → `fail_effort` (Pilot không nhanh hơn) → `pass_partial` (gộp nhanh hơn nhưng có người không) → `pass_consistent` (cả hai người cùng nhanh hơn).
+- Ba mức con số: (1) batch đơn – theo dõi · (2) batch thường + mốc Baseline mượn – tham khảo · (3) **báo cáo gộp – con số chính** trên trang So sánh (tab "Thí nghiệm gộp").
 
 ### 9.2 Quy tắc thí nghiệm (ngày 7)
 - 50 ảnh tập thí nghiệm, chia hai nửa H1, H2 (Pipeline chia, cân số object), ghi ra `data/splits/experiment_H1.txt` và `data/splits/experiment_H2.txt` (mỗi dòng một tên ảnh, có commit). Backend đọc 2 file này khi tạo batch `experiment` để chia job (mục 8.2).
@@ -828,3 +861,5 @@ Time saved là **kết quả đo**, không phải cam kết. Pilot không nhanh 
 | 3.2 | 2026-12-06 | Cổng C: điểm ảnh = 1 − trung bình P(sai), ngưỡng theo chế độ (hiệu chỉnh gold_calib); FR-C11 đo theo người; FR-C13b học lại QC; mẫu Xanh tối thiểu 1 ảnh; Sorting Predefined |
 | **4.0** | 2026-12-07 | **Chốt sơ đồ mới "thêm fine-tune ở 3 điểm, gộp 5 ô"**: fine-tune YOLO-World + decoder SAM2 ở GĐ0 trên seed; khởi động QC từ seed (IoU < 0,7 = sai); học lại YOLO-World + SAM2 + QC chỉ trên nhãn người xác nhận; batch sau ưu tiên ảnh khó; kho GT 3 phần seed / pool / test vàng (gold_calib + gold_report). Hợp đồng 1.2.0: `segment(..., sam_version)`; `p6_rounds.py` |
 | **4.1** | 2026-12-07 | Gộp với SRS **2.4/2.5** của Backend (PR #2, code đã merge): mục 6, 7, 8, 9.2, 10.1, 11.2, 11.3 theo 2.5 – tài khoản web, mỗi người nối CVAT của mình, task `pilot_red/yellow/green` + `baseline` (`baseline_half`), Cổng D tự duyệt, `ai_vs_final`, SEC-01…14; **bỏ** thiết kế task `pilot_h1/h2`, `baseline_h1/h2`, `review_green` của 3.0. Pipeline (mục 0–5, 4.1) giữ 4.0; định nghĩa mIoU/GT giữ 4.0; thêm C-16 |
+| **4.2** | 2026-12-11 | Giai đoạn đo (Backend): lấy lại/upload lại/đo lại khi đã `measured` (xoá số cũ); endpoint **#28** kiểm tra trước khi đo, **#29** số liệu theo ảnh (+ CSV); `compare` thêm góc nhìn "ảnh đã mở", `scope`, `warnings`, `data_quality`, `experiment_report`; ảnh có `branch`, mẫu duyệt chỉ ở nhánh Pilot; **9.3 báo cáo gộp A + B** (`scripts/report_experiment.py`, `verdict`); 8.1 server CVAT tự nhận diện (`batches.cvat_server`), báo cáo gộp chỉ chặn khi khác công cụ SAM2 |
+| **4.3** | 2026-12-12 | Trang Tổng quan kiểu dashboard (kế hoạch `docs/ke-hoach-tong-the-giao-dien-2026-12-12.md`): `GET /batches` thêm `baseline`, `baseline_half`, `review_count`; endpoint **#30** `GET /metrics/history` |

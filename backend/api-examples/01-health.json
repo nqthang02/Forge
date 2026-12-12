@@ -9,7 +9,12 @@
     "cvat_allowed_hosts": [
       "cvat.edufun.ai",
       "app.cvat.ai"
+    ],
+    "cvat_servers": [
+      "http://localhost:8080",
+      "https://cvat.edufun.ai",
+      "https://app.cvat.ai"
     ]
   },
-  "note": "Công khai (không cần đăng nhập). allow_signup=false → ẩn nút Đăng ký. cvat_allowed_hosts → danh sách chọn ở trang Kết nối CVAT."
+  "note": "Công khai (không cần đăng nhập). allow_signup=false → ẩn nút Đăng ký. cvat_allowed_hosts → danh sách chọn ở trang Kết nối CVAT. cvat_servers = URL đầy đủ để chọn (http://localhost:8080 chỉ có khi ALLOW_INSECURE_CVAT=1)."
 }

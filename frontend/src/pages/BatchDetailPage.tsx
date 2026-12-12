@@ -3,16 +3,19 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useBatch, useBatchAction, useBatchGates, useInvalidImages, useMe, type BatchAction } from "../api/hooks";
 import { RISKS, type BatchDetail, type GatesOut, type Kind } from "../api/types";
-import { BatchStepper, StatusChip } from "../components/domain";
+import { BatchStepper, OtherCvatNotice, StatusChip } from "../components/domain";
 import type { IconName } from "../components/Icon";
 import { Page } from "../components/Layout";
+import { Reveal, Stagger } from "../components/motion";
 import { QueryState } from "../components/StatePanel";
 import { useErrorToast, useToast } from "../components/Toast";
 import { Button, ButtonLink, Card, Meter, Skeleton } from "../components/ui";
 import { CURRENT_WEB_STEP, WEB_STEPS } from "../flow";
 import { INVALID_REASON, KIND_LABEL, STATUS_META, jobStateLabel, reached } from "../labels";
+import { serverLabel } from "../lib/cvatServer";
 import { fmtDate, fmtInt } from "../lib/format";
-import { ManualTasksForm, ManualUploadForm } from "./ManualForms";
+import { FinishCard } from "./FinishCard";
+import { ManualTasksForm } from "./ManualForms";
 
 export function BatchDetailPage() {
   const id = Number(useParams().id);
@@ -30,7 +33,8 @@ const ACTION: Partial<Record<BatchDetail["status"], { action: BatchAction; label
 
 /** Các kind task batch cần (màu có ảnh + baseline nếu là batch thí nghiệm). */
 export function requiredKinds(batch: BatchDetail): Kind[] {
-  const pilot = RISKS.filter((r) => batch.risk_counts[r] > 0).map((r) => `pilot_${r}` as Kind);
+  const counts = batch.risk_counts_pilot ?? batch.risk_counts; // batch thí nghiệm: chỉ ảnh của nửa Pilot
+  const pilot = RISKS.filter((r) => counts[r] > 0).map((r) => `pilot_${r}` as Kind);
   return batch.baseline ? [...pilot, "baseline"] : pilot;
 }
 
@@ -92,8 +96,23 @@ function StepResultPanel({
       return (
         <div className="flex flex-col gap-1.5 t-body text-ink">
           <p>
-            Cần duyệt <b>{fmtInt(g.D.required_images)}</b> ảnh ({g.C.sample.red} Đỏ + {g.C.sample.yellow} mẫu Vàng +{" "}
-            {g.C.sample.green} mẫu Xanh) · job: {g.D.jobs.accepted}/{g.D.jobs.total} đã acceptance.
+            Cần duyệt <b>{fmtInt(g.D.required_images)}</b> ảnh trên tổng{" "}
+            {fmtInt(g.C.counts.red + g.C.counts.yellow + g.C.counts.green)} ảnh:
+          </p>
+          <ul className="list-disc pl-5 flex flex-col gap-0.5">
+            <li>Đỏ: duyệt tất cả <b>{g.C.sample.red}</b> ảnh</li>
+            <li>
+              Vàng: lấy mẫu <b>{g.C.sample.yellow}</b> trong {g.C.counts.yellow} ảnh (khoảng{" "}
+              {Math.round((g.C.thresholds.sample_yellow ?? 0.2) * 100)}%, ít nhất 1 nếu nhóm có ảnh)
+            </li>
+            <li>
+              Xanh: lấy mẫu <b>{g.C.sample.green}</b> trong {g.C.counts.green} ảnh (khoảng{" "}
+              {Math.round((g.C.thresholds.sample_green ?? 0.05) * 100)}%, ít nhất 1 nếu nhóm có ảnh)
+            </li>
+          </ul>
+          <p className="text-ink-2">
+            Ảnh Vàng/Xanh không vào mẫu vẫn có trong task CVAT, chỉ không bắt buộc duyệt. Job CVAT đã duyệt xong:{" "}
+            {g.D.jobs.accepted}/{g.D.jobs.total}.
           </p>
           {reached(batch.status, "ai_done") && (
             <Link to={`/review?batch=${batch.id}&sample=true`} className="t-label text-accent-ink hover:underline self-start">
@@ -185,7 +204,7 @@ function BatchDetailView({ batch }: { batch: BatchDetail }) {
   const step = ACTION[batch.status];
   const cvatOk = me?.cvat.connected === true && me.cvat.status === "ok";
   const blockedByCvat = step?.action === "push" && !cvatOk;
-  const hasManual = batch.status === "ai_done" || batch.status === "in_cvat";
+  const hasManual = batch.status === "ai_done"; // upload tay kết quả nằm trong thẻ "Hoàn tất & đo"
 
   const run = () =>
     step &&
@@ -273,13 +292,32 @@ function BatchDetailView({ batch }: { batch: BatchDetail }) {
           </p>
         )}
 
+        {step?.action === "push" && cvatOk && me?.cvat.url && (
+          <p className="mt-5 flex flex-wrap items-center gap-x-2 rounded-lg bg-accent-soft px-4 py-3 t-label text-accent-ink">
+            Sẽ đẩy lên CVAT đang nối: <span className="t-code">{me.cvat.url}</span>
+            {me.cvat.url.startsWith("http://") && <span>(CVAT local)</span>}· tài khoản {me.cvat.cvat_username ?? "–"}.
+            <Link to="/settings" className="underline">
+              Đổi CVAT
+            </Link>
+          </p>
+        )}
+
         {manual && batch.status === "ai_done" && <ManualTasksForm batch={batch} kinds={requiredKinds(batch)} />}
-        {manual && batch.status === "in_cvat" && <ManualUploadForm batchId={batch.id} kinds={requiredKinds(batch)} />}
       </Card>
 
+      {(batch.status === "in_cvat" || batch.status === "results_pulled" || batch.status === "measured") && (
+        <Reveal>
+          <FinishCard batch={batch} kinds={requiredKinds(batch)} />
+        </Reveal>
+      )}
+
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-5">
-        <ValidationCard batch={batch} />
-        <CvatTasksCard batch={batch} />
+        <Reveal>
+          <ValidationCard batch={batch} />
+        </Reveal>
+        <Reveal delay={0.06}>
+          <CvatTasksCard batch={batch} />
+        </Reveal>
       </div>
     </Page>
   );
@@ -303,14 +341,14 @@ function ValidationCard({ batch }: { batch: BatchDetail }) {
       {batch.invalid_count > 0 && (
         <>
           <p className="mb-1 mt-4 t-label text-ink-2">Lý do bị loại</p>
-          <ul className="max-h-48 overflow-auto">
+          <Stagger as="ul" className="max-h-48 overflow-auto">
             {invalid.data?.map((img) => (
               <li key={img.file_name} className="row-hover flex items-center justify-between gap-3 border-b border-line py-2 last:border-0">
                 <span className="truncate t-code">{img.file_name}</span>
                 <span className="shrink-0 rounded-md bg-red-soft px-2 py-0.5 t-label text-red-ink">{INVALID_REASON[img.reason] ?? img.reason}</span>
               </li>
             ))}
-          </ul>
+          </Stagger>
         </>
       )}
     </Card>
@@ -319,11 +357,27 @@ function ValidationCard({ batch }: { batch: BatchDetail }) {
 
 function CvatTasksCard({ batch }: { batch: BatchDetail }) {
   const tasks = batch.cvat_tasks;
+  const connected = useMe().data?.cvat.url;
   return (
-    <Card title="Task CVAT" aside={tasks.length > 0 && <span className="t-small text-ink-3">{STATUS_META[batch.status].label} · cập nhật mỗi 30 giây</span>}>
+    <Card
+      title="Task CVAT"
+      aside={
+        tasks.length > 0 && (
+          <span className="flex items-center gap-3 t-small text-ink-3">
+            {STATUS_META[batch.status].label} · cập nhật mỗi 30 giây
+            {batch.cvat_server && <span title="Backend tự ghi lúc đẩy / lấy kết quả">{serverLabel(batch.cvat_server)}</span>}
+            {batch.cvat_project_url && (
+              <a href={batch.cvat_project_url} target="_blank" rel="noopener noreferrer" className="t-label text-accent-ink hover:underline">
+                Mở project “{batch.name}” ↗
+              </a>
+            )}
+          </span>
+        )
+      }
+    >
       {tasks.length === 0 ? (
         <p className="rounded-[10px] bg-sunken px-4 py-6 text-center t-small text-ink-3">
-          Chưa có task. Sau khi AI xong, bấm "Đẩy lên CVAT" để tạo {requiredKinds(batch).length || "các"} task trong tài khoản CVAT của bạn.
+          Chưa có task. Sau khi AI xong, bấm "Đẩy lên CVAT" để tạo project “{batch.name}” chứa {requiredKinds(batch).length || "các"} task trong tài khoản CVAT của bạn.
         </p>
       ) : (
         <table className="w-full">
@@ -335,9 +389,9 @@ function CvatTasksCard({ batch }: { batch: BatchDetail }) {
               <th />
             </tr>
           </thead>
-          <tbody>
+          <Stagger as="tbody">
             {tasks.map((t) => (
-              <tr key={t.kind} className="border-b border-line last:border-0">
+              <tr key={t.kind} className="row-hover border-b border-line last:border-0">
                 <td className="py-2.5 t-body font-medium">{KIND_LABEL[t.kind]}</td>
                 <td className="t-code">
                   #{t.cvat_task_id} · {t.job_ids.length} job
@@ -350,8 +404,13 @@ function CvatTasksCard({ batch }: { batch: BatchDetail }) {
                 </td>
               </tr>
             ))}
-          </tbody>
+          </Stagger>
         </table>
+      )}
+      {tasks.length > 0 && (
+        <div className="mt-3">
+          <OtherCvatNotice taskUrls={tasks.map((t) => t.url)} connected={connected} />
+        </div>
       )}
       {tasks.length > 0 && <p className="mt-3 t-small text-ink-3">Sửa mask và duyệt (Cổng D) làm trong CVAT; xong thì bấm "Lấy kết quả".</p>}
     </Card>

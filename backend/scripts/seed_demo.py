@@ -125,8 +125,21 @@ class DemoCvat:
     def __init__(self, url: str, token: str):
         self.url = DEMO_CVAT
 
-    def ensure_project(self, name, labels):
-        return 77
+    projects: dict[int, str] = {}
+
+    def find_projects(self, name):
+        return [pid for pid, n in DemoCvat.projects.items() if n == name]
+
+    def create_project(self, name, labels):
+        pid = 77 + len(DemoCvat.projects)
+        DemoCvat.projects[pid] = name
+        return pid
+
+    def project_exists(self, project_id):
+        return project_id in DemoCvat.projects
+
+    def project_url(self, project_id):
+        return f"{DEMO_CVAT}/projects/{project_id}"
 
     def create_task(self, name, project_id, image_paths):
         tid = 1000 + len(DemoCvat.tasks) + 1 + int(hashlib.md5(name.encode()).hexdigest()[:4], 16) % 7000
@@ -159,6 +172,9 @@ class DemoCvat:
 
     def task_url(self, task_id):
         return f"{DEMO_CVAT}/tasks/{task_id}"
+
+    def server_info(self):
+        return {"url": DEMO_CVAT, "version": "2.76.0", "sam2": True}
 
 
 # ------------------------------------------------------------------ kết quả "người sửa" (xác định)

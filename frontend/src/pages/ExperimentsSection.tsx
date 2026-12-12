@@ -2,6 +2,7 @@
 import { useExperiment } from "../api/hooks";
 import { RISKS, type EffortCurve, type OracleBox, type QcByRisk } from "../api/types";
 import { RiskChip } from "../components/domain";
+import { Reveal } from "../components/motion";
 import { Card, TONE_BG } from "../components/ui";
 import { fmtNum } from "../lib/format";
 
@@ -15,15 +16,21 @@ export function ExperimentsSection() {
     <>
       <h2 className="mt-2 t-title">Kiểm chứng Pipeline</h2>
       <div className="grid grid-cols-3 gap-5">
-        <Card title="mIoU mask AI theo màu" aside={qc.data && <span className="t-small text-ink-3">{qc.data.model_version}</span>}>
-          {qc.data ? <QcByRiskChart data={qc.data} /> : <NoData />}
-        </Card>
-        <Card title="Công sức – sai sót" aside={effort.data && <span className="t-small text-ink-3">gold_report</span>}>
-          {effort.data ? <EffortChart data={effort.data} /> : <NoData />}
-        </Card>
-        <Card title="Oracle box" aside={oracle.data && <span className="t-small text-ink-3">test vàng</span>}>
-          {oracle.data ? <OracleTable data={oracle.data} /> : <NoData />}
-        </Card>
+        <Reveal className="h-full">
+          <Card className="h-full" title="mIoU mask AI theo màu" aside={qc.data && <span className="t-small text-ink-3">{qc.data.model_version}</span>}>
+            {qc.data ? <QcByRiskChart data={qc.data} /> : <NoData />}
+          </Card>
+        </Reveal>
+        <Reveal delay={0.04} className="h-full">
+          <Card className="h-full" title="Công sức – sai sót" aside={effort.data && <span className="t-small text-ink-3">gold_report</span>}>
+            {effort.data ? <EffortChart data={effort.data} /> : <NoData />}
+          </Card>
+        </Reveal>
+        <Reveal delay={0.08} className="h-full">
+          <Card className="h-full" title="Oracle box" aside={oracle.data && <span className="t-small text-ink-3">test vàng</span>}>
+            {oracle.data ? <OracleTable data={oracle.data} /> : <NoData />}
+          </Card>
+        </Reveal>
       </div>
     </>
   );

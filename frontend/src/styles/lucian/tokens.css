@@ -1,0 +1,53 @@
+/* Lucian UX/UI Prompt theme tokens · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/
+ * [Labelpilot] Không dùng bảng màu gốc của Lucian: mọi --ux-* trỏ sang token Mercury (styles/tokens.css),
+ * nên Sáng/Tối theo đúng [data-theme] của app. Giữ nguyên các luật nền .ux (box-sizing, focus, reduced-motion).
+ * Thư mục này là mã vendored: check-tokens bỏ qua src/styles/lucian/.
+ */
+:root {
+  --ux-page: var(--bg);
+  --ux-surface: var(--surface);
+  --ux-surface-2: var(--surface-2);
+  --ux-surface-3: var(--border);
+  --ux-ink: var(--ink);
+  --ux-ink-2: var(--ink-2);
+  --ux-ink-3: var(--ink-3);
+  --ux-line: var(--border);
+  --ux-line-2: var(--border-strong);
+  --ux-accent: var(--accent);
+  --ux-accent-2: var(--accent-ink);
+  --ux-accent-soft: var(--accent-soft);
+  --ux-accent-ink: var(--on-accent);
+  --ux-mint: var(--green);
+  --ux-warn: var(--yellow);
+  --ux-danger: var(--red);
+  --ux-glass: color-mix(in srgb, var(--surface) 58%, transparent);
+  --ux-glass-line: color-mix(in srgb, var(--surface) 85%, transparent);
+  --ux-shadow: color-mix(in srgb, var(--ink) 14%, transparent);
+  --ux-shadow-strong: color-mix(in srgb, var(--ink) 30%, transparent);
+  --ux-grad: linear-gradient(120deg, var(--accent), var(--accent-ink) 55%, var(--green));
+  --ux-ease: cubic-bezier(.2, .8, .2, 1);
+  --ux-spring: cubic-bezier(.34, 1.45, .64, 1);
+}
+[data-theme="dark"] {
+  --ux-shadow: color-mix(in srgb, black 45%, transparent);
+  --ux-shadow-strong: color-mix(in srgb, black 72%, transparent);
+}
+
+.ux, .ux *, .ux *::before, .ux *::after { box-sizing: border-box }
+.ux {
+  font-family: inherit; /* [Labelpilot] dùng font của app (Be Vietnam Pro) thay Pretendard */
+  color: var(--ux-ink); -webkit-font-smoothing: antialiased; letter-spacing: -.01em;
+  -webkit-tap-highlight-color: transparent;
+  overflow-wrap: break-word; /* [Labelpilot] bỏ word-break:keep-all (dành cho tiếng Hàn) */
+}
+:where(.ux) :is(button, input, textarea, select) { font: inherit; color: inherit }
+:where(.ux) button { cursor: pointer }
+.ux :focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px }
+.ux [hidden] { display: none !important }
+
+@media (prefers-reduced-motion: reduce) {
+  .ux, .ux *, .ux *::before, .ux *::after {
+    animation-duration: .001ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important; scroll-behavior: auto !important;
+  }
+}

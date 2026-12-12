@@ -1,12 +1,13 @@
 // Cài đặt: Kết nối CVAT của người dùng (FR-F13) + ngưỡng Cổng C và tỉ lệ mẫu duyệt (chỉ xem – Pipeline chốt từ seed).
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { useConnectCvat, useDisconnectCvat, useExperiment, useHealth, useMe } from "../api/hooks";
 import { RISKS, type CvatStatus } from "../api/types";
 import { RiskChip } from "../components/domain";
 import { Icon } from "../components/Icon";
 import { Page } from "../components/Layout";
+import { Reveal } from "../components/motion";
 import { useErrorToast, useToast } from "../components/Toast";
-import { Button, Card, Field, FormError, inputClass } from "../components/ui";
+import { Button, Card, Field, FormError, Segmented, inputClass } from "../components/ui";
 import { REVIEW_SAMPLE_PCT } from "../labels";
 import { fmtDateTime, fmtNum } from "../lib/format";
 
@@ -16,7 +17,11 @@ export function SettingsPage() {
     <Page crumbs={[{ label: "Cài đặt" }]} title="Cài đặt" subtitle="Kết nối CVAT của bạn, ngưỡng Cổng C và tỉ lệ lấy mẫu duyệt">
       <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-5">
         <QcThresholdsCard />
-        {cvat && <CvatCard cvat={cvat} />}
+        {cvat && (
+          <Reveal delay={0.05}>
+            <CvatCard cvat={cvat} />
+          </Reveal>
+        )}
       </div>
     </Page>
   );
@@ -56,7 +61,7 @@ function CvatCard({ cvat }: { cvat: CvatStatus }) {
       ) : (
         <div className="flex gap-2">
           <Button icon="refresh" onClick={() => setEditing(true)}>
-            {ok ? "Đổi token" : "Nối lại"}
+            {ok ? "Đổi kết nối" : "Nối lại"}
           </Button>
           <Button variant="ghost" loading={disconnect.isPending} onClick={() => disconnect.mutate(undefined, { onError: showError })}>
             Xóa kết nối
@@ -67,57 +72,70 @@ function CvatCard({ cvat }: { cvat: CvatStatus }) {
   );
 }
 
+type ConnectMode = "login" | "token";
+
 function ConnectForm({ defaultUrl, onDone, onCancel }: { defaultUrl: string | null; onDone: () => void; onCancel?: () => void }) {
   const health = useHealth().data;
-  const hosts = health?.cvat_allowed_hosts ?? [];
-  const urls = [
-    ...hosts.map((h) => `https://${h}`),
-    ...(health?.allow_insecure_cvat ? ["http://localhost:8080"] : []),
-  ];
+  const servers = health?.cvat_servers ?? (health?.cvat_allowed_hosts ?? []).map((h) => `https://${h}`);
   const connect = useConnectCvat();
   const toast = useToast();
-  const [url, setUrl] = useState(defaultUrl ?? "");
-  const [token, setToken] = useState("");
-  const selected = url && urls.includes(url) ? url : urls[0] || "";
+  const [mode, setMode] = useState<ConnectMode>("login");
+  const [server, setServer] = useState(defaultUrl ?? "");
+  const [username, setUsername] = useState("");
+  const [secret, setSecret] = useState(""); // mật khẩu hoặc token – xóa ngay sau khi gửi (SEC-06)
+  const selected = server || servers[0] || "";
+  const isLocal = selected.startsWith("http://");
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    connect.mutate(
-      { url: selected, token: token.trim() },
-      {
-        // Không giữ token trong state sau khi gửi (SEC-06).
-        onSettled: () => setToken(""),
-        onSuccess: (s) => {
-          toast({ tone: "ok", text: `Đã nối CVAT · ${s.cvat_username ?? selected}` });
-          onDone();
-        },
+    const body = mode === "login" ? { url: selected, username: username.trim(), password: secret } : { url: selected, token: secret.trim() };
+    connect.mutate(body, {
+      // Sai thì GIỮ mật khẩu để bấm "Hiện" xem lại; nối xong mới xóa khỏi state (SEC-06).
+      onSuccess: (s) => {
+        setSecret("");
+        toast({ tone: "ok", text: `Đã nối CVAT · ${s.cvat_username ?? selected}` });
+        onDone();
       },
-    );
+    });
   };
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3.5">
-      <Field label="Máy chủ CVAT">
-        <select className={inputClass} value={selected} onChange={(e) => setUrl(e.target.value)}>
-          {urls.map((u) => (
+      <Field label="Máy chủ CVAT" hint={isLocal ? "CVAT cài trên máy này bằng Docker (cvat/local/README.md)." : undefined}>
+        <select className={inputClass} value={selected} onChange={(e) => setServer(e.target.value)}>
+          {servers.map((u) => (
             <option key={u} value={u}>
-              {u === "http://localhost:8080" ? `${u} (CVAT local)` : u}
+              {u}
+              {u.startsWith("http://") ? " (CVAT local)" : ""}
             </option>
           ))}
         </select>
       </Field>
-      <Field label="Access token" hint="CVAT → góc phải trên → Profile → Access tokens → Create. Token được Backend mã hóa, web không hiện lại.">
-        <input
-          className={`${inputClass} font-mono`}
-          type="password"
-          autoComplete="off"
-          required
-          minLength={10}
-          maxLength={300}
-          value={token}
-          onChange={(e) => setToken(e.target.value)}
-        />
-      </Field>
+      <Segmented<ConnectMode>
+        value={mode}
+        onChange={(m) => {
+          setMode(m);
+          setSecret("");
+        }}
+        options={[
+          { value: "login", label: "Đăng nhập" },
+          { value: "token", label: "Access token" },
+        ]}
+      />
+      {mode === "login" ? (
+        <>
+          <Field label="Tài khoản CVAT">
+            <input className={inputClass} autoComplete="username" required maxLength={150} value={username} onChange={(e) => setUsername(e.target.value)} />
+          </Field>
+          <Field label="Mật khẩu" hint="Mật khẩu của chính CVAT đã chọn ở trên. Chỉ dùng một lần để tạo access token “M26 web” (90 ngày); Backend không lưu mật khẩu.">
+            <SecretInput value={secret} onChange={setSecret} autoComplete="current-password" maxLength={200} />
+          </Field>
+        </>
+      ) : (
+        <Field label="Access token" hint="CVAT → góc phải trên → Profile → Access tokens → Create. Token được Backend mã hóa, web không hiện lại.">
+          <SecretInput value={secret} onChange={setSecret} autoComplete="off" minLength={10} maxLength={300} mono />
+        </Field>
+      )}
       <FormError error={connect.error} />
       <div className="flex justify-end gap-2">
         {onCancel && (
@@ -126,10 +144,49 @@ function ConnectForm({ defaultUrl, onDone, onCancel }: { defaultUrl: string | nu
           </Button>
         )}
         <Button type="submit" variant="primary" icon="check" loading={connect.isPending} disabled={!selected}>
-          Kiểm tra & lưu
+          {mode === "login" ? "Đăng nhập & lưu" : "Kiểm tra & lưu"}
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Ô mật khẩu/token có nút Hiện/Ẩn + cảnh báo Caps Lock và dấu cách thừa (hai lỗi gõ hay gặp). */
+function SecretInput(props: { value: string; onChange: (v: string) => void; autoComplete: string; minLength?: number; maxLength: number; mono?: boolean }) {
+  const { value, onChange, autoComplete, minLength, maxLength, mono } = props;
+  const [show, setShow] = useState(false);
+  const [caps, setCaps] = useState(false);
+  const spaces = value !== "" && value !== value.trim();
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState("CapsLock"));
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="relative">
+        <input
+          className={`${inputClass} pr-16 ${mono ? "font-mono" : ""}`}
+          type={show ? "text" : "password"}
+          autoComplete={autoComplete}
+          spellCheck={false}
+          autoCapitalize="off"
+          required
+          minLength={minLength}
+          maxLength={maxLength}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={onKey}
+          onKeyUp={onKey}
+        />
+        <button
+          type="button"
+          onClick={() => setShow((v) => !v)}
+          aria-label={show ? "Ẩn" : "Hiện"}
+          className="absolute inset-y-0 right-2 my-auto h-7 rounded-md px-2 t-label text-ink-3 hover:bg-surface-2 hover:text-ink"
+        >
+          {show ? "Ẩn" : "Hiện"}
+        </button>
+      </div>
+      {caps && <p className="t-small text-yellow-ink">Đang bật Caps Lock.</p>}
+      {spaces && <p className="t-small text-yellow-ink">Có dấu cách ở đầu hoặc cuối – kiểm tra lại.</p>}
+    </div>
   );
 }
 

@@ -13,5 +13,5 @@
     "status": "ok",
     "verified_at": "2026-12-08T09:05:00Z"
   },
-  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Backend kiểm token với CVAT rồi lưu MÃ HÓA. Không bao giờ trả lại token (chỉ 4 ký tự cuối). url phải https + thuộc cvat_allowed_hosts (/health). 422: URL sai / CVAT từ chối token. 502: không kết nối được CVAT. Ô nhập token dùng type=password, xóa giá trị sau khi gửi."
+  "note": "Cần đăng nhập (cookie m26_session, gửi với credentials: 'include'). Request ghi phải có Origin hợp lệ hoặc header X-Requested-With: m26-web. Backend kiểm token với CVAT rồi lưu MÃ HÓA. Không bao giờ trả lại token (chỉ 4 ký tự cuối). url phải https + thuộc cvat_allowed_hosts (/health). 422: URL sai / CVAT từ chối token. 502: không kết nối được CVAT. Ô nhập token dùng type=password, xóa giá trị sau khi gửi. Cách 2 (thay token): {url, username, password} – Backend đăng nhập CVAT, tạo access token 'M26 web' (90 ngày) rồi lưu token như trên; KHÔNG lưu mật khẩu. 422: sai tài khoản/mật khẩu hoặc gửi cả hai cách."
 }

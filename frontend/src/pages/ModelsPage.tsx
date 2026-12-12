@@ -3,6 +3,7 @@
 import { useExperiment, useModels } from "../api/hooks";
 import type { GoldModelScore, GoldScorecard } from "../api/types";
 import { Page } from "../components/Layout";
+import { Reveal, Stagger } from "../components/motion";
 import { QueryState } from "../components/StatePanel";
 import { Card, Chip } from "../components/ui";
 import { fmtNum } from "../lib/format";
@@ -37,41 +38,43 @@ export function ModelsPage() {
 
       <QueryState query={models}>
         {(list) => (
-          <div className="overflow-hidden rounded-xl border border-line bg-surface">
-            <table className="w-full">
-              <thead className="border-b border-line bg-sunken text-left t-caption text-ink-3">
-                <tr>
-                  <th className="px-[18px] py-2.5 font-medium">Model</th>
-                  <th className="px-3 font-medium">Loại</th>
-                  <th className="px-3 font-medium">Chỉ số</th>
-                  <th className="w-36 px-[18px] font-medium">Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((m) => (
-                  <tr key={m.name} className="border-b border-line last:border-0">
-                    <td className="px-[18px] py-3 t-code">{m.name}</td>
-                    <td className="px-3 t-body">
-                      {m.kind === "detector"
-                        ? (m.name === "v13"
-                            ? "Detector (YOLO26-X + SAM2.1-S)"
-                            : m.name === "v12"
-                              ? "Detector (YOLO26-L + SAM2.1-t)"
-                              : "Detector (YOLO-World + SAM2)")
-                        : "Model chấm nhãn (QC)"}
-                    </td>
-                    <td className="px-3 t-code text-ink-2">
-                      {Object.entries(m.metrics)
-                        .filter(([, v]) => typeof v !== "object" || v === null)
-                        .map(([k, v]) => `${k} ${typeof v === "number" ? fmtNum(v, 3) : String(v)}`)
-                        .join(" · ") || "–"}
-                    </td>
-                    <td className="px-[18px]">{m.active ? <Chip tone="accent">Đang dùng</Chip> : <Chip>Bản cũ</Chip>}</td>
+          <Reveal>
+            <div className="overflow-hidden rounded-xl border border-line bg-surface">
+              <table className="w-full">
+                <thead className="border-b border-line bg-sunken text-left t-caption text-ink-3">
+                  <tr>
+                    <th className="px-[18px] py-2.5 font-medium">Model</th>
+                    <th className="px-3 font-medium">Loại</th>
+                    <th className="px-3 font-medium">Chỉ số</th>
+                    <th className="w-36 px-[18px] font-medium">Trạng thái</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <Stagger as="tbody">
+                  {list.map((m) => (
+                    <tr key={m.name} className="anim-fade-up row-hover border-b border-line last:border-0">
+                      <td className="px-[18px] py-3 t-code">{m.name}</td>
+                      <td className="px-3 t-body">
+                        {m.kind === "detector"
+                          ? (m.name === "v13"
+                              ? "Detector (YOLO26-X + SAM2.1-S)"
+                              : m.name === "v12"
+                                ? "Detector (YOLO26-L + SAM2.1-t)"
+                                : "Detector (YOLO-World + SAM2)")
+                          : "Model chấm nhãn (QC)"}
+                      </td>
+                      <td className="px-3 t-code text-ink-2">
+                        {Object.entries(m.metrics)
+                          .filter(([, v]) => typeof v !== "object" || v === null)
+                          .map(([k, v]) => `${k} ${typeof v === "number" ? fmtNum(v, 3) : String(v)}`)
+                          .join(" · ") || "–"}
+                      </td>
+                      <td className="px-[18px]">{m.active ? <Chip tone="accent">Đang dùng</Chip> : <Chip>Bản cũ</Chip>}</td>
+                    </tr>
+                  ))}
+                </Stagger>
+              </table>
+            </div>
+          </Reveal>
         )}
       </QueryState>
     </Page>

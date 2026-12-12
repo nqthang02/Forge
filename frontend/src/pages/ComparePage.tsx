@@ -1,15 +1,19 @@
 // So sánh Baseline vs Pilot ★ (FR-F08–F10): 3 chỉ số của đề + time saved, theo lớp, theo màu,
 // AI so với nhãn cuối, và file kết quả Pipeline (qc_by_risk, effort_curve, oracle_box).
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useCompare } from "../api/hooks";
-import { RISKS, type Compare } from "../api/types";
+import { perImageCsvUrl, useCompare, useExperimentReport } from "../api/hooks";
+import { RISKS, type Branch, type Compare, type DataQuality } from "../api/types";
 import { BatchPicker, RiskChip } from "../components/domain";
 import { Page } from "../components/Layout";
+import { Reveal } from "../components/motion";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
 import { Button, ButtonLink, Card, Chip, StatCell, StatStrip, TONE_BG } from "../components/ui";
 import { RISK_LABEL } from "../labels";
+import { serverLabel } from "../lib/cvatServer";
 import { fmtNum, fmtRatio, fmtSigned, pctChange } from "../lib/format";
 import { useSelectedBatch } from "../lib/useSelectedBatch";
+import { ExperimentReportView } from "./ExperimentReportView";
 import { ExperimentsSection } from "./ExperimentsSection";
 
 export function ComparePage() {
@@ -41,12 +45,76 @@ export function ComparePage() {
               </>
             }
           >
-            <QueryState query={compare}>{(data) => <CompareView data={data} />}</QueryState>
+            <QueryState query={compare}>{(data) => <CompareTabs data={data} batchId={selected.id} />}</QueryState>
             <ExperimentsSection />
           </Page>
         )
       }
     </QueryState>
+  );
+}
+
+// ---------- Hai tab: Thí nghiệm gộp (con số báo cáo) · Batch này ----------
+type Tab = "experiment" | "batch";
+
+function CompareTabs({ data, batchId }: { data: Compare; batchId: number }) {
+  const report = useExperimentReport(data.experiment_report);
+  const hasReport = !!report.data;
+  const [tab, setTab] = useState<Tab | null>(null);
+  const active: Tab = tab ?? (hasReport ? "experiment" : "batch");
+  const isExperiment = data.scope === "experiment_single" || !!data.experiment_report;
+  return (
+    <>
+      {isExperiment && (
+        <div role="tablist" className="flex gap-1 border-b border-line">
+          {(
+            [
+              ["experiment", "Thí nghiệm gộp (A + B)"],
+              ["batch", "Batch này"],
+            ] as [Tab, string][]
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              role="tab"
+              type="button"
+              aria-selected={active === k}
+              onClick={() => setTab(k)}
+              className={`-mb-px border-b-2 px-4 py-2 t-label ${active === k ? "border-accent text-accent-ink" : "border-transparent text-ink-2 hover:text-ink"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {active === "experiment" && isExperiment ? (
+        report.isPending && data.experiment_report ? (
+          <p className="t-small text-ink-3">Đang tải báo cáo gộp…</p>
+        ) : report.data ? (
+          <ExperimentReportView rep={report.data} batchId={batchId} />
+        ) : (
+          <NoReportPanel batchId={batchId} />
+        )
+      ) : (
+        <CompareView data={data} batchId={batchId} />
+      )}
+    </>
+  );
+}
+
+function NoReportPanel({ batchId }: { batchId: number }) {
+  return (
+    <section className="rounded-xl border border-line bg-surface px-5 py-4">
+      <p className="t-h3">Chưa có báo cáo gộp</p>
+      <p className="mt-1 t-body text-ink-2">
+        Một batch thí nghiệm chỉ có một người làm Baseline trên một nửa ảnh và Pilot trên nửa còn lại, nên chưa tách được
+        hiệu ứng của AI khỏi tay nghề người và độ khó ảnh. Khi cả hai người (A: Baseline H1, B: Baseline H2) đã đo xong,
+        chạy lệnh dưới đây ở thư mục <code>backend/</code> để gộp:
+      </p>
+      <pre className="mt-3 overflow-x-auto rounded-lg bg-sunken px-4 py-3 t-code">
+        python -m scripts.report_experiment --batches {batchId} &lt;id batch còn lại&gt; --name exp1
+      </pre>
+      <p className="mt-2 t-small text-ink-3">Số trong tab “Batch này” chỉ để theo dõi tiến độ, không dùng làm kết luận.</p>
+    </section>
   );
 }
 
@@ -73,17 +141,35 @@ function metricRows(d: Compare): MetricRow[] {
   ];
 }
 
-function CompareView({ data }: { data: Compare }) {
+function CompareView({ data, batchId }: { data: Compare; batchId: number }) {
   const rows = metricRows(data);
   const source = data.baseline_source;
   return (
     <>
+      {data.scope === "experiment_single" && (
+        <p className="rounded-xl border border-yellow bg-yellow-soft px-5 py-3 t-label text-yellow-ink">
+          Batch thí nghiệm của một người: Baseline và Pilot là hai nửa ảnh khác nhau, số dưới đây chỉ để theo dõi. Con số báo
+          cáo nằm ở tab “Thí nghiệm gộp”.
+        </p>
+      )}
+      {data.scope === "normal_with_reference" && (
+        <p className="rounded-xl border border-line bg-sunken px-5 py-3 t-label text-ink-2">
+          Baseline mượn từ batch thí nghiệm khác (ảnh khác, có thể người khác) – chỉ để tham khảo.
+        </p>
+      )}
       <StatStrip>
         <StatCell
           label="Thời gian tiết kiệm"
-          value={data.time_saved_pct == null ? "–" : fmtNum(data.time_saved_pct, 1)}
+          numeric={{ value: data.time_saved_pct, format: (n) => fmtNum(n, 1) }}
           unit={data.time_saved_pct == null ? "Chưa có mốc Baseline" : "%"}
-          delta={<BaselineSource data={data} />}
+          delta={
+            <span className="flex flex-col items-start gap-1">
+              <BaselineSource data={data} />
+              {data.time_saved_pct_touched != null && (
+                <span className="t-caption text-ink-3">Chỉ ảnh đã mở: {fmtNum(data.time_saved_pct_touched, 1)}%</span>
+              )}
+            </span>
+          }
         />
         {rows.map((r) => {
           const change = pctChange(r.baseline, r.pilot);
@@ -92,7 +178,7 @@ function CompareView({ data }: { data: Compare }) {
             <StatCell
               key={r.label}
               label={`${r.label} · Pilot`}
-              value={r.pilot == null ? "–" : fmtNum(r.pilot, r.digits)}
+              numeric={{ value: r.pilot, format: (n) => fmtNum(n, r.digits) }}
               unit={r.pilot == null ? r.missing : r.unit}
               delta={change != null && <Chip tone={good ? "green" : "yellow"} dot={false}>{fmtSigned(change)} so với Baseline</Chip>}
             />
@@ -106,29 +192,107 @@ function CompareView({ data }: { data: Compare }) {
         </p>
       )}
 
-      <Card
-        title="Từ Baseline đến Pilot"
-        aside={
-          <span className="flex items-center gap-4 t-small text-ink-2">
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full border-2 border-ink-3" />Baseline · vẽ tay</span>
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-accent" />Pilot · AI gợi ý</span>
-          </span>
-        }
-      >
-        {source ? (
-          rows.map((r) => <DumbbellRow key={r.label} row={r} />)
-        ) : (
-          <p className="t-small text-ink-3">Chưa có mốc Baseline – chạy và đo một batch thí nghiệm (split experiment) để có cột Baseline.</p>
-        )}
-      </Card>
+      <Reveal>
+        <Card
+          title="Từ Baseline đến Pilot"
+          aside={
+            <span className="flex items-center gap-4 t-small text-ink-2">
+              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full border-2 border-ink-3" />Baseline · vẽ tay</span>
+              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-accent" />Pilot · AI gợi ý</span>
+            </span>
+          }
+        >
+          {source ? (
+            rows.map((r) => <DumbbellRow key={r.label} row={r} />)
+          ) : (
+            <p className="t-small text-ink-3">Chưa có mốc Baseline – chạy và đo một batch thí nghiệm (split experiment) để có cột Baseline.</p>
+          )}
+        </Card>
+      </Reveal>
 
-      <div className="grid grid-cols-2 gap-5">
+      <Reveal className="grid grid-cols-2 gap-5">
         <PerClassCard data={data} />
         <RiskTimeCard data={data} />
-      </div>
+      </Reveal>
 
-      <AiVsFinalCard data={data} />
+      <Reveal>
+        <AiVsFinalCard data={data} />
+      </Reveal>
+      <Reveal>
+        <DataSourceCard data={data} batchId={batchId} />
+      </Reveal>
     </>
+  );
+}
+
+// ---------- Nguồn số liệu (kế hoạch mục 5.3 khối 9) ----------
+const BRANCH_LABEL: Record<Branch, string> = { pilot: "Pilot", baseline: "Baseline" };
+
+function DataSourceCard({ data, batchId }: { data: Compare; batchId: number }) {
+  const dq = data.data_quality ?? {};
+  const branches = (["pilot", "baseline"] as Branch[]).filter((b) => dq[b]);
+  const warnings = data.warnings ?? [];
+  return (
+    <Card
+      title="Nguồn số liệu"
+      aside={
+        <a href={perImageCsvUrl(batchId)} className="t-label text-accent-ink hover:underline">
+          Tải số liệu theo ảnh (.csv)
+        </a>
+      }
+    >
+      <p className="mb-3 t-small text-ink-2">
+        Server CVAT: <span className="t-code">{serverLabel(data.cvat_server)}</span>
+        {data.cvat_server?.version_first && <> (đổi từ bản {data.cvat_server.version_first} giữa chừng)</>}
+      </p>
+      {branches.length === 0 ? (
+        <p className="t-small text-ink-3">Batch đo trước phiên bản này – bấm “Đo lại” ở trang batch để có thông tin nguồn số liệu.</p>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {branches.map((b) => (
+            <QualityBlock key={b} name={BRANCH_LABEL[b]} q={dq[b]!} />
+          ))}
+        </div>
+      )}
+      {warnings.length > 0 && (
+        <div className="mt-4 rounded-lg bg-yellow-soft px-4 py-3">
+          <p className="t-label text-yellow-ink">Cảnh báo ({warnings.length})</p>
+          <ul className="mt-1 list-disc pl-5 t-small text-yellow-ink">
+            {warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function QualityBlock({ name, q }: { name: string; q: DataQuality }) {
+  const rows: [string, string][] = [
+    ["Task", q.tasks.join(", ")],
+    ["Job đã duyệt", `${q.jobs_accepted}/${q.jobs_total}`],
+    ["Người làm", q.annotators.join(", ") || "–"],
+    ["Sự kiện log", `${q.events_client} thao tác client / ${q.events_total} tổng`],
+    ["Ảnh đã mở", `${q.images_touched}/${q.images}${q.images_auto_accepted ? ` · ${q.images_auto_accepted} ảnh Xanh tự nhận` : ""}`],
+    ["Ảnh cần làm mà không có log", String(q.images_without_events_count)],
+    ["Frame không khớp ảnh", String(q.frames_unmapped)],
+  ];
+  return (
+    <div>
+      <p className="mb-2 t-label text-ink">{name}</p>
+      <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 t-small">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-ink-2">{k}</dt>
+            <dd className="text-right t-code">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 t-caption text-ink-3">
+        Bỏ khoảng nghỉ &gt; {q.idle_gap_s}s · click = {q.click_rule}
+      </p>
+    </div>
   );
 }
 

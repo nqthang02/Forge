@@ -1,19 +1,22 @@
 // Chi tiết ảnh (FR-F07, UX-08, UX-10): overlay lớn, thanh QC có vạch ngưỡng, khối AI vs nhãn cuối, InfoTip.
 import { useState } from "react";
 import { useParams } from "react-router-dom";
+import * as m from "motion/react-m";
 import { useBatch, useBatchGates, useImage, useOverlaySrc } from "../api/hooks";
 import type { ImageAiFinal, ImageDetail, ImageObject, Risk } from "../api/types";
-import { OpenCvatButton, RiskChip } from "../components/domain";
+import { MissingImage, OpenCvatButton, RiskChip } from "../components/domain";
 import { InfoTip } from "../components/InfoTip";
 import { Page } from "../components/Layout";
+import { Reveal } from "../components/motion";
 import { QueryState } from "../components/StatePanel";
 import { Card, Chip, Meter, Skeleton } from "../components/ui";
 import { RISK_LABEL, reached } from "../labels";
 import { fmtNum } from "../lib/format";
+import { DUR, EASE_OUT } from "../lib/motion";
 
 export function ImageDetailPage() {
   const query = useImage(Number(useParams().imageId));
-  return <QueryState query={query}>{(image) => <ImageView image={image} />}</QueryState>;
+  return <QueryState query={query}>{(image) => <ImageView key={image.id} image={image} />}</QueryState>;
 }
 
 /** Object đáng ngờ nhất lên đầu (P(mask sai) cao, rồi SAM thấp). */
@@ -27,6 +30,7 @@ function ImageView({ image }: { image: ImageDetail }) {
 
   const src = useOverlaySrc(`/images/${image.id}/overlay`);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const objects = [...image.objects].sort(byRisk);
   const shortName = image.file_name.replace(/\.\w+$/, "");
@@ -69,27 +73,34 @@ function ImageView({ image }: { image: ImageDetail }) {
       </Card>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="relative overflow-hidden rounded-xl bg-[#0b0f19]" style={{ aspectRatio: `${image.width} / ${image.height}` }}>
-          {!loaded && <Skeleton className="absolute inset-0 rounded-none" />}
-          <img
+        <div className="relative overflow-hidden rounded-xl bg-toast" style={{ aspectRatio: `${image.width} / ${image.height}` }}>
+          {!loaded && !failed && <Skeleton className="absolute inset-0 rounded-none" />}
+          {failed && <MissingImage />}
+          <m.img
             src={src}
             alt={image.file_name}
+            width={image.width}
+            height={image.height}
             loading="lazy"
             decoding="async"
             onLoad={() => setLoaded(true)}
-            className={`size-full object-contain transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
+            onError={() => setFailed(true)}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: loaded ? 1 : 0 }}
+            transition={{ duration: DUR.slow, ease: EASE_OUT }}
+            className="size-full object-contain"
           />
-          <svg className="pointer-events-none absolute inset-0 size-full" viewBox={`0 0 ${image.width} ${image.height}`} preserveAspectRatio="xMidYMid meet">
+          <svg className="pointer-events-none absolute inset-0 size-full text-white" viewBox={`0 0 ${image.width} ${image.height}`} preserveAspectRatio="xMidYMid meet">
             {objects
               .filter((o) => o.id === hover)
               .map(({ id, bbox: [x, y, w, h] }) => (
-                <rect key={id} x={x} y={y} width={w} height={h} fill="none" stroke="#fff" strokeWidth={4} vectorEffect="non-scaling-stroke" />
+                <rect key={id} x={x} y={y} width={w} height={h} fill="none" stroke="currentColor" strokeWidth={4} vectorEffect="non-scaling-stroke" />
               ))}
           </svg>
         </div>
 
         <div className="flex flex-col gap-5">
-          <section className="flex flex-col rounded-xl border border-line bg-surface p-5">
+          <section className="flex flex-col rounded-[14px] border border-line bg-surface p-5">
             <header className="mb-3 flex items-center">
               <h2 className="flex-1 t-h3">Vật thể</h2>
               <span className="rounded-md bg-surface-2 px-2 py-0.5 t-label text-ink-2">{objects.length}</span>
@@ -102,7 +113,11 @@ function ImageView({ image }: { image: ImageDetail }) {
             <p className="mt-4 t-small text-ink-3">Sửa mask trong CVAT (tab mới, đúng job + frame của ảnh này). Web không chỉnh mask.</p>
           </section>
 
-          {image.ai_vs_final && <AiVsFinalCard risk={image.risk} data={image.ai_vs_final} />}
+          {image.ai_vs_final && (
+            <Reveal>
+              <AiVsFinalCard risk={image.risk} data={image.ai_vs_final} />
+            </Reveal>
+          )}
         </div>
       </div>
     </Page>

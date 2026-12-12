@@ -23,8 +23,8 @@ export const GLOSSARY: Record<string, GlossaryItem> = {
   },
   det: {
     term: "det",
-    label: "Điểm det (YOLO-World)",
-    summary: "Độ tự tin của bộ phát hiện YOLO-World khi tìm thấy bounding box ban đầu.",
+    label: "Điểm det (YOLO26L)",
+    summary: "Độ tự tin của bộ phát hiện YOLO26L khi tìm thấy bounding box ban đầu.",
   },
   sam: {
     term: "SAM",
@@ -84,3 +84,12 @@ export const GLOSSARY: Record<string, GlossaryItem> = {
 };
 
 export type GlossaryKey = keyof typeof GLOSSARY;
+
+/** Nhóm thuật ngữ theo chỗ người dùng gặp chúng trong luồng (trang Hướng dẫn hiện theo nhóm). */
+export const GLOSSARY_GROUPS: { id: string; title: string; hint: string; keys: GlossaryKey[] }[] = [
+  { id: "phan-luong", title: "Phân luồng · Cổng C", hint: "AI chấm ảnh nào cần người xem", keys: ["risk_colors", "qc_score", "p_wrong"] },
+  { id: "diem-object", title: "Điểm của từng object", hint: "Hiện ở trang chi tiết ảnh", keys: ["det", "sam", "box_mask_iou", "recovered"] },
+  { id: "duyet", title: "Duyệt · Cổng D", hint: "Ảnh nào người phải kiểm tra", keys: ["review_sample", "auto_accept"] },
+  { id: "thi-nghiem", title: "Thí nghiệm", hint: "Cách so sánh có AI và không AI", keys: ["pilot_baseline", "halves", "gold_test"] },
+  { id: "chi-so", title: "Chỉ số đánh giá", hint: "Hiện ở trang So sánh", keys: ["miou", "clicks_per_object", "time_saved"] },
+];
