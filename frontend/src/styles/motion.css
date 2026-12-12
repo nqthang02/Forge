@@ -102,3 +102,19 @@
 @keyframes m26DrawerIn { from { transform: translateX(-100%); } to { transform: none; } }
 .drawer-in { animation: m26DrawerIn var(--dur-slow) var(--ease-out) both; }
 @media (prefers-reduced-motion: reduce) { .drawer-in { animation: none; } }
+
+/* Tiến trình tải ảnh lên (CreateBatchPanel): vệt sáng chạy trên phần đã tải + thanh "chưa rõ hết" khi máy chủ đang kiểm tra */
+@keyframes m26Indeterminate { 0% { left: -40%; width: 40%; } 100% { left: 100%; width: 40%; } }
+@keyframes m26Sheen { from { background-position: -120% 0; } to { background-position: 220% 0; } }
+@keyframes m26Bob { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-2px); } }
+.progress-indeterminate { animation: m26Indeterminate 1.1s var(--ease-in-out) infinite; }
+.progress-fill::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--on-brand) 45%, transparent), transparent) no-repeat;
+  background-size: 50% 100%; animation: m26Sheen 1.2s linear infinite;
+}
+.upload-bob { animation: m26Bob 0.9s var(--ease-in-out) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .progress-indeterminate { animation: none; left: 0; width: 100%; opacity: .6; }
+  .progress-fill::after, .upload-bob { animation: none; }
+}

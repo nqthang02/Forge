@@ -23,17 +23,84 @@ export class ApiError extends Error {
 
 export type Method = "GET" | "POST" | "PUT" | "DELETE";
 
+export interface UploadProgress {
+  loaded: number;
+  total: number;
+}
+
 export interface RequestOptions {
   method?: Method;
   json?: unknown;
   form?: FormData;
+  /** Chỉ cho request có `form`: báo số byte đã gửi (dùng XMLHttpRequest vì fetch chưa có tiến trình tải lên). */
+  onUploadProgress?: (p: UploadProgress) => void;
+  /** Hủy request (vd. người dùng bấm Hủy khi đang tải ảnh). */
+  signal?: AbortSignal;
 }
 
 // Nạp bộ giả lập theo nhu cầu: bản build thật không chứa code mock.
 const mockModule = USE_MOCK ? import("../mocks/server") : null;
 
-export async function api<T>(path: string, { method = "GET", json, form }: RequestOptions = {}): Promise<T> {
-  if (mockModule) return (await mockModule).handle<T>(method, path, json ?? form);
+const abortError = () => new ApiError(0, "Đã hủy tải lên");
+
+/** Tổng dung lượng file trong FormData (để giả lập tiến trình ở chế độ mock). */
+function formBytes(form: FormData): number {
+  let n = 0;
+  form.forEach((v) => {
+    if (typeof v !== "string") n += v.size;
+  });
+  return n;
+}
+
+async function mockUpload(form: FormData, onProgress: (p: UploadProgress) => void, signal?: AbortSignal) {
+  const total = Math.max(1, formBytes(form));
+  const steps = 16;
+  for (let i = 1; i <= steps; i++) {
+    if (signal?.aborted) throw abortError();
+    await new Promise((r) => setTimeout(r, 90));
+    onProgress({ loaded: Math.round((total * i) / steps), total });
+  }
+}
+
+function xhrUpload<T>(url: string, method: Method, form: FormData, onProgress: (p: UploadProgress) => void, signal?: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("X-Requested-With", "m26-web");
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress({ loaded: e.loaded, total: e.total });
+    };
+    xhr.onerror = () => reject(new ApiError(0, "Không kết nối được Backend – kiểm tra server rồi thử lại"));
+    xhr.onabort = () => reject(abortError());
+    xhr.onload = () => {
+      let body: unknown = null;
+      try {
+        body = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        body = null;
+      }
+      if (xhr.status === 204) return resolve(undefined as T);
+      if (xhr.status < 200 || xhr.status >= 300) {
+        const detail = (body as { detail?: unknown } | null)?.detail;
+        return reject(new ApiError(xhr.status, typeof detail === "string" ? detail : `Lỗi HTTP ${xhr.status}`));
+      }
+      resolve(body as T);
+    };
+    if (signal) {
+      if (signal.aborted) return reject(abortError());
+      signal.addEventListener("abort", () => xhr.abort(), { once: true });
+    }
+    xhr.send(form);
+  });
+}
+
+export async function api<T>(path: string, { method = "GET", json, form, onUploadProgress, signal }: RequestOptions = {}): Promise<T> {
+  if (mockModule) {
+    if (form && onUploadProgress) await mockUpload(form, onUploadProgress, signal);
+    return (await mockModule).handle<T>(method, path, json ?? form);
+  }
+  if (form && onUploadProgress) return xhrUpload<T>(API_URL + path, method, form, onUploadProgress, signal);
 
   const headers: Record<string, string> = {};
   if (method !== "GET") headers["X-Requested-With"] = "m26-web";
@@ -46,8 +113,10 @@ export async function api<T>(path: string, { method = "GET", json, form }: Reque
       credentials: "include",
       headers,
       body: form ?? (json === undefined ? undefined : JSON.stringify(json)),
+      signal,
     });
   } catch {
+    if (signal?.aborted) throw abortError();
     throw new ApiError(0, "Không kết nối được Backend – kiểm tra server rồi thử lại");
   }
 

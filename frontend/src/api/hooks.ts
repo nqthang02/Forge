@@ -1,7 +1,7 @@
 // Hook TanStack Query cho mọi endpoint. Trang chỉ dùng các hook này, không gọi api() trực tiếp.
 import { useEffect } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { API_URL, api, ApiError, USE_MOCK } from "./client";
+import { API_URL, api, ApiError, USE_MOCK, type UploadProgress } from "./client";
 import type {
   BatchCreate,
   BatchDetail,
@@ -179,13 +179,21 @@ function useRefreshBatch() {
     ]);
 }
 
+export interface UploadRequest {
+  form: FormData;
+  onUploadProgress?: (p: UploadProgress) => void;
+  signal?: AbortSignal;
+}
+
 export function useCreateBatch() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: BatchCreate | FormData) =>
+    mutationFn: (body: BatchCreate | FormData | UploadRequest) =>
       body instanceof FormData
         ? api<BatchDetail>("/batches/upload", { method: "POST", form: body })
-        : api<BatchDetail>("/batches", { method: "POST", json: body }),
+        : "form" in body
+          ? api<BatchDetail>("/batches/upload", { method: "POST", form: body.form, onUploadProgress: body.onUploadProgress, signal: body.signal })
+          : api<BatchDetail>("/batches", { method: "POST", json: body }),
     onSuccess: (batch) => {
       qc.setQueryData(keys.batch(batch.id), batch);
       void qc.invalidateQueries({ queryKey: keys.batches });
