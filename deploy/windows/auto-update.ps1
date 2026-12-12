@@ -94,8 +94,11 @@ function Stop-Backend {
     if (Test-Path $PidFile) {
         $procId = (Get-Content $PidFile -Raw).Trim()
         if ($procId) {
-            # /T: dừng cả tiến trình con (uvicorn worker). Bỏ qua lỗi nếu đã tắt.
-            & taskkill.exe /PID $procId /T /F 2>&1 | Out-Null
+            # /T: dừng cả tiến trình con (uvicorn worker). Bỏ qua lỗi nếu đã tắt: PS 5.1 coi stderr của
+            # taskkill ("process not found") là lỗi dừng script khi ErrorActionPreference=Stop → tạm hạ xuống.
+            $prev = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            try { & taskkill.exe /PID $procId /T /F 2>&1 | Out-Null } finally { $ErrorActionPreference = $prev }
             Log "Đã dừng backend (PID $procId)."
         }
         Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
@@ -121,14 +124,17 @@ function Start-Backend {
     # Backend mới chưa chạy batch nào: dọn đánh dấu cũ (vd. sót lại khi máy tắt đột ngột).
     New-Item -ItemType Directory -Force -Path $RunningDir | Out-Null
     Get-ChildItem -Path $RunningDir -Filter '*.running' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-    $env:M26_RUNNING_DIR = $RunningDir   # tiến trình uvicorn kế thừa biến này
-    $p = Start-Process -FilePath $Python `
-        -ArgumentList @('-m', 'uvicorn', 'app.main:app', '--host', $BackendHost, '--port', "$BackendPort") `
-        -WorkingDirectory (Join-Path $RepoDir 'backend') `
-        -RedirectStandardOutput $BackendLog -RedirectStandardError $BackendErr `
-        -WindowStyle Hidden -PassThru
-    Set-Content -Path $PidFile -Value $p.Id
-    Log "Đã chạy backend (PID $($p.Id)), chờ $HealthUrl ..."
+    # Tạo tiến trình qua WMI (Win32_Process.Create), KHÔNG dùng Start-Process: Task Scheduler gom tiến trình con
+    # của tác vụ vào 1 job và tắt hết khi tác vụ kết thúc → uvicorn chết ~1 phút sau mỗi lần cập nhật.
+    # Tiến trình do WMI tạo nằm ngoài job đó nên sống tiếp. cmd /c để đặt M26_RUNNING_DIR + ghi log.
+    $cmdLine = "cmd.exe /c set ""M26_RUNNING_DIR=$RunningDir"" && ""$Python"" -m uvicorn app.main:app " +
+               "--host $BackendHost --port $BackendPort > ""$BackendLog"" 2> ""$BackendErr"""
+    $si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
+    $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+        CommandLine = $cmdLine; CurrentDirectory = (Join-Path $RepoDir 'backend'); ProcessStartupInformation = $si }
+    if ($r.ReturnValue -ne 0) { throw "Không chạy được backend (Win32_Process.Create trả $($r.ReturnValue))" }
+    Set-Content -Path $PidFile -Value $r.ProcessId   # PID của cmd.exe; taskkill /T dừng luôn uvicorn bên dưới
+    Log "Đã chạy backend (PID $($r.ProcessId)), chờ $HealthUrl ..."
     return (Wait-Health)
 }
 
