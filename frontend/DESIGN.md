@@ -4,6 +4,9 @@
 > nhấn xanh → tím. Tên biến CSS giữ nguyên, nên mọi component cũ tự đổi theo. File này là nguồn quy chuẩn duy nhất;
 > `frontend/design/mercury.json` chỉ còn giá trị tham khảo lịch sử.
 
+> **Tên hiển thị sản phẩm: "LabelForge"** (đổi từ "Labelpilot" ngày 2026-12-12) – dùng ở `<title>`, sidebar, breadcrumb gốc, nhãn mascot.
+> Các dấu `[Labelpilot]` trong chú thích mã vendored là ghi chú lịch sử, không hiển thị cho người dùng.
+
 ## 0. Phân tích trang tham khảo (Vision UI Dashboard – Creative Tim)
 
 Chỉ lấy **ngôn ngữ thị giác**, không lấy thương hiệu, hình ảnh hay nội dung của họ.
@@ -160,7 +163,7 @@ Thang Tailwind bội số 4px như cũ: `gap-1`(4) · `2`(8) · `3`(12) · `4`(1
 | Thành phần | Quy chuẩn |
 |---|---|
 | **AppLayout** | Không còn "tấm" trắng: nội dung nằm thẳng trên `--bg-image`. Sidebar nổi (`p-3`, `glass-strong`, `rounded-2xl`, rộng 248px). < LG: ngăn kéo `glass-strong`. |
-| **Sidebar** | Logo `bg-brand` + chữ `text-gradient` in hoa; `divider-glow`; mục nav: ô icon 30px (`rounded-md`) – đang chọn `bg-brand shadow-accent`, chưa chọn `bg-surface-2 text-accent`; nền mục chọn trượt bằng `layoutId` (`bg-surface-2/80` + viền). Cuối: `HelpCard` → thẻ CVAT → chọn Sáng/Tối. |
+| **Sidebar** | Logo `bg-brand` + tên sản phẩm **LABELFORGE** (`text-gradient`, in hoa); `divider-glow`; mục nav: ô icon 30px (`rounded-md`) – đang chọn `bg-brand shadow-accent`, chưa chọn `bg-surface-2 text-accent`; nền mục chọn trượt bằng `layoutId` (`bg-surface-2/80` + viền). Cuối: `HelpCard` → thẻ CVAT → chọn Sáng/Tối. |
 | **TopBar (`Page`)** | Trong suốt khi ở đầu trang; cuộn > 4px thì thành `glass` nổi (`lg:mx-3 lg:mt-3 rounded-2xl`). Avatar `bg-brand`. |
 | **Tiêu đề trang** | `t-display text-gradient` + nút `?` kính. |
 | **Button** | `primary`: `bg-brand shadow-accent`, hover `brightness-110 shadow-glow`; `secondary`: `bg-surface/70` + `border-line-strong` + blur, hover viền `accent/60`; `ghost`: chữ `ink-2`. Bo `rounded-lg`, `font-semibold`. Active `scale-[0.98]`, focus ring chuẩn. |

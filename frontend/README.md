@@ -1,4 +1,4 @@
-# Frontend – Labelpilot (web demo M26)
+# Frontend – LabelForge (web demo M26)
 
 Phụ trách: **Frontend**. Chỉ sửa trong thư mục này.
 
