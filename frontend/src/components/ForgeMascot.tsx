@@ -11,7 +11,7 @@ export function ForgeMascot({ size = 96, className = "" }: { size?: number; clas
       directions={DIRECTIONS}
       reactions={REACTIONS}
       size={size}
-      label="mascot Labelpilot"
+      label="mascot LabelForge"
       className={`rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${className}`}
     />
   );

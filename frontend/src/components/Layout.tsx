@@ -141,7 +141,7 @@ function Sidebar({ className = "", onNavigate }: { className?: string; onNavigat
       >
         <Mark />
         <span className="flex flex-col">
-          <span className="t-h3 font-bold leading-5 tracking-wide text-gradient">LABELPILOT</span>
+          <span className="t-h3 font-bold leading-5 tracking-wide text-gradient">LABELFORGE</span>
           <span className="t-small text-ink-3">SAM2 · BDD100K</span>
         </span>
       </Link>
@@ -316,7 +316,7 @@ export function Page({ crumbs, title, subtitle, actions, helpAnchor, children }:
       >
         <MenuButton />
         <nav className="flex min-w-0 flex-1 items-center gap-2 t-small text-ink-2" aria-label="Breadcrumb">
-          {[{ label: "Labelpilot", to: "/" }, ...crumbs].map((c, i, all) => (
+          {[{ label: "LabelForge", to: "/" }, ...crumbs].map((c, i, all) => (
             <Fragment key={i}>
               {i > 0 && <span className={`text-ink-3 ${i < all.length - 1 ? "max-sm:hidden" : ""}`}>/</span>}
               {i === all.length - 1 || !c.to ? (
