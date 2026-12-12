@@ -15,6 +15,8 @@ const REQUIRED_PAIRS = [
   ["yellow-ink", "yellow-soft"],
   ["green-ink", "green-soft"],
   ["accent-ink", "accent-soft"],
+  ["on-brand", "brand-1"],
+  ["on-brand", "brand-2"],
 ];
 
 const MIN_RATIO = 4.5;

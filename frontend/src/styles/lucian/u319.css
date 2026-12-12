@@ -1,0 +1,6 @@
+/* Lucian UX/UI Prompt #319 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#319 */
+/* Cursor-following aurora background – [Forge] làm nền cho thẻ "Cần trợ giúp?" ở sidebar và thẻ chào ở Tổng quan:
+ * khung co giãn theo chỗ chứa (bỏ kích thước cố định 340px), bỏ bảng chọn palette và chữ mẫu; canvas + hạt film giữ nguyên. */
+.u319 { position: relative; overflow: hidden; isolation: isolate; background: var(--bg); color: var(--ink); }
+.u319 > canvas { position: absolute; inset: -8%; width: 116%; height: 116%; filter: blur(18px) saturate(1.15); z-index: -2; }
+.u319-gr { position: absolute; inset: 0; opacity: .16; mix-blend-mode: overlay; pointer-events: none; z-index: -1; }

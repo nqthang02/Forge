@@ -11,6 +11,7 @@ from PIL import Image
 
 from app.config import get_settings
 from app.errors import Invalid, TooLarge
+from app.services import storage
 
 MAX_FILE = 15 * 1024 * 1024
 MAX_FILES = 200
@@ -51,4 +52,5 @@ def save_uploads(user_id: int, files: list[tuple[str, bytes]]) -> Path:
     d.mkdir(parents=True)
     for name, (_, data) in zip(names, files):
         (d / name).write_bytes(data)
+        storage.keep(d / name)  # M26_STORAGE=s3 → đẩy lên cloud, máy khác dùng chung DB vẫn thấy ảnh
     return d

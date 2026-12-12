@@ -136,7 +136,7 @@ function Kpi(props: {
   const d = props.digits ?? 1;
   const good = props.change != null && (props.better === "lower" ? props.change <= 0 : props.change >= 0);
   return (
-    <section className="rounded-xl border border-line bg-surface px-5 py-4">
+    <section className="glass rounded-2xl px-5 py-4">
       <p className="flex items-center gap-1.5 t-label text-ink-2">
         {props.title} <InfoTip term={props.term} />
       </p>

@@ -39,7 +39,7 @@ export function ModelsPage() {
       <QueryState query={models}>
         {(list) => (
           <Reveal>
-            <div className="overflow-hidden rounded-xl border border-line bg-surface">
+            <div className="glass overflow-hidden rounded-2xl">
               <table className="w-full">
                 <thead className="border-b border-line bg-sunken text-left t-caption text-ink-3">
                   <tr>

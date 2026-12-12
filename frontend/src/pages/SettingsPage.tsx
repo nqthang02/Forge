@@ -36,7 +36,7 @@ function CvatCard({ cvat }: { cvat: CvatStatus }) {
   return (
     <Card title="Kết nối CVAT">
       {cvat.connected && (
-        <div className={`mb-4 flex items-start gap-2.5 rounded-[10px] px-3.5 py-3 ${ok ? "bg-green-soft text-green-ink" : "bg-red-soft text-red-ink"}`}>
+        <div className={`mb-4 flex items-start gap-2.5 rounded-md px-3.5 py-3 ${ok ? "bg-green-soft text-green-ink" : "bg-red-soft text-red-ink"}`}>
           <span className={`mt-1.5 size-2 rounded-full ${ok ? "bg-green" : "bg-red"}`} />
           <div>
             <p className="t-label">{ok ? "Đã kết nối" : "Token bị CVAT từ chối (hết hạn / thu hồi) – nối lại"}</p>

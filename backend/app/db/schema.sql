@@ -182,3 +182,6 @@ ALTER TABLE images ADD COLUMN IF NOT EXISTS miou_final real NULL;
 ALTER TABLE images ADD COLUMN IF NOT EXISTS objects_final int NULL;
 -- 4.2: server CVAT của batch (url, version, sam2, checked_at, version_first) – báo cáo gộp so hai batch
 ALTER TABLE batches ADD COLUMN IF NOT EXISTS cvat_server jsonb NULL;
+
+-- 12/12: lưu ảnh lên cloud (M26_STORAGE=s3, services/blob.py). Dung lượng file ảnh để tính hạn mức mỗi tài khoản.
+ALTER TABLE images ADD COLUMN IF NOT EXISTS bytes bigint NULL;

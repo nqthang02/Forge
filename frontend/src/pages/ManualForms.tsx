@@ -8,7 +8,7 @@ import { Button, inputClass } from "../components/ui";
 import { KIND_LABEL } from "../labels";
 import { DUR, EASE_OUT } from "../lib/motion";
 
-const box = "mt-5 flex flex-col gap-3 rounded-[10px] border border-dashed border-line-strong bg-sunken p-4";
+const box = "mt-5 flex flex-col gap-3 rounded-md border border-dashed border-line-strong bg-sunken p-4";
 
 export function ManualTasksForm({ batch, kinds }: { batch: BatchDetail; kinds: Kind[] }) {
   const save = useManualTasks(batch.id);

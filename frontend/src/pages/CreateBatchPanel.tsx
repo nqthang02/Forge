@@ -117,7 +117,7 @@ export function CreateBatchPanel({ onClose }: { onClose: () => void }) {
             )}
 
             {source === "upload" && (
-              <label className="flex cursor-pointer items-center gap-3 rounded-[10px] border-[1.5px] border-dashed border-accent bg-accent-soft px-3.5 py-3">
+              <label className="flex cursor-pointer items-center gap-3 rounded-md border-[1.5px] border-dashed border-accent bg-accent-soft px-3.5 py-3">
                 <span className="grid size-9 place-items-center rounded-lg bg-surface text-accent">
                   <Icon name="upload" />
                 </span>
@@ -141,7 +141,7 @@ export function CreateBatchPanel({ onClose }: { onClose: () => void }) {
               </Field>
             )}
 
-            <div className="flex flex-col gap-2.5 rounded-[10px] border border-line bg-sunken p-3">
+            <div className="flex flex-col gap-2.5 rounded-md border border-line bg-sunken p-3">
               <label className="flex items-center gap-2 t-label">
                 <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={baseline} onChange={(e) => setBaseline(e.target.checked)} />
                 Batch thí nghiệm (có Baseline)
@@ -192,7 +192,7 @@ function CreatedResult({ batch, onAgain }: { batch: BatchDetail; onAgain: () => 
   const total = batch.image_count + batch.invalid_count;
   return (
     <Card className="w-[420px] shrink-0" title={`Đã tạo ${batch.name}`}>
-      <div className="flex flex-col gap-3 rounded-[10px] border border-line bg-sunken p-3">
+      <div className="flex flex-col gap-3 rounded-md border border-line bg-sunken p-3">
         <div className="flex items-center justify-between">
           <span className="t-label">Kiểm tra ảnh</span>
           <span className="t-small text-ink-2">

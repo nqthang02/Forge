@@ -1,0 +1,17 @@
+/* Lucian UX/UI Prompt #228 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#228 */
+/* Cursor-lit glowing card borders – [Forge] thay vì lưới 4 thẻ mẫu, gắn lên mọi thẻ kính có class .u228-glow.
+ * Giữ nguyên hình (viền 1.5px, quầng 160px ở viền, 220px bên trong, độ mạnh 1 / .5 / .14) và nhịp mờ dần;
+ * màu tím/xanh gốc → --brand-2 / --accent (theo theme). Biến --cx/--cy/--o do hook useGlow (GlowGroup.tsx) đặt. */
+.u228-glow { position: relative; isolation: isolate; --cx: -500px; --cy: -500px; --o: 0; }
+.u228-glow::before {
+  content: ""; position: absolute; inset: -1px; z-index: 2; pointer-events: none; border-radius: inherit; padding: 1.5px;
+  background: radial-gradient(160px circle at var(--cx) var(--cy),
+    color-mix(in srgb, var(--brand-2) calc(var(--o) * 100%), transparent),
+    color-mix(in srgb, var(--accent) calc(var(--o) * 50%), transparent) 40%, transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.u228-glow::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(220px circle at var(--cx) var(--cy), color-mix(in srgb, var(--brand-2) calc(var(--o) * 14%), transparent), transparent 60%);
+}

@@ -13,6 +13,8 @@ import { Icon, type IconName } from "../components/Icon";
 import { InfoTip } from "../components/InfoTip";
 import { RiskMix, StatusChip } from "../components/domain";
 import { Page } from "../components/Layout";
+import { GlowGroup } from "../components/lucian/GlowGroup";
+import { Aurora } from "../components/lucian/Aurora";
 import { InlineAlerts } from "../components/lucian/InlineAlerts";
 import { CountUp } from "../components/motion";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
@@ -61,6 +63,7 @@ export function OverviewPage() {
         </>
       }
     >
+      <WelcomeCard batches={batches} />
       <QueryState query={query} className="grid grid-cols-12 gap-6 [&>*]:min-w-0">
         {(list) =>
           list.length === 0 ? (
@@ -92,6 +95,40 @@ export function OverviewPage() {
   );
 }
 
+// ---------------------------------------------------------------- B1 thẻ chào (nền cực quang – Lucian UX/UI Prompt #319)
+function WelcomeCard({ batches }: { batches: BatchSummary[] }) {
+  const me = useMe().data;
+  const name = me?.display_name || me?.email?.split("@")[0];
+  const load = reviewLoad(batches);
+  const waiting = batches.filter((b) => b.status === "results_pulled").length;
+  const hour = new Date().getHours();
+  const hello = hour < 11 ? "Chào buổi sáng" : hour < 18 ? "Chào buổi chiều" : "Chào buổi tối";
+  return (
+    <Aurora className="anim-fade-up glass rounded-2xl">
+      {/* Lớp phủ trái → phải giữ chữ luôn đọc rõ trên các quầng sáng */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-linear-to-r from-bg/90 via-bg/60 to-bg/10" />
+      <div className="relative flex flex-wrap items-end gap-5 px-6 py-6 sm:px-8 sm:py-7">
+        <div className="flex min-w-0 flex-1 basis-[22rem] flex-col gap-1.5">
+          <p className="t-small font-medium text-ink-2">{hello},</p>
+          <h2 className="t-display [overflow-wrap:anywhere]">{name ?? "Chào mừng trở lại"}</h2>
+          <p className="max-w-[60ch] t-body text-ink-2">
+            {batches.length === 0
+              ? "Bắt đầu bằng một batch ảnh – AI sẽ gợi ý mask và tự phân luồng Đỏ / Vàng / Xanh."
+              : load.routed > 0
+                ? `AI đã phân luồng ${fmtInt(load.routed)} ảnh; người chỉ cần xem ${fmtInt(load.review)} ảnh.${waiting ? ` Còn ${waiting} batch chờ đo chỉ số.` : ""}`
+                : `Bạn có ${batches.length} batch. Chạy AI để bắt đầu phân luồng ảnh.`}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink icon="arrow-right" to={waiting ? "/batches" : "/review"}>
+            {waiting ? "Xem batch chờ đo" : "Mở Cổng C"}
+          </ButtonLink>
+        </div>
+      </div>
+    </Aurora>
+  );
+}
+
 // ---------------------------------------------------------------- B2 khối lượng ảnh theo ngày
 const RANGES = [7, 14, 30] as const;
 
@@ -103,7 +140,7 @@ function VolumeCard({ batches }: { batches: BatchSummary[] }) {
   const review = points.reduce((s, p) => s + p.review, 0);
   const series = [
     { key: "review", label: "Người phải xem", color: "var(--accent)", values: points.map((p) => p.review) },
-    { key: "auto", label: "AI tự nhận", color: "var(--ink-3)", values: points.map((p) => p.auto) },
+    { key: "auto", label: "AI tự nhận", color: "var(--brand-3)", values: points.map((p) => p.auto) },
   ];
   const csv = () => {
     const rows = [["ngay", "nguoi_xem", "ai_tu_nhan", "so_batch"], ...points.map((p) => [p.day, p.review, p.auto, p.batches])];
@@ -306,7 +343,7 @@ interface KpiProps {
 
 function KpiCard({ label, icon, value, format, unit, spark, sparkLabel, color, change, foot, empty }: KpiProps) {
   return (
-    <section className="card-hover flex min-w-0 flex-col gap-2 rounded-[14px] border border-line bg-surface px-4 pb-3.5 pt-4">
+    <section className="u228-glow glass card-hover flex min-w-0 flex-col gap-2 rounded-2xl px-4 pb-3.5 pt-4">
       <div className="flex items-start gap-3">
         <p className="min-w-0 flex-1 t-small text-ink-2">{label}</p>
         <span className="grid size-8 shrink-0 place-items-center rounded-lg" style={{ background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}>
@@ -380,7 +417,7 @@ function KpiGrid({ batches, compare, measuredName, measuredId }: { batches: Batc
   const timeSavedChange = lastTwo((p) => p.time_saved_pct);
 
   return (
-    <div className="col-span-12 grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-7 xl:col-span-8 xl:grid-cols-3">
+    <GlowGroup className="col-span-12 grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-7 xl:col-span-8 xl:grid-cols-3">
       <KpiCard
         label="Batch"
         icon="box"
@@ -465,7 +502,7 @@ function KpiGrid({ batches, compare, measuredName, measuredId }: { batches: Batc
         foot={compare ? source : undefined}
         empty={empty}
       />
-    </div>
+    </GlowGroup>
   );
 }
 

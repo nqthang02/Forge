@@ -450,3 +450,21 @@ class GatesOut(BaseModel):
     batch_id: int
     batch_status: Status
     gates: GatesMap
+
+
+# ---------------------------------------------------------------- 12/12: Ảnh của tôi (lưu ảnh cloud)
+class StorageBatch(BaseModel):
+    id: int
+    name: str
+    status: Status
+    created_at: UtcDatetime
+    image_count: int
+    bytes: int
+    cover_url: str | None = None
+
+
+class StorageOut(BaseModel):
+    storage: Literal["local", "s3"]
+    used_bytes: int
+    quota_bytes: int  # 0 = không giới hạn
+    batches: list[StorageBatch]

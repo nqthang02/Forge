@@ -1,11 +1,15 @@
 """Đường dẫn và file trong data/ (SRS 6.2, 9.2). Mọi đường dẫn tính từ Settings.data_dir."""
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from m26pipeline import config as pcfg
 from app.config import get_settings
 from app.errors import Invalid, NotFound
+from app.services import blob
+
+log = logging.getLogger("m26.storage")
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png"}
 
@@ -92,6 +96,26 @@ def from_db(value: str | None) -> Path | None:
         return None
     p = Path(value)
     return p if p.is_absolute() else data_dir() / p
+
+
+def fetch(value: str | Path | None) -> Path | None:
+    """Như from_db, nhưng máy này thiếu file mà đang lưu cloud (M26_STORAGE=s3) → tải từ bucket về data/.
+    Trả đường dẫn local (có thể chưa tồn tại nếu cloud cũng không có – nơi gọi tự kiểm is_file)."""
+    p = from_db(str(value) if value is not None else None)
+    if p is None or p.is_file() or not blob.enabled():
+        return p
+    key = blob.key_of(p)
+    if key is not None:
+        try:
+            blob.download(key, p)
+        except Exception as e:  # noqa: BLE001 – lỗi mạng: coi như thiếu file, nơi gọi báo lỗi rõ ràng
+            log.warning("Không tải được %s từ cloud: %s", key, type(e).__name__)
+    return p
+
+
+def keep(path: str | Path) -> None:
+    """File vừa ghi cần giữ lâu dài → đẩy lên cloud (M26_STORAGE=s3; local thì không làm gì)."""
+    blob.push(path)
 
 
 def overlay_path(batch_id: int, file_name: str) -> Path:

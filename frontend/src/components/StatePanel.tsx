@@ -6,7 +6,7 @@ import { DUR, EASE_OUT } from "../lib/motion";
 import { Icon } from "./Icon";
 import { Button } from "./ui";
 
-const box = "flex flex-col items-center justify-center gap-1 rounded-[14px] border border-dashed border-line-strong bg-sunken px-6 py-12 text-center";
+const box = "flex flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-line-strong bg-sunken/60 backdrop-blur-sm px-6 py-12 text-center";
 
 export function LoadingPanel({ text = "Đang tải dữ liệu…" }: { text?: string }) {
   return (

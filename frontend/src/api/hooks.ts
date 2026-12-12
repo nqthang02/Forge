@@ -25,6 +25,7 @@ import type {
   Risk,
   Status,
   StatusOut,
+  StorageOverview,
   UploadOut,
   User,
 } from "./types";
@@ -44,6 +45,7 @@ export const keys = {
   perImage: (id: number) => ["per-image", id] as const,
   experiment: (name: string) => ["experiment", name] as const,
   models: ["models"] as const,
+  storage: ["me-storage"] as const,
 };
 
 // ---------------- Tài khoản + CVAT ----------------
@@ -187,6 +189,25 @@ export function useCreateBatch() {
     onSuccess: (batch) => {
       qc.setQueryData(keys.batch(batch.id), batch);
       void qc.invalidateQueries({ queryKey: keys.batches });
+    },
+  });
+}
+
+// ---------------- Ảnh của tôi ----------------
+
+export const useStorage = () =>
+  useQuery({ queryKey: keys.storage, queryFn: () => api<StorageOverview>("/me/storage") });
+
+/** Xóa batch của mình: DB + file trên máy chạy Backend + trên cloud. Không xóa task trên CVAT. */
+export function useDeleteBatch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api<void>(`/batches/${id}`, { method: "DELETE" }),
+    onSuccess: (_, id) => {
+      qc.removeQueries({ queryKey: keys.batch(id) });
+      void qc.invalidateQueries({ queryKey: keys.storage });
+      void qc.invalidateQueries({ queryKey: keys.batches });
+      void qc.invalidateQueries({ queryKey: keys.history });
     },
   });
 }

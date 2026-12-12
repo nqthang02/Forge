@@ -103,7 +103,7 @@ function CompareTabs({ data, batchId }: { data: Compare; batchId: number }) {
 
 function NoReportPanel({ batchId }: { batchId: number }) {
   return (
-    <section className="rounded-xl border border-line bg-surface px-5 py-4">
+    <section className="glass rounded-2xl px-5 py-4">
       <p className="t-h3">Chưa có báo cáo gộp</p>
       <p className="mt-1 t-body text-ink-2">
         Một batch thí nghiệm chỉ có một người làm Baseline trên một nửa ảnh và Pilot trên nửa còn lại, nên chưa tách được

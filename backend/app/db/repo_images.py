@@ -10,12 +10,12 @@ from app.errors import NotFound
 
 
 def insert_many(conn, batch_id: int, rows: list[dict]) -> None:
-    """rows: {file_name, path, valid, invalid_reason, half}."""
+    """rows: {file_name, path, valid, invalid_reason, half, bytes}."""
     with conn.cursor() as cur:
         cur.executemany(
-            """insert into images (batch_id, file_name, path, valid, invalid_reason, half)
-               values (%s, %s, %s, %s, %s, %s)""",
-            [(batch_id, r["file_name"], r["path"], r["valid"], r.get("invalid_reason"), r.get("half"))
+            """insert into images (batch_id, file_name, path, valid, invalid_reason, half, bytes)
+               values (%s, %s, %s, %s, %s, %s, %s)""",
+            [(batch_id, r["file_name"], r["path"], r["valid"], r.get("invalid_reason"), r.get("half"), r.get("bytes"))
              for r in rows],
         )
 

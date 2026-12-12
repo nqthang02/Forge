@@ -15,6 +15,7 @@ const ImageDetailPage = lazy(() => import("./pages/ImageDetailPage").then((m) =>
 const ComparePage = lazy(() => import("./pages/ComparePage").then((m) => ({ default: m.ComparePage })));
 const ModelsPage = lazy(() => import("./pages/ModelsPage").then((m) => ({ default: m.ModelsPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const MyImagesPage = lazy(() => import("./pages/MyImagesPage").then((m) => ({ default: m.MyImagesPage })));
 const GuidePage = lazy(() => import("./pages/GuidePage").then((m) => ({ default: m.GuidePage })));
 
 function RequireAuth() {
@@ -47,6 +48,7 @@ export function App() {
             <Route index element={<OverviewPage />} />
             <Route path="batches" element={<BatchesPage />} />
             <Route path="batches/:id" element={<BatchDetailPage />} />
+            <Route path="my-images" element={<MyImagesPage />} />
             <Route path="review" element={<ReviewPage />} />
             <Route path="review/images/:imageId" element={<ImageDetailPage />} />
             <Route path="compare" element={<ComparePage />} />

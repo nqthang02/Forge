@@ -327,7 +327,7 @@ function ValidationCard({ batch }: { batch: BatchDetail }) {
   const invalid = useInvalidImages(batch.id, batch.invalid_count > 0);
   return (
     <Card title="Kiểm tra ảnh (Cổng A)">
-      <div className="grid grid-cols-2 overflow-hidden rounded-[10px] border border-line bg-sunken">
+      <div className="grid grid-cols-2 overflow-hidden rounded-md border border-line bg-sunken">
         <div className="border-r border-line px-4 py-3">
           <p className="t-small text-ink-2">Hợp lệ</p>
           <p className="t-stat text-green-ink">{fmtInt(batch.image_count)}</p>
@@ -376,7 +376,7 @@ function CvatTasksCard({ batch }: { batch: BatchDetail }) {
       }
     >
       {tasks.length === 0 ? (
-        <p className="rounded-[10px] bg-sunken px-4 py-6 text-center t-small text-ink-3">
+        <p className="rounded-md bg-sunken px-4 py-6 text-center t-small text-ink-3">
           Chưa có task. Sau khi AI xong, bấm "Đẩy lên CVAT" để tạo project “{batch.name}” chứa {requiredKinds(batch).length || "các"} task trong tài khoản CVAT của bạn.
         </p>
       ) : (

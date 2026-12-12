@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, File, Form, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Response, UploadFile
 
 from app.auth import CurrentUser
 from app.db import repo_batches, repo_images, repo_metrics
@@ -12,7 +12,7 @@ from app.errors import Invalid, TooLarge
 from app.schemas import (
     BatchCreate, BatchDetail, BatchSummary, GatesOut, ImagePage, InvalidImage, PreflightOut, StatusOut,
 )
-from app.services import batches, cvat_flow, gates, measure, measure_quality, runner, states, uploads
+from app.services import batches, cvat_flow, gates, library, measure, measure_quality, runner, states, uploads
 
 router = APIRouter(prefix="/batches", tags=["batches"])
 
@@ -41,6 +41,7 @@ def create_from_upload(
         if len(raw) > uploads.MAX_FILE:
             raise TooLarge(f"Ảnh {f.filename} quá 15 MB")
         data.append((f.filename or "", raw))
+    library.check_quota(conn, user["id"], sum(len(raw) for _, raw in data))
     folder = uploads.save_uploads(user["id"], data)
     body = BatchCreate(name=name, image_dir=str(folder), baseline=baseline, baseline_half=baseline_half)
     batch_id = batches.create_batch(conn, body, user["id"])
@@ -56,6 +57,13 @@ def list_batches(user: CurrentUser, conn: Conn):
 def detail(batch_id: int, user: CurrentUser, conn: Conn):
     cvat_flow.refresh_jobs(conn, repo_batches.get_owned(conn, batch_id, user["id"]), user["id"])
     return repo_batches.get_detail(conn, batch_id, user["id"])
+
+
+@router.delete("/{batch_id}", status_code=204)
+def delete(batch_id: int, user: CurrentUser, conn: Conn):
+    """Xóa batch của mình: DB + file trong data/ + trên cloud (ảnh tải lên, overlay, COCO, export CVAT)."""
+    library.delete_batch(conn, repo_batches.get_owned(conn, batch_id, user["id"], for_update=True))
+    return Response(status_code=204)
 
 
 @router.get("/{batch_id}/invalid", response_model=list[InvalidImage])
