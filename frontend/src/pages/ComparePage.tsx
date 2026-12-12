@@ -20,7 +20,7 @@ export function ComparePage() {
   const { query, eligible, selected, select } = useSelectedBatch("measured");
   const compare = useCompare(selected?.id);
   return (
-    <QueryState query={query} skeleton={<SkeletonPage />}>
+    <QueryState query={query} skeleton={<SkeletonPage />} errorCrumbs={[{ label: "So sánh" }]}>
       {() =>
         !selected ? (
           <Page crumbs={[{ label: "So sánh" }]} title="Baseline vs Pilot">

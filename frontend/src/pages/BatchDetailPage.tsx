@@ -21,7 +21,7 @@ import { ManualTasksForm } from "./ManualForms";
 export function BatchDetailPage() {
   const id = Number(useParams().id);
   const query = useBatch(id);
-  return <QueryState query={query} skeleton={<SkeletonPage />}>{(batch) => <BatchDetailView batch={batch} />}</QueryState>;
+  return <QueryState query={query} skeleton={<SkeletonPage />} errorCrumbs={[{ label: "Batch", to: "/batches" }, { label: "Chi tiết batch" }]}>{(batch) => <BatchDetailView batch={batch} />}</QueryState>;
 }
 
 const ACTION: Partial<Record<BatchDetail["status"], { action: BatchAction; label: string; icon: IconName; done: string }>> = {

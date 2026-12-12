@@ -23,7 +23,7 @@ export function ReviewPage() {
   const { query, eligible, selected, select } = useSelectedBatch("ai_done");
   const batch = useBatch(selected?.id);
   return (
-    <QueryState query={query} skeleton={<SkeletonPage />}>
+    <QueryState query={query} skeleton={<SkeletonPage />} errorCrumbs={[{ label: "Phân loại (Cổng C)" }]}>
       {() =>
         !selected ? (
           <Page crumbs={[{ label: "Phân loại (Cổng C)" }]} title="Phân loại (Cổng C)" helpAnchor="cong-c">
@@ -158,6 +158,7 @@ function ReviewBoard({ batch }: { batch: BatchDetail }) {
                           key={img.id}
                           image={img}
                           inCvat={reached(batch.status, "in_cvat")}
+                          context={`tab=${tab}${batch.status === "measured" && onlyChanged ? "&changed=1" : ""}`}
                           redBelow={redBelow}
                           greenFrom={greenFrom}
                         />
@@ -198,12 +199,15 @@ function TabCard({ active, tone, title, count, share, onClick }: { active: boole
 function ImageTile({
   image,
   inCvat,
+  context,
   redBelow,
   greenFrom,
   style,
 }: {
   image: ImageItem;
   inCvat: boolean;
+  /** Nhóm đang xem (tab + lọc) để Chi tiết ảnh có nút ‹ › trong đúng nhóm này. */
+  context?: string;
   redBelow?: number;
   greenFrom?: number;
   style?: CSSProperties;
@@ -213,7 +217,7 @@ function ImageTile({
   const [failed, setFailed] = useState(false);
   return (
     <article style={style} className="anim-fade-up card-hover glass group overflow-hidden rounded-2xl">
-      <Link to={`/review/images/${image.id}`} className="block">
+      <Link to={`/review/images/${image.id}${context ? `?${context}` : ""}`} className="block">
         <div className="relative aspect-video overflow-hidden bg-toast">
           {!loaded && !failed && <Skeleton className="absolute inset-0 rounded-none" />}
           {failed && <MissingImage compact />}

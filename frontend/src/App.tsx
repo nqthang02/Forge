@@ -1,10 +1,10 @@
 // Định tuyến + chặn trang khi chưa đăng nhập (401 → /login?next=…) + Lazy Loading các trang.
 import { Suspense, lazy } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { useMe } from "./api/hooks";
 import { AppLayout, Page } from "./components/Layout";
-import { ErrorPanel } from "./components/StatePanel";
-import { ButtonLink, SkeletonPage } from "./components/ui";
+import { ERROR_COPY, ErrorBoundary, ErrorScreen, errorKind, type ErrorKind } from "./components/ErrorScreen";
+import { SkeletonPage } from "./components/ui";
 import { AuthPage } from "./pages/AuthPage";
 
 const OverviewPage = lazy(() => import("./pages/OverviewPage").then((m) => ({ default: m.OverviewPage })));
@@ -22,25 +22,32 @@ function RequireAuth() {
   const me = useMe();
   const location = useLocation();
   if (me.isPending) return <SkeletonPage />;
-  if (me.isError) return <div className="p-8"><ErrorPanel error={me.error} onRetry={() => void me.refetch()} /></div>;
+  if (me.isError) return <ErrorScreen kind={errorKind(me.error) ?? "offline"} detail={me.error.message} onRetry={() => void me.refetch()} fullPage />;
   if (!me.data) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   return <Outlet />;
 }
 
 function NotFound() {
   return (
-    <Page crumbs={[{ label: "Không tìm thấy" }]} title="Không tìm thấy" subtitle="Trang hoặc dữ liệu không tồn tại (hoặc thuộc tài khoản khác).">
-      <ButtonLink variant="primary" icon="home" to="/" className="self-start">
-        Về Tổng quan
-      </ButtonLink>
+    <Page crumbs={[{ label: "Không tìm thấy" }]} title={null}>
+      <ErrorScreen kind="404" />
     </Page>
   );
 }
 
+/** Xem trước màn lỗi: /error/404, /error/403, /error/401, /error/500, /error/offline, /error/update. */
+function ErrorPreview() {
+  const code = useParams().code ?? "404";
+  const kind: ErrorKind = code in ERROR_COPY ? (code as ErrorKind) : "404";
+  return <ErrorScreen kind={kind} fullPage />;
+}
+
 export function App() {
   return (
+    <ErrorBoundary>
     <Suspense fallback={<SkeletonPage />}>
       <Routes>
+        <Route path="/error/:code" element={<ErrorPreview />} />
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/register" element={<AuthPage mode="register" />} />
         <Route element={<RequireAuth />}>
@@ -60,5 +67,6 @@ export function App() {
         </Route>
       </Routes>
     </Suspense>
+    </ErrorBoundary>
   );
 }
