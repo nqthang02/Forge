@@ -2,6 +2,7 @@
 import { Aurora } from "./lucian/Aurora";
 import { BackToTop } from "./lucian/BackToTop";
 import { ForgeMascot } from "./ForgeMascot";
+import logo from "../assets/logo.png";
 import { createContext, Fragment, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import * as m from "motion/react-m";
@@ -94,15 +95,9 @@ function CvatCard({ cvat }: { cvat: CvatStatus }) {
   );
 }
 
-/** Logo: ba chấm Đỏ/Vàng/Xanh – cũng là ba luồng của Cổng C. */
+/** Logo LabelForge: nhân vật đèn giao thông cầm biển STOP (Đỏ / Vàng / Xanh = 3 luồng Cổng C) đã tách nền, viền trắng kiểu sticker – src/assets/logo.png. */
 function Mark() {
-  return (
-    <span className="flex h-9 w-9 items-center justify-center gap-[3px] rounded-xl bg-brand shadow-accent">
-      <span className="size-[5px] rounded-full bg-red" />
-      <span className="size-[5px] rounded-full bg-yellow" />
-      <span className="size-[5px] rounded-full bg-green" />
-    </span>
-  );
+  return <img src={logo} alt="" width={47} height={56} className="h-14 w-auto shrink-0 drop-shadow-lg" />;
 }
 
 /** Thẻ "Cần trợ giúp?" cuối sidebar: nền cực quang (Lucian UX/UI Prompt #319, luôn tối) + mascot nhìn theo con trỏ + link Hướng dẫn. */
