@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-07T17:06:48+00:00",
-  "model_version": "v8",
+  "generated_at": "2026-12-12T02:59:25+00:00",
+  "model_version": "v13",
   "split": "gold_calib+gold_report (test vàng 200 ảnh, chỉ chấm)",
   "v0": {
     "miou": 0.5286,
@@ -18,40 +18,138 @@
       "truck": 0.193
     }
   },
-  "v8": {
-    "miou": 0.6578,
-    "hard_miou": 0.2125,
+  "v12": {
+    "miou": 0.6667,
+    "hard_miou": 0.2732,
     "classes_found": 7,
-    "sam_oracle_miou": 0.8751,
+    "sam_oracle_miou": 0.8787,
+    "idd_miou": 0.6043,
+    "vn_miou": 0.5619,
     "per_class": {
-      "bicycle": 0.1205,
-      "bus": 0.4089,
-      "car": 0.854,
-      "motorcycle": 0.4505,
-      "pedestrian": 0.4546,
-      "rider": 0.1522,
+      "bicycle": 0.3821,
+      "bus": 0.435,
+      "car": 0.8476,
+      "motorcycle": 0.3611,
+      "pedestrian": 0.5098,
+      "rider": 0.272,
       "train": 0.0,
-      "truck": 0.3394
+      "truck": 0.3506
     },
     "hard_set": {
       "images": 160,
-      "hard_miou": 0.2438,
-      "miou": 0.4659,
+      "hard_miou": 0.274,
+      "miou": 0.5071,
       "per_class": {
-        "bicycle": 0.3867,
-        "motorcycle": 0.1752,
-        "rider": 0.327,
+        "bicycle": 0.376,
+        "motorcycle": 0.2722,
+        "rider": 0.3513,
         "train": 0.0,
-        "truck": 0.3299
+        "truck": 0.3706
+      }
+    },
+    "idd_set": {
+      "images": 300,
+      "miou": 0.6043,
+      "hard_miou": 0.3969,
+      "per_class": {
+        "pedestrian": 0.3856,
+        "rider": 0.509,
+        "car": 0.7727,
+        "truck": 0.6964,
+        "bus": 0.5753,
+        "train": 0.0,
+        "motorcycle": 0.5224,
+        "bicycle": 0.2568
       }
     }
   },
-  "active": "v8",
-  "active_sam": "sam_v8",
-  "active_qc": "qc-8",
-  "thresholds": {
-    "learned_red_below": 0.3729,
-    "learned_green_from": 0.5076
+  "v13": {
+    "miou": 0.6876,
+    "hard_miou": 0.2933,
+    "classes_found": 7,
+    "sam_oracle_miou": 0.8779,
+    "idd_miou": 0.6181,
+    "vn_miou": 0.5623,
+    "per_class": {
+      "bicycle": 0.3852,
+      "bus": 0.5106,
+      "car": 0.8553,
+      "motorcycle": 0.3813,
+      "pedestrian": 0.5079,
+      "rider": 0.3154,
+      "train": 0.0,
+      "truck": 0.3846
+    },
+    "hard_set": {
+      "images": 160,
+      "hard_miou": 0.2648,
+      "miou": 0.4989,
+      "per_class": {
+        "bicycle": 0.3478,
+        "motorcycle": 0.2296,
+        "rider": 0.4076,
+        "train": 0.0,
+        "truck": 0.339
+      }
+    },
+    "idd_set": {
+      "images": 300,
+      "miou": 0.6181,
+      "hard_miou": 0.4018,
+      "per_class": {
+        "pedestrian": 0.4129,
+        "rider": 0.5219,
+        "car": 0.7834,
+        "truck": 0.6996,
+        "bus": 0.6026,
+        "train": 0.0,
+        "motorcycle": 0.5307,
+        "bicycle": 0.2569
+      }
+    },
+    "vn_set": {
+      "images": 150,
+      "imgsz": 960,
+      "miou": 0.5623,
+      "hard_miou": 0.3768,
+      "sam_oracle_miou": 0.852,
+      "per_class": {
+        "pedestrian": 0.1946,
+        "rider": 0.6632,
+        "car": 0.7652,
+        "truck": 0.3436,
+        "bus": 0.5577,
+        "train": 0.0,
+        "motorcycle": 0.6639,
+        "bicycle": 0.2133
+      }
+    }
   },
-  "note": "Bộ model = v8.pt + sam_v8/sam2.1_t.pt + qc-8.joblib (p6_rounds, 7 vòng). Backend: detect(model_version=active), segment(sam_version=active), qc_masks(qc_model=active_qc)."
+  "qc-12": {
+    "auc_cv": 0.8571,
+    "objects": 141356
+  },
+  "qc-13": {
+    "auc_cv": 0.8504,
+    "objects": 38427,
+    "n_features": 6
+  },
+  "active": "v13",
+  "active_sam": "sam_v13",
+  "active_qc": "qc-13",
+  "thresholds": {
+    "learned_red_below": 0.4561,
+    "learned_green_from": 0.5996
+  },
+  "class_conf_thresholds": {
+    "pedestrian": 0.3,
+    "rider": 0.3,
+    "car": 0.3,
+    "truck": 0.2,
+    "bus": 0.3,
+    "train": 0.1,
+    "motorcycle": 0.2,
+    "bicycle": 0.3
+  },
+  "note": "Bộ model mặc định = v13.pt (YOLO26-X · 25ep @ 1280, chạy tối ưu 960 + 8-conf) + sam_v13/sam2.1_s.pt + qc-13.joblib (6 đặc trưng, Vong12_v13). Vượt cổng bootstrap 90% CI trước v12 (NHẬN ✅)."
 }

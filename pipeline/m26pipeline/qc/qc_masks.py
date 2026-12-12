@@ -7,7 +7,8 @@ from dataclasses import replace
 from functools import lru_cache
 
 from m26pipeline.config import QC_MODELS_DIR, load_config
-from m26pipeline.types import Box, ImageQC, MaskResult
+from m26pipeline.detection.qc_boxes import box_iou
+from m26pipeline.types import CLASSES, Box, ImageQC, MaskResult
 
 
 def _unit_hash(text: str) -> float:
@@ -25,8 +26,41 @@ def is_night(image_path: str, brightness: float) -> bool:
 
 
 def features(m: MaskResult) -> list[float]:
-    """Đặc trưng của model chấm nhãn (đúng thứ tự khi train ở C-10)."""
+    """4 đặc trưng cơ bản của model chấm nhãn (qc-1..qc-12)."""
     return [m.box_mask_iou, m.sam_score, math.log1p(max(0.0, m.bbox[2] * m.bbox[3])), 1.0 if m.flag == "suspect" else 0.0]
+
+
+def neighbor_ious(masks: list[MaskResult]) -> list[float]:
+    """Độ chồng lấn tối đa (max IoU box) của từng object với các object KHÁC trong cùng ảnh."""
+    n = len(masks)
+    if n <= 1:
+        return [0.0] * n
+    out = [0.0] * n
+    for i in range(n):
+        bi = masks[i].bbox
+        best = 0.0
+        for j in range(n):
+            if i == j:
+                continue
+            v = box_iou(bi, masks[j].bbox)
+            if v > best:
+                best = v
+        out[i] = float(best)
+    return out
+
+
+def features_v2(m: MaskResult, neighbor_iou: float = 0.0) -> list[float]:
+    """6 đặc trưng nâng cấp (qc-13): 4 đặc trưng cơ bản + class_id (0..7) + neighbor_iou."""
+    cid = float(CLASSES.index(m.label)) if m.label in CLASSES else -1.0
+    return [*features(m), cid, float(neighbor_iou)]
+
+
+def extract_features(masks: list[MaskResult], n_features: int = 4) -> list[list[float]]:
+    """Trích 4 hoặc 6 đặc trưng tương ứng với số đặc trưng model QC đã train."""
+    if n_features >= 6:
+        nis = neighbor_ious(masks)
+        return [features_v2(m, ni) for m, ni in zip(masks, nis)]
+    return [features(m) for m in masks]
 
 
 @lru_cache(maxsize=2)
@@ -76,7 +110,8 @@ def qc_masks(
 
     model = _load_model(qc_model) if qc_model else None
     if model is not None:
-        probs = model.predict_proba([features(m) for m in masks])[:, 1].tolist() if masks else []
+        n_feat = int(getattr(model, "n_features_in_", 4))
+        probs = model.predict_proba(extract_features(masks, n_features=n_feat))[:, 1].tolist() if masks else []
         mode = "learned"
     else:
         probs = [_rule_p_wrong(m, cfg, night) for m in masks]

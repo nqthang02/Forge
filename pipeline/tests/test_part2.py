@@ -53,6 +53,22 @@ def test_rider_rule():
     assert labels == ["motorcycle", "pedestrian", "rider"]
 
 
+def test_coexisting_rider_vehicle_not_suppressed_by_cross_nms():
+    # Góc nhìn sau/trước: rider và motorcycle chồng > 0.70 vẫn là 2 object riêng, Cổng B không được xóa
+    rider = Box("rider", [200, 200, 80, 120], 0.75)
+    moto = Box("motorcycle", [202, 205, 80, 118], 0.65)
+    assert sorted(b.label for b in qc_boxes([rider, moto], HW)) == ["motorcycle", "rider"]
+
+
+def test_tile_crops_cover_full_image():
+    from m26pipeline.detection.detect import _tile_crops
+
+    crops = _tile_crops(1280, 720, overlap=0.20)
+    assert len(crops) == 4
+    assert min(c[0] for c in crops) == 0 and max(c[2] for c in crops) == 1280
+    assert min(c[1] for c in crops) == 0 and max(c[3] for c in crops) == 720
+
+
 def test_suspect_flag():
     out = {b.score: b.flag for b in qc_boxes([Box("car", [0, 0, 50, 50], 0.2), Box("bus", [300, 0, 50, 50], 0.8)], HW)}
     assert out == {0.2: "suspect", 0.8: "ok"}

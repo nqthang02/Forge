@@ -139,7 +139,7 @@ def main() -> None:
             iou = per_image_iou(to_coco([res], {n: n}, CLASSES, {n: hw}), gt).get(n, {})
             miou = float(np.mean(list(iou.values()))) if iou else 0.0
             row[k] = {"miou": round(miou, 4), "objects": len(res.objects), "risk": res.risk, "seconds": round(sec, 1)}
-            name = "v0 – chưa train" if k == "v0" else f"{k} – sau 7 vòng"
+            name = "v0 – chưa train" if k == "v0" else f"{k} – model đang dùng"
             panels.append(panel(path, masks_of(res), name, f"mIoU ảnh {miou:.2f} · {len(res.objects)} vật thể", res.risk))
         from PIL import Image
 

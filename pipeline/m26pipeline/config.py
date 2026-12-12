@@ -53,3 +53,27 @@ def load_config() -> dict:
     import yaml
 
     return yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
+
+
+def active_models() -> tuple[str, str | None]:
+    """Đọc bộ model mặc định (detector+sam, qc) từ experiments/results/gold_v0_v1.json nếu đủ file trên đĩa."""
+    import json
+
+    gold_path = REPO_ROOT / "experiments" / "results" / "gold_v0_v1.json"
+    try:
+        gold = json.loads(gold_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "v0", None
+
+    det = str(gold.get("active") or "v0")
+    if det != "v0":
+        sam_dir = FINETUNED_DIR / f"sam_{det}"
+        has_sam = sam_dir.is_dir() and any(sam_dir.glob("sam2*.pt"))
+        if not ((FINETUNED_DIR / f"{det}.pt").is_file() and has_sam):
+            det = "v0"
+
+    qc = gold.get("active_qc")
+    if qc and not (QC_MODELS_DIR / f"{qc}.joblib").is_file():
+        qc = None
+    return det, qc
+

@@ -31,6 +31,19 @@ def _decode(seg, h: int, w: int) -> np.ndarray:
     return mu.decode(rle).astype(bool)
 
 
+def is_crowd(ann: dict) -> bool:
+    """Xác định annotation có phải vùng crowd không (tương thích CVAT COCO 1.0 RLE).
+
+    CVAT khi xuất mask RLE tự đặt ``iscrowd: 1`` cho mọi mask và lưu cờ crowd thật ở
+    ``attributes.crowd`` (True/False). Nếu có ``attributes.crowd`` thì ưu tiên đọc nó;
+    ngược lại (BDD100K/IDD/COCO chuẩn) dùng ``ann.get("iscrowd")``.
+    """
+    attrs = ann.get("attributes")
+    if isinstance(attrs, dict) and "crowd" in attrs:
+        return bool(attrs["crowd"])
+    return bool(ann.get("iscrowd"))
+
+
 def _class_masks(coco: dict, image: dict, h: int, w: int, use_crowd: bool = True) -> tuple[dict[str, np.ndarray], np.ndarray]:
     """{tên lớp: hợp mask}, mask vùng crowd của một ảnh. use_crowd=False (bên dự đoán): bỏ qua cờ iscrowd."""
     names = {c["id"]: c["name"] for c in coco.get("categories", [])}
@@ -38,7 +51,7 @@ def _class_masks(coco: dict, image: dict, h: int, w: int, use_crowd: bool = True
     crowd = np.zeros((h, w), bool)
     for a in coco["_by_img"].get(image["id"], []):
         m = _decode(a.get("segmentation"), h, w)
-        if use_crowd and a.get("iscrowd"):
+        if use_crowd and is_crowd(a):
             crowd |= m
             continue
         name = names.get(a["category_id"])

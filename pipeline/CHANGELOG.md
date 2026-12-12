@@ -206,3 +206,74 @@ Hợp đồng vẫn `1.2.0`, chỉ THÊM (gọi như cũ vẫn chạy):
   (A vẽ tay H1, B vẽ tay H2), thứ tự A Baseline trước / B Pilot trước, task `pilot_red/yellow/green` + `baseline`,
   tự duyệt Cổng D (mọi ảnh Đỏ + ảnh mẫu; toàn bộ Xanh khi báo động). `cvat/README.md` cập nhật bảng task.
 
+
+## 0.9.0 – 08/12 (vòng 8: BDD + IDD)
+- `m26pipeline/data/idd.py`: IDD Segmentation (polygon kiểu Cityscapes) → COCO 8 lớp, mask RLE theo đúng thứ tự che
+  khuất, `…group` → crowd, lớp ngoài 8 lớp (autorickshaw, vehicle fallback…) bỏ, ảnh thu về rộng 1280. 3 test mới.
+- `p6_rounds.py idd --src <IDD>`: pool IDD 3.000 ảnh (split train IDD) + test IDD 300 ảnh (split val IDD, chỉ chấm).
+- `p6_rounds.py run --idd-from 8 --idd-batch 3000`: vòng ≥ 8 lấy batch từ pool IDD, đi đủ GĐ1→GĐ4 (Cổng A chặn mọi
+  ảnh test, người sửa mô phỏng bằng GT IDD, chỉ học nhãn đã xác nhận, học lại seed + mọi nhãn xác nhận BDD + IDD).
+  Chấm thêm test IDD (`card.idd_set`, `test_risk_idd` = Cổng C trên IDD). Luật nhận vòng IDD: test vàng BDD không kém
+  đi thật VÀ test IDD tốt hơn thật (bootstrap 90%). Không đổi hợp đồng.
+- `notebooks/colab_1_vong.ipynb`: `ROUNDS = 8`, tải thêm dataset Kaggle `m26-idd` (private), kiểm tra không rò test IDD.
+- Sửa (08/12): GĐ3 so nhãn AI với GT theo từng phần 200 ảnh (`label_chunked`) – batch 3.000 ảnh IDD giải nén GT một
+  lần cần ≈20 GB RAM, Colab giết tiến trình ngay sau `r8_gd2`. Kết quả y hệt cách cũ (đã kiểm tra).
+
+## 0.9.1 – 08/12 (vòng 9: IDD đợt 2)
+- Vòng 8 xong: **v9 được nhận** (test IDD 0,400 → 0,529; test vàng BDD 0,658 → 0,647 trong mức nhiễu; lớp khó BDD
+  0,213 → 0,273). `gold_v0_v1.json` → active v9 / qc-9. `p7_prepare_pilot.py` nhắc đúng thư mục Drive `VongN`.
+- `p6_rounds.py`: pool IDD nạp nhiều đợt (`idd_pool.txt` + `idd_pool2.txt` + …, GT `gt_coco_idd_pool2.json`); ảnh đã
+  dùng nằm trong `used` → vòng 9 tự lấy 2.000 ảnh mới. Test IDD giữ nguyên.
+- `scripts/colab_idd_prepare_2.py` (+ `.ipynb`): 2.000 ảnh IDD train mới, không trùng đợt 1; 60% ca khó, 40% ưu tiên
+  ≥ 3 ô tô → `MyDrive/m26_rounds/idd/m26-idd-2.zip`. Notebook vòng: `ROUNDS = 9`, ô 2b nạp cả 2 đợt.
+
+## 0.9.2 – 09/12 (kết quả vòng 9, sửa Cổng B + tiling, chuẩn bị vòng 10 cân bằng BDD+IDD)
+Không đổi hợp đồng (`CONTRACT_VERSION` giữ `1.2.0`, 11 hàm + tiện ích giữ nguyên chữ ký).
+- **Kết quả Vòng 9 (`v10`):** test IDD tăng mạnh **0,529 → 0,574** (+0,045), lớp khó IDD 0,321 → 0,351, `car` BDD hồi phục
+  0,840 → 0,854, `hard_set` 160 ảnh tăng 0,233 → 0,242 (motorcycle +0,056 thật), SAM2 oracle 0,8774. Tuy nhiên `accept_boot`
+  **từ chối v10** do `hard_miou` trên test vàng BDD 200 ảnh giảm (0,273 → 0,226) → giữ active **`v9` + `sam_v9`**, nhận **`qc-10`**
+  (AUC 0,858; tỷ lệ cần người test vàng BDD giảm 53,0% → 45,5%). Cập nhật `gold_v0_v1.json` và `TONG_KET.md`.
+- **Cổng B (`qc_boxes.py`):** miễn trừ cặp đồng tồn tại `(rider, motorcycle)` và `(rider, bicycle)` khỏi `cross_class_iou`
+  để góc nhìn sau/trước (chồng > 70%) không xóa nhầm 1 trong 2 object.
+- **Vật nhỏ (`detect.py`):** cài đặt tùy chọn `detect.tiling` (lưới 2×2 chồng mép 20%, mặc định vẫn `false` trong `default.yaml`)
+  sau khi đo 30 ảnh seed thấy 67/74 vật bị bỏ sót đều `< 32 px`. Thêm 2 unit test ở `test_part2.py` (58 test qua).
+- **Sao lưu & Vòng 10 (`p6_rounds.py`, `colab_1_vong.ipynb`):**
+  - Tách mốc sao lưu `r{R}_learn_yolo` ngay giữa YOLO-World và SAM2 (không mất công YOLO nếu Colab ngắt lúc train SAM2).
+  - Thêm `patience=10` cho YOLO-World warm-start; thêm `--idd-to` và `--bdd-batch` để Vòng 10 quay lại pool BDD lấy 600 ảnh
+    khó (cân bằng ~4.092 BDD + 5.000 IDD ≈ 9.092 ảnh). `accept_boot` kiểm chống sụt cả 3 tập test (BDD vàng, lớp khó 160, IDD 300).
+- **Sửa lỗi `p7_prepare_pilot.py`:** tự tìm `round_N.json` ở thư mục `vong_N/` khi `active_model` đến từ vòng trước vòng `summary.json`,
+  và in đúng thư mục Drive cho từng file khi model và QC thuộc 2 vòng khác nhau (`Vong8/` + `Vong9/`).
+- **Mới `scripts/p9_eval_vn.py`:** chấm so sánh nhiều phiên bản model (`v0`, `v8`, `v9`, `v11`…) trên bộ 200 ảnh Việt Nam
+  (export COCO 1.0 từ CVAT), có tùy chọn `--merge-rider` để đo thêm chế độ gộp `rider` + `motorcycle`/`bicycle`.
+
+## 0.9.3 – 09/12 (kết quả vòng 10 & nâng cấp Detector sang `yolo26l` → `v12`)
+Không đổi hợp đồng (`CONTRACT_VERSION` giữ `1.2.0`, 11 hàm công khai giữ nguyên chữ ký).
+- **Kết quả Vòng 10 (`v11`, 9.092 ảnh):** phá kỷ lục trên toàn bộ các tập đo lớn — Test IDD **0,5750** (+0,0456 thật; lớp khó **0,3615**),
+  Test lớp khó BDD 160 ảnh **0,2569** (+0,0241 thật: motorcycle +0,071, rider +0,040 trên 72 ảnh), SAM2 oracle **0,8777**;
+  Test vàng BDD 0,6407 (trong nhiễu), `hard_miou` hồi phục 0,226 → 0,255 (`bicycle` 0,211 → 0,386). `accept_boot` chặn duy nhất
+  do 5 ảnh `rider` trên test vàng (`-0,007` cận trên). `qc-11` được nhận (142.814 object, AUC 0,8576).
+- **Hỗ trợ `YOLO26` (`detect.py`, `finetune.py`):** `_load()` chuyển sang `ultralytics.YOLO(path)` (tự nạp mượt cả `WorldModel`
+  `v0`–`v11` lẫn `yolo26l` `v12`); `finetune()` nhận `base_version="yolo26l.pt"` (chỉ gọi `set_classes` cho `WorldModel`).
+- **Mới `scripts/p6_v12_yolo26.py` + `notebooks/colab_v12_yolo26.ipynb`:** train `yolo26l.pt` trên trọn 9.092 ảnh từ sao lưu Vòng 10
+  (`imgsz=960`, `40 epoch`, `patience=10`, `batch=16`) + `sam_v12` (2 epoch từ `sam_v11`) + `qc-12`, chấm đối chứng `v12` vs `v11` vs `v9` vs `v0`.
+  Chỉ đọc `ckpt/state.pkl` và lưu riêng vào `Vong11_yolo26/` để giữ nguyên 100% backup YOLO-World.
+
+## 0.9.4 – 11/12 (sửa lỗi CVAT RLE `iscrowd`, gộp 150 ảnh VN, chuẩn bị Gói A `v13`)
+Không đổi hợp đồng (`CONTRACT_VERSION` giữ `1.2.0`, 11 hàm công khai giữ nguyên chữ ký; chỉ thêm tham số tùy chọn).
+- **Sửa lỗi CVAT RLE `"iscrowd": 1`:** thêm `is_crowd(ann)` trong `m26pipeline/metrics/miou.py` (ưu tiên đọc `attributes.crowd`
+  khi có, giữ nguyên `iscrowd` cho BDD100K/IDD chuẩn) và áp dụng đồng bộ cho `miou.py`, `ai_final.py`, `finetune.py`,
+  `sam_finetune.py` (hỗ trợ cả RLE chưa nén `list[int]`), `p6_rounds.py`, `p9_eval_vn.py`.
+- **Gộp & kiểm chứng bộ VN (`cvat_io.py`, `p9_eval_vn.py`):** `load_coco()` nhận cả file lẫn thư mục, thêm `load_coco_many()`
+  gộp nhiều file JSON/thư mục; `p9_eval_vn.py` tự quét đệ quy ảnh, kiểm tra khớp kích thước/EXIF/bbox/RLE và hỗ trợ `--imgsz`,
+  `--class-conf`, `--export-merged-gt`, `--audit-only`. Đã kiểm chứng và xuất `data/Test_VietNam/gt_vn_150_merged.json`
+  (150/150 ảnh, 2.294 object + 6 crowd, 0 lệch kích thước/tọa độ).
+- **Nâng cấp cho Gói A (`v13`):**
+  - `detect.py` + `configs/default.yaml`: hỗ trợ `detect.imgsz` (`960` / `1280` tùy chỉnh) và `detect.class_conf_thresholds`
+    (ngưỡng conf riêng cho 8 lớp); thêm `m26pipeline/training/conf_tune.py` tối ưu 8 ngưỡng trên tập seed/val.
+  - `sam_finetune.py` + `config.py`: `sam_path()` tự nhận diện song song `sam2.1_t.pt` (`v12`) và `sam2.1_s.pt` (`v13`);
+    `finetune_sam()` hỗ trợ `base_version="sam2.1_s.pt"`.
+  - `qc_masks.py` + `qc_train.py`: hỗ trợ **`qc-13` (6 đặc trưng: 4 đặc trưng cũ + `class_id` OneHot + `neighbor_iou`)**,
+    tự tương thích ngược với `qc-1..qc-12` (4 đặc trưng).
+  - Mới `scripts/p6_v13_goi_a.py` + `notebooks/colab_v13_goi_a.ipynb` (Mốc 0 chấm chuẩn VN `v12` 640/960/8-conf + Mốc 1..5
+    train & chấm đối chứng `v13` Gói A, sao lưu Drive sau mỗi epoch).
+- 63/63 unit test qua (`test_goi_a.py` + 58 test cũ).

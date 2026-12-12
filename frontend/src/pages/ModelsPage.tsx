@@ -53,9 +53,20 @@ export function ModelsPage() {
                   {list.map((m) => (
                     <tr key={m.name} className="anim-fade-up row-hover border-b border-line last:border-0">
                       <td className="px-[18px] py-3 t-code">{m.name}</td>
-                      <td className="px-3 t-body">{m.kind === "detector" ? "Detector (YOLO26L + SAM2)" : "Model chấm nhãn (QC)"}</td>
+                      <td className="px-3 t-body">
+                        {m.kind === "detector"
+                          ? (m.name === "v13"
+                              ? "Detector (YOLO26-X + SAM2.1-S)"
+                              : m.name === "v12"
+                                ? "Detector (YOLO26-L + SAM2.1-t)"
+                                : "Detector (YOLO-World + SAM2)")
+                          : "Model chấm nhãn (QC)"}
+                      </td>
                       <td className="px-3 t-code text-ink-2">
-                        {Object.entries(m.metrics).map(([k, v]) => `${k} ${typeof v === "number" ? fmtNum(v, 3) : String(v)}`).join(" · ") || "–"}
+                        {Object.entries(m.metrics)
+                          .filter(([, v]) => typeof v !== "object" || v === null)
+                          .map(([k, v]) => `${k} ${typeof v === "number" ? fmtNum(v, 3) : String(v)}`)
+                          .join(" · ") || "–"}
                       </td>
                       <td className="px-[18px]">{m.active ? <Chip tone="accent">Đang dùng</Chip> : <Chip>Bản cũ</Chip>}</td>
                     </tr>
@@ -82,7 +93,7 @@ function Scorecard({ card }: { card: GoldScorecard }) {
             <div key={name} className={`rounded-xl border px-4 py-3.5 ${active ? "border-accent bg-accent-soft" : "border-line bg-sunken"}`}>
               <div className="mb-3 flex items-center">
                 <span className="flex-1 t-title">{name}</span>
-                {active ? <Chip tone="accent">Đang dùng</Chip> : <Chip>Gốc</Chip>}
+                {active ? <Chip tone="accent">Đang dùng</Chip> : <Chip>{name === "v0" ? "Gốc" : "Bản trước"}</Chip>}
               </div>
               <dl className="grid grid-cols-3 gap-2">
                 <Score label="mIoU" value={s.miou} base={base?.miou} highlight={active} />

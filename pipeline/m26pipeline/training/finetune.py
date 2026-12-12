@@ -11,6 +11,7 @@ import shutil
 from pathlib import Path
 
 from m26pipeline.config import load_config
+from m26pipeline.metrics.miou import is_crowd
 from m26pipeline.types import CLASSES
 
 
@@ -25,7 +26,7 @@ def coco_to_yolo(coco: dict, images_dir: str, out_dir: str, val_ratio: float = 0
     cls_idx = {c: i for i, c in enumerate(CLASSES)}
     by_img: dict[int, list] = {}
     for a in coco["annotations"]:
-        if not a.get("iscrowd") and names.get(a["category_id"]) in cls_idx:
+        if not is_crowd(a) and names.get(a["category_id"]) in cls_idx:
             by_img.setdefault(a["image_id"], []).append(a)
     imgs = [im for im in coco["images"] if im["id"] in by_img]
     rng = random.Random(seed)
@@ -58,24 +59,81 @@ def coco_to_yolo(coco: dict, images_dir: str, out_dir: str, val_ratio: float = 0
     return str(data_yaml)
 
 
-def finetune(train_coco_path: str, base_version: str, out_dir: str, images_dir: str | None = None,
-             epochs: int = 30, imgsz: int = 640, batch: int = 16, **train_kw) -> str:
-    """Fine-tune YOLO-World từ base_version ("v0" …) trên COCO bbox → trả đường dẫn best.pt.
+def _atomic_copy(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + ".tmp")
+    shutil.copy2(src, tmp)
+    tmp.replace(dst)
 
-    images_dir: thư mục ảnh của COCO (mặc định ảnh train BDD100K 10K). Nên chạy trên GPU (runtime.device=cuda).
-    Sau khi xong: chép best.pt thành models/finetuned/v1.pt rồi đánh giá bằng evaluate_gold("v1").
+
+def finetune(train_coco_path: str, base_version: str, out_dir: str, images_dir: str | None = None,
+             epochs: int = 30, imgsz: int = 640, batch: int = 16, backup_dir: str | None = None,
+             prev_done: int = 0, total_epochs: int | None = None, **train_kw) -> str:
+    """Fine-tune detector từ base_version ("v0"… hoặc tên/đường dẫn file .pt như "yolo26l.pt") → trả đường dẫn best.pt.
+
+    Hỗ trợ cả YOLOWorld (v0–v11) lẫn YOLO chuẩn (yolo26l.pt → v12): chỉ gọi set_classes nếu model là WorldModel.
+    backup_dir: nếu truyền (vd thư mục trên Google Drive), tự động sao lưu best.pt, last.pt, results.csv và
+    progress.json SAU MỖI EPOCH để lỡ Colab ngắt giữa chừng vẫn khôi phục tiếp đúng epoch đang dở.
     """
-    from ultralytics import YOLOWorld
+    from ultralytics import YOLO, YOLOWorld
 
     from m26pipeline.config import SPLIT_IMAGE_DIRS
     from m26pipeline.detection.detect import model_path
 
     coco = json.loads(Path(train_coco_path).read_text(encoding="utf-8"))
     data_yaml = coco_to_yolo(coco, images_dir or str(SPLIT_IMAGE_DIRS["train"]), str(Path(out_dir) / "dataset"))
-    model = YOLOWorld(str(model_path(base_version)))
-    model.set_classes(["person" if c == "pedestrian" else c for c in CLASSES])
+    if base_version.endswith(".pt"):
+        model = YOLO(base_version)
+    else:
+        src = str(model_path(base_version))
+        probe = YOLO(src)
+        if type(probe.model).__name__ == "WorldModel":
+            model = YOLOWorld(src)
+            model.set_classes(["person" if c == "pedestrian" else c for c in CLASSES])
+        else:
+            model = probe
+
+    bdir = Path(backup_dir) if backup_dir else None
+    if bdir:
+        bdir.mkdir(parents=True, exist_ok=True)
+        prog_file = bdir / "progress.json"
+        best_overall = bdir / "best_overall.pt"
+        prev_best_fit = -1.0
+        if prog_file.is_file():
+            try:
+                prev_best_fit = float(json.loads(prog_file.read_text(encoding="utf-8")).get("best_fitness", -1.0))
+            except (OSError, ValueError):
+                prev_best_fit = -1.0
+        state_box = {"best_fit": prev_best_fit}
+        target_ep = total_epochs if total_epochs is not None else (prev_done + epochs)
+
+        def _on_epoch_end(trainer) -> None:
+            wdir = Path(trainer.save_dir) / "weights"
+            last_p, best_p = wdir / "last.pt", wdir / "best.pt"
+            res_csv = Path(trainer.save_dir) / "results.csv"
+            if last_p.is_file():
+                _atomic_copy(last_p, bdir / "last.pt")
+            if best_p.is_file():
+                _atomic_copy(best_p, bdir / "best.pt")
+            if res_csv.is_file():
+                _atomic_copy(res_csv, bdir / "results.csv")
+            fit = float(getattr(trainer, "fitness", None) or 0.0)
+            if fit > state_box["best_fit"] and (best_p.is_file() or last_p.is_file()):
+                state_box["best_fit"] = fit
+                _atomic_copy(best_p if best_p.is_file() else last_p, best_overall)
+            done_now = prev_done + int(trainer.epoch) + 1
+            info = {"epochs_done": done_now, "epochs_target": target_ep, "best_fitness": round(state_box["best_fit"], 6)}
+            tmp = prog_file.with_name(prog_file.name + ".tmp")
+            tmp.write_text(json.dumps(info, indent=2), encoding="utf-8")
+            tmp.replace(prog_file)
+            print(f"    [sao lưu epoch {done_now}/{target_ep}] → {bdir} (best_fit={state_box['best_fit']:.4f})", flush=True)
+
+        model.add_callback("on_fit_epoch_end", _on_epoch_end)
+
     res = model.train(data=data_yaml, epochs=epochs, imgsz=imgsz, batch=batch,
                       device=load_config()["runtime"]["device"], project=str(Path(out_dir)), name="train",
-                      exist_ok=True, seed=42, verbose=False, **train_kw)  # train_kw: optimizer, lr0… (học tiếp)
+                      exist_ok=True, seed=42, verbose=False, **train_kw)  # train_kw: optimizer, lr0, patience…
     best = Path(res.save_dir) / "weights" / "best.pt"
+    if bdir and (bdir / "best_overall.pt").is_file():
+        return str(bdir / "best_overall.pt")
     return str(best)

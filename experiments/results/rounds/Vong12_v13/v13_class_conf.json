@@ -1,0 +1,10 @@
+{
+  "pedestrian": 0.3,
+  "rider": 0.3,
+  "car": 0.3,
+  "truck": 0.2,
+  "bus": 0.3,
+  "train": 0.1,
+  "motorcycle": 0.2,
+  "bicycle": 0.3
+}

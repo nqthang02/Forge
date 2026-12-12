@@ -36,8 +36,14 @@ def write_gold(summary_path: Path) -> dict:
     s = json.loads(summary_path.read_text(encoding="utf-8"))
     act, qc = s["active_model"], s["active_qc"]
     card = next((r for r in s["table"] if r["candidate"] == act), None)
-    rnd = json.loads((summary_path.parent / f"round_{card['round']}.json").read_text(encoding="utf-8")) \
-        if card and card["round"] > 0 else None
+    rnd = None
+    if card and card["round"] > 0:
+        rnum = card["round"]
+        for cand_path in (summary_path.parent / f"round_{rnum}.json",
+                          summary_path.parent.parent / f"vong_{rnum}" / f"round_{rnum}.json"):
+            if cand_path.is_file():
+                rnd = json.loads(cand_path.read_text(encoding="utf-8"))
+                break
     full = (rnd or {}).get("learn", {}).get("card") if rnd else None
     if full is None:
         raise SystemExit(f"Không tìm thấy thẻ điểm đầy đủ của {act} (round_N.json cùng thư mục với summary)")
@@ -85,7 +91,10 @@ def check_bundle(g: dict) -> None:
     files = {"YOLO-World": FINETUNED_DIR / f"{act}.pt", "SAM2 decoder": sam_path(act), "QC": QC_MODELS_DIR / f"{qc}.joblib"}
     miss = [f"{k}: {p}" for k, p in files.items() if not p.is_file()]
     if miss:
-        print("[3] CHƯA ĐỦ bộ model trên máy này – tải từ Drive m26_rounds/Vong7/:\n    " + "\n    ".join(miss))
+        mv = int(act[1:]) - 1
+        qv = int(qc.split("-")[1]) - 1 if "-" in qc else mv
+        hint = f"Vong{mv}/ (model) & Vong{qv}/ (QC)" if qv != mv else f"Vong{mv}/"
+        print(f"[3] CHƯA ĐỦ bộ model trên máy này – tải từ Drive m26_rounds/{hint}:\n    " + "\n    ".join(miss))
     else:
         print(f"[3] Đủ bộ model {act} + sam_{act} + {qc}")
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 from m26pipeline.config import load_config
-from m26pipeline.metrics.miou import _decode
+from m26pipeline.metrics.miou import _decode, is_crowd
 
 RISKS = ("red", "yellow", "green")
 _KEYS = ("kept", "edited", "deleted", "added")
@@ -25,7 +25,7 @@ def _objects(coco: dict) -> dict[str, list[tuple[str, np.ndarray]]]:
     out: dict[str, list] = {im["file_name"].rsplit("/", 1)[-1]: [] for im in imgs.values()}
     for an in coco.get("annotations", []):
         im = imgs.get(an["image_id"])
-        if im is None or an.get("iscrowd"):
+        if im is None or is_crowd(an):
             continue
         h, w = int(im["height"]), int(im["width"])
         seg = an.get("segmentation")
