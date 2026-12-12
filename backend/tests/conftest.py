@@ -40,6 +40,7 @@ os.environ["ALLOW_SIGNUP"] = "1"
 os.environ["SESSION_COOKIE_SECURE"] = "0"
 os.environ["ALLOW_INSECURE_CVAT"] = "0"
 os.environ["CVAT_ALLOWED_HOSTS"] = "cvat.edufun.ai,app.cvat.ai"
+os.environ["CVAT_PUBLIC_URL"] = ""
 
 from app.config import get_settings  # noqa: E402
 from app.db.session import init_schema  # noqa: E402
