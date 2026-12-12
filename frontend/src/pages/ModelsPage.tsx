@@ -1,11 +1,13 @@
 // Version model (Figma Trang 7): thẻ điểm v0 → model đang dùng trên test vàng (gold_v0_v1) + danh sách GET /models.
 // Chỉ xem: nhận model mới do Pipeline quyết theo thẻ điểm (SRS 4.1), web không có nút triển khai.
 import { useExperiment, useModels } from "../api/hooks";
-import type { GoldModelScore, GoldScorecard } from "../api/types";
+import { useRef } from "react";
+import type { GoldModelScore, GoldScorecard, ModelVersion } from "../api/types";
 import { Page } from "../components/Layout";
 import { Reveal, Stagger } from "../components/motion";
+import { Pagination, usePaged } from "../components/Pagination";
 import { QueryState } from "../components/StatePanel";
-import { Card, Chip } from "../components/ui";
+import { Card, Chip, SkeletonCard, SkeletonTable } from "../components/ui";
 import { fmtNum } from "../lib/format";
 
 /** Các khóa model trong gold_v0_v1.json (mọi khóa có `miou`). */
@@ -24,7 +26,7 @@ export function ModelsPage() {
       title="Version model"
       subtitle="Model mới chỉ được nhận khi tốt hơn trên test vàng (200 ảnh, chỉ chấm – không train, không chỉnh ngưỡng)"
     >
-      <QueryState query={gold}>
+      <QueryState query={gold} skeleton={<SkeletonCard rows={3} label="Đang tải thẻ điểm test vàng…" />}>
         {(card) =>
           card ? (
             <Scorecard card={card} />
@@ -36,46 +38,8 @@ export function ModelsPage() {
         }
       </QueryState>
 
-      <QueryState query={models}>
-        {(list) => (
-          <Reveal>
-            <div className="glass overflow-hidden rounded-2xl">
-              <table className="w-full">
-                <thead className="border-b border-line bg-sunken text-left t-caption text-ink-3">
-                  <tr>
-                    <th className="px-[18px] py-2.5 font-medium">Model</th>
-                    <th className="px-3 font-medium">Loại</th>
-                    <th className="px-3 font-medium">Chỉ số</th>
-                    <th className="w-36 px-[18px] font-medium">Trạng thái</th>
-                  </tr>
-                </thead>
-                <Stagger as="tbody">
-                  {list.map((m) => (
-                    <tr key={m.name} className="anim-fade-up row-hover border-b border-line last:border-0">
-                      <td className="px-[18px] py-3 t-code">{m.name}</td>
-                      <td className="px-3 t-body">
-                        {m.kind === "detector"
-                          ? (m.name === "v13"
-                              ? "Detector (YOLO26-X + SAM2.1-S)"
-                              : m.name === "v12"
-                                ? "Detector (YOLO26-L + SAM2.1-t)"
-                                : "Detector (YOLO-World + SAM2)")
-                          : "Model chấm nhãn (QC)"}
-                      </td>
-                      <td className="px-3 t-code text-ink-2">
-                        {Object.entries(m.metrics)
-                          .filter(([, v]) => typeof v !== "object" || v === null)
-                          .map(([k, v]) => `${k} ${typeof v === "number" ? fmtNum(v, 3) : String(v)}`)
-                          .join(" · ") || "–"}
-                      </td>
-                      <td className="px-[18px]">{m.active ? <Chip tone="accent">Đang dùng</Chip> : <Chip>Bản cũ</Chip>}</td>
-                    </tr>
-                  ))}
-                </Stagger>
-              </table>
-            </div>
-          </Reveal>
-        )}
+      <QueryState query={models} skeleton={<SkeletonTable rows={4} cols={5} label="Đang tải danh sách model…" />}>
+        {(list) => <ModelTable list={list} />}
       </QueryState>
     </Page>
   );
@@ -126,5 +90,50 @@ function Score({ label, value, base, highlight }: { label: string; value?: numbe
         </dd>
       )}
     </div>
+  );
+}
+
+function ModelTable({ list }: { list: ModelVersion[] }) {
+  const paged = usePaged(list, 8);
+  const topRef = useRef<HTMLDivElement>(null);
+  return (
+    <Reveal>
+      <div ref={topRef} className="glass scroll-mt-20 overflow-x-auto rounded-2xl">
+        <table className="w-full min-w-[560px]">
+          <thead className="border-b border-line bg-sunken text-left t-caption text-ink-3">
+            <tr>
+              <th className="px-[18px] py-2.5 font-medium">Model</th>
+              <th className="px-3 font-medium">Loại</th>
+              <th className="px-3 font-medium">Chỉ số</th>
+              <th className="w-36 px-[18px] font-medium">Trạng thái</th>
+            </tr>
+          </thead>
+          <Stagger as="tbody">
+            {paged.items.map((m) => (
+              <tr key={m.name} className="anim-fade-up row-hover border-b border-line last:border-0">
+                <td className="px-[18px] py-3 t-code">{m.name}</td>
+                <td className="px-3 t-body">
+                  {m.kind === "detector"
+                    ? (m.name === "v13"
+                        ? "Detector (YOLO26-X + SAM2.1-S)"
+                        : m.name === "v12"
+                          ? "Detector (YOLO26-L + SAM2.1-t)"
+                          : "Detector (YOLO-World + SAM2)")
+                    : "Model chấm nhãn (QC)"}
+                </td>
+                <td className="px-3 t-code text-ink-2">
+                  {Object.entries(m.metrics)
+                    .filter(([, v]) => typeof v !== "object" || v === null)
+                    .map(([k, v]) => `${k} ${typeof v === "number" ? fmtNum(v, 3) : String(v)}`)
+                    .join(" · ") || "–"}
+                </td>
+                <td className="px-[18px]">{m.active ? <Chip tone="accent">Đang dùng</Chip> : <Chip>Bản cũ</Chip>}</td>
+              </tr>
+            ))}
+          </Stagger>
+        </table>
+      </div>
+      <Pagination className="mt-3" page={paged.page} pages={paged.pages} total={paged.total} perPage={paged.perPage} onPage={paged.setPage} unit="model" scrollTo={topRef} />
+    </Reveal>
   );
 }

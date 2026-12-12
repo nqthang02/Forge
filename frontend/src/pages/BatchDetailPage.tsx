@@ -7,9 +7,10 @@ import { BatchStepper, OtherCvatNotice, StatusChip } from "../components/domain"
 import type { IconName } from "../components/Icon";
 import { Page } from "../components/Layout";
 import { Reveal, Stagger } from "../components/motion";
+import { Pagination, usePaged } from "../components/Pagination";
 import { QueryState } from "../components/StatePanel";
 import { useErrorToast, useToast } from "../components/Toast";
-import { Button, ButtonLink, Card, Meter, Skeleton } from "../components/ui";
+import { Button, ButtonLink, Card, Meter, Skeleton, SkeletonPage } from "../components/ui";
 import { CURRENT_WEB_STEP, WEB_STEPS } from "../flow";
 import { INVALID_REASON, KIND_LABEL, STATUS_META, jobStateLabel, reached } from "../labels";
 import { serverLabel } from "../lib/cvatServer";
@@ -20,7 +21,7 @@ import { ManualTasksForm } from "./ManualForms";
 export function BatchDetailPage() {
   const id = Number(useParams().id);
   const query = useBatch(id);
-  return <QueryState query={query}>{(batch) => <BatchDetailView batch={batch} />}</QueryState>;
+  return <QueryState query={query} skeleton={<SkeletonPage />}>{(batch) => <BatchDetailView batch={batch} />}</QueryState>;
 }
 
 const ACTION: Partial<Record<BatchDetail["status"], { action: BatchAction; label: string; icon: IconName; done: string }>> = {
@@ -341,17 +342,28 @@ function ValidationCard({ batch }: { batch: BatchDetail }) {
       {batch.invalid_count > 0 && (
         <>
           <p className="mb-1 mt-4 t-label text-ink-2">Lý do bị loại</p>
-          <Stagger as="ul" className="max-h-48 overflow-auto">
-            {invalid.data?.map((img) => (
-              <li key={img.file_name} className="row-hover flex items-center justify-between gap-3 border-b border-line py-2 last:border-0">
-                <span className="truncate t-code">{img.file_name}</span>
-                <span className="shrink-0 rounded-md bg-red-soft px-2 py-0.5 t-label text-red-ink">{INVALID_REASON[img.reason] ?? img.reason}</span>
-              </li>
-            ))}
-          </Stagger>
+          <InvalidList items={invalid.data ?? []} />
         </>
       )}
     </Card>
+  );
+}
+
+/** Danh sách ảnh bị loại (Cổng A) – phân trang 8 dòng thay vì khung cuộn trong thẻ. */
+function InvalidList({ items }: { items: { file_name: string; reason: string }[] }) {
+  const paged = usePaged(items, 8);
+  return (
+    <>
+      <Stagger as="ul">
+        {paged.items.map((img) => (
+          <li key={img.file_name} className="row-hover flex items-center justify-between gap-3 border-b border-line py-2 last:border-0">
+            <span className="truncate t-code">{img.file_name}</span>
+            <span className="shrink-0 rounded-md bg-red-soft px-2 py-0.5 t-label text-red-ink">{INVALID_REASON[img.reason] ?? img.reason}</span>
+          </li>
+        ))}
+      </Stagger>
+      <Pagination className="mt-2" page={paged.page} pages={paged.pages} total={paged.total} perPage={paged.perPage} onPage={paged.setPage} unit="ảnh bị loại" />
+    </>
   );
 }
 

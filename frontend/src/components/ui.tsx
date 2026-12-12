@@ -1,5 +1,5 @@
 // Thành phần cơ bản theo hệ "Labelpilot v3" (Figma: Button v3, Chip v3, Field, StatCell).
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { GlowGroup, useGlow } from "./lucian/GlowGroup";
 import { Link, type LinkProps } from "react-router-dom";
 import * as m from "motion/react-m";
@@ -286,65 +286,198 @@ export function Meter({
 }
 
 // ---------- Skeleton loaders ----------
-export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
-  return <div aria-hidden className={`skeleton rounded-md ${className}`} />;
+// Giao diện "Aurora Glass": mọi khung chờ là thẻ kính (glass rounded-2xl) có cùng bố cục với nội dung thật,
+// khối bên trong dùng .skeleton (mờ trong suốt + vệt sáng xanh–tím). Không nhảy layout khi dữ liệu về.
+export function Skeleton({ className = "h-4 w-full", style }: { className?: string; style?: CSSProperties }) {
+  return <div aria-hidden className={`skeleton rounded-md ${className}`} style={style} />;
+}
+
+/** Bọc một khung chờ: thông báo cho trình đọc màn hình, ẩn phần trang trí. */
+function SkeletonFrame({ label = "Đang tải dữ liệu…", className = "", children }: { label?: string; className?: string; children: ReactNode }) {
+  return (
+    <div role="status" aria-busy="true" className={`anim-fade-up ${className}`}>
+      <span className="sr-only">{label}</span>
+      <div aria-hidden className="contents">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Đầu thẻ giả: tiêu đề + dòng phụ (+ nút ⋯), có vạch ngăn mờ như Card `divider`. */
+function SkeletonCardHeader({ divider = true }: { divider?: boolean }) {
+  return (
+    <div className="relative flex items-start gap-3 px-5 pb-3.5 pt-5">
+      <div className="flex flex-1 flex-col gap-2">
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-3 w-56 max-w-full" />
+      </div>
+      <Skeleton className="skeleton-soft size-6 rounded-full" />
+      {divider && <span className="divider-glow absolute inset-x-5 bottom-0" />}
+    </div>
+  );
+}
+
+/** Ô số giả: nhãn + số lớn + ô icon tròn bên phải (khớp StatCell / KpiCard). */
+function SkeletonStat() {
+  return (
+    <div className="glass flex min-w-0 flex-1 flex-col gap-2.5 rounded-2xl px-5 py-[18px]">
+      <div className="flex items-start gap-3">
+        <Skeleton className="h-3 w-24" />
+        <span className="flex-1" />
+        <Skeleton className="skeleton-soft size-8 rounded-lg" />
+      </div>
+      <Skeleton className="h-7 w-20" />
+      <Skeleton className="h-2.5 w-16" />
+    </div>
+  );
 }
 
 export function SkeletonStatStrip({ count = 4 }: { count?: number }) {
   return (
-    <div className="flex gap-4 [&>*]:glass [&>*]:rounded-2xl">
+    <SkeletonFrame className="grid grid-cols-2 gap-3 sm:flex sm:gap-4">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="flex flex-1 flex-col gap-2 px-5 py-4">
-          <Skeleton className="h-3 w-20" />
-          <Skeleton className="h-7 w-24" />
-          <Skeleton className="h-3 w-16" />
-        </div>
+        <SkeletonStat key={i} />
       ))}
-    </div>
+    </SkeletonFrame>
   );
 }
 
-export function SkeletonCard({ rows = 3 }: { rows?: number }) {
+export function SkeletonCard({ rows = 3, label }: { rows?: number; label?: string }) {
   return (
-    <div className="glass rounded-2xl px-5 py-4">
-      <Skeleton className="mb-4 h-4 w-40" />
-      <div className="flex flex-col gap-2.5">
+    <SkeletonFrame label={label} className="glass rounded-2xl">
+      <SkeletonCardHeader />
+      <div className="flex flex-col gap-3 px-5 pb-5 pt-4">
         {Array.from({ length: rows }).map((_, i) => (
-          <Skeleton key={i} className={`h-3.5 ${i === rows - 1 ? "w-2/3" : "w-full"}`} />
+          <Skeleton key={i} className={`h-3.5 ${i === rows - 1 ? "w-2/3" : i % 2 ? "w-5/6" : "w-full"}`} />
         ))}
       </div>
-    </div>
+    </SkeletonFrame>
   );
 }
 
-export function SkeletonGrid({ count = 6 }: { count?: number }) {
+/** Thẻ biểu đồ giả: header + các cột cao thấp (vùng biểu đồ giữ chiều cao cố định). */
+export function SkeletonChart({ height = 220, bars = 12 }: { height?: number; bars?: number }) {
+  const hs = [42, 58, 35, 70, 52, 80, 46, 64, 38, 72, 56, 86, 48, 66];
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <SkeletonFrame label="Đang tải biểu đồ…" className="glass flex h-full flex-col rounded-2xl">
+      <SkeletonCardHeader />
+      <div className="flex flex-1 items-end gap-2 px-5 pb-5 pt-4" style={{ minHeight: height }}>
+        {Array.from({ length: bars }).map((_, i) => (
+          <Skeleton key={i} className="flex-1 rounded-b-sm rounded-t-md" style={{ height: `${hs[i % hs.length]}%` }} />
+        ))}
+      </div>
+    </SkeletonFrame>
+  );
+}
+
+/** Bảng giả: đầu cột + các hàng (khớp bảng Batch / Model). */
+export function SkeletonTable({ rows = 6, cols = 4, label }: { rows?: number; cols?: number; label?: string }) {
+  const widths = ["w-32", "w-12", "w-36", "w-20", "w-14", "w-24"];
+  return (
+    <SkeletonFrame label={label} className="glass overflow-hidden rounded-2xl">
+      <div className="flex items-center gap-6 border-b border-line px-5 py-3">
+        <div className="flex-1">
+          <Skeleton className="h-2.5 w-16" />
+        </div>
+        {Array.from({ length: cols - 1 }).map((_, c) => (
+          <Skeleton key={c} className={`h-2.5 ${widths[(c + 1) % widths.length]} opacity-70`} />
+        ))}
+      </div>
+      {Array.from({ length: rows }).map((_, r) => (
+        <div key={r} className="flex items-center gap-6 border-b border-line px-5 py-4 last:border-b-0">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <Skeleton className={`h-3.5 ${r % 3 === 1 ? "w-28" : "w-24"}`} />
+            {r % 3 === 1 && <Skeleton className="h-2.5 w-20" />}
+          </div>
+          {Array.from({ length: cols - 1 }).map((_, c) => (
+            <Skeleton key={c} className={`h-3 ${widths[(c + 1) % widths.length]} ${c === cols - 3 ? "rounded-full" : ""}`} />
+          ))}
+        </div>
+      ))}
+    </SkeletonFrame>
+  );
+}
+
+export function SkeletonGrid({ count = 6, label }: { count?: number; label?: string }) {
+  return (
+    <SkeletonFrame label={label ?? "Đang tải ảnh…"} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="overflow-hidden glass rounded-2xl">
+        <div key={i} className="glass overflow-hidden rounded-2xl">
           <Skeleton className="aspect-video w-full rounded-none" />
           <div className="flex flex-col gap-2.5 p-3.5">
-            <Skeleton className="h-4 w-3/4" />
-            <Skeleton className="h-2 w-full" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-4 flex-1" />
+              <Skeleton className="skeleton-soft h-5 w-14 rounded-md" />
+            </div>
+            <Skeleton className="h-1.5 w-full rounded-full" />
             <Skeleton className="h-3 w-1/2" />
           </div>
         </div>
       ))}
+    </SkeletonFrame>
+  );
+}
+
+/** Thẻ chào giả (đầu trang Tổng quan). */
+export function SkeletonHero() {
+  return (
+    <SkeletonFrame label="Đang tải tổng quan…" className="glass flex flex-wrap items-end gap-5 rounded-2xl px-6 py-6 sm:px-8 sm:py-7">
+      <div className="flex min-w-0 flex-1 basis-[22rem] flex-col gap-2.5">
+        <Skeleton className="h-3 w-28" />
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="h-3.5 w-full max-w-[60ch]" />
+      </div>
+      <Skeleton className="skeleton-soft h-10 w-44 rounded-lg" />
+    </SkeletonFrame>
+  );
+}
+
+/** Lưới Tổng quan giả: biểu đồ khối lượng + model, rủi ro + 6 KPI (cùng lưới 12 cột với trang thật). */
+export function SkeletonOverview() {
+  return (
+    <div className="grid grid-cols-12 gap-6 [&>*]:min-w-0">
+      <div className="col-span-12 lg:col-span-7 xl:col-span-8">
+        <SkeletonChart height={260} bars={14} />
+      </div>
+      <div className="col-span-12 lg:col-span-5 xl:col-span-4">
+        <SkeletonChart height={260} bars={5} />
+      </div>
+      <div className="col-span-12 lg:col-span-5 xl:col-span-4">
+        <SkeletonCard rows={5} />
+      </div>
+      <SkeletonFrame className="col-span-12 grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-7 xl:col-span-8 xl:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <SkeletonStat key={i} />
+        ))}
+      </SkeletonFrame>
     </div>
   );
 }
 
+/** Cả trang chờ (lazy route / phiên đăng nhập): thanh trên + tiêu đề + ô số + 2 thẻ – cùng khoảng cách với `Page`. */
 export function SkeletonPage() {
   return (
-    <div className="flex flex-1 flex-col gap-5 px-8 pb-7 pt-6">
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-4 w-96 max-w-full" />
+    <div className="flex flex-1 flex-col">
+      <div aria-hidden className="flex min-h-[56px] items-center gap-2 px-4 py-2.5 sm:px-6 lg:mx-3 lg:mt-3 lg:px-8">
+        <Skeleton className="h-3 w-40" />
+        <span className="flex-1" />
+        <Skeleton className="skeleton-soft size-8 rounded-full" />
+        <Skeleton className="h-3 w-24 max-md:hidden" />
       </div>
-      <SkeletonStatStrip count={4} />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SkeletonCard rows={4} />
-        <SkeletonCard rows={4} />
+      <div className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-4 pb-12 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+        <div aria-hidden className="flex flex-wrap items-end gap-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+            <Skeleton className="h-8 w-56" />
+            <Skeleton className="h-4 w-96 max-w-full" />
+          </div>
+          <Skeleton className="skeleton-soft h-10 w-32 rounded-lg" />
+        </div>
+        <SkeletonStatStrip count={4} />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <SkeletonCard rows={4} />
+          <SkeletonCard rows={4} />
+        </div>
       </div>
     </div>
   );

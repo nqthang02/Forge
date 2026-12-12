@@ -1,5 +1,5 @@
 // Trang Batch (FR-F02, F03): danh sách + lọc trạng thái + khung "Tạo batch mới".
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence } from "motion/react";
 import { useBatches } from "../api/hooks";
@@ -7,8 +7,9 @@ import type { BatchSummary, Status } from "../api/types";
 import { RiskMix, StatusChip } from "../components/domain";
 import { Page } from "../components/Layout";
 import { Stagger } from "../components/motion";
+import { Pagination, usePaged } from "../components/Pagination";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
-import { Button } from "../components/ui";
+import { Button, SkeletonTable } from "../components/ui";
 import { fmtDate, fmtInt } from "../lib/format";
 import { CreateBatchPanel } from "./CreateBatchPanel";
 
@@ -46,7 +47,7 @@ export function BatchesPage() {
     >
       <div className="flex items-start gap-5">
         <div className="min-w-0 flex-1">
-          <QueryState query={query}>
+          <QueryState query={query} skeleton={<SkeletonTable rows={7} cols={5} label="Đang tải danh sách batch…" />}>
             {(batches) =>
               batches.length ? (
                 <BatchTable batches={batches} />
@@ -71,7 +72,6 @@ export function BatchesPage() {
 function BatchTable({ batches }: { batches: BatchSummary[] }) {
   const navigate = useNavigate();
   const [filter, setFilter] = useState("all");
-  const [page, setPage] = useState(0);
 
   const counts = useMemo(
     () => Object.fromEntries(FILTERS.map((f) => [f.key, f.statuses ? batches.filter((b) => f.statuses!.includes(b.status)).length : batches.length])),
@@ -79,14 +79,11 @@ function BatchTable({ batches }: { batches: BatchSummary[] }) {
   );
   const statuses = FILTERS.find((f) => f.key === filter)?.statuses;
   const rows = statuses ? batches.filter((b) => statuses.includes(b.status)) : batches;
-  const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
-  const current = Math.min(page, pages - 1);
-  const visible = rows.slice(current * PER_PAGE, (current + 1) * PER_PAGE);
+  const paged = usePaged(rows, PER_PAGE, filter);
+  const visible = paged.items;
+  const topRef = useRef<HTMLDivElement>(null);
 
-  const choose = (key: string) => {
-    setFilter(key);
-    setPage(0);
-  };
+  const choose = (key: string) => setFilter(key);
 
   return (
     <div className="flex flex-col gap-3">
@@ -105,8 +102,8 @@ function BatchTable({ batches }: { batches: BatchSummary[] }) {
         ))}
       </div>
 
-      <div className="glass overflow-hidden rounded-2xl">
-        <table className="w-full">
+      <div ref={topRef} className="glass scroll-mt-20 overflow-x-auto rounded-2xl">
+        <table className="w-full min-w-[640px]">
           <thead className="border-b border-line bg-sunken text-left t-caption text-ink-3">
             <tr>
               <th className="px-[18px] py-2.5 font-medium">Batch</th>
@@ -144,17 +141,17 @@ function BatchTable({ batches }: { batches: BatchSummary[] }) {
         {visible.length === 0 && <p className="px-5 py-8 text-center t-small text-ink-3">Không có batch ở trạng thái này.</p>}
       </div>
 
-      <div className="flex items-center gap-2">
-        <p className="flex-1 t-small text-ink-3">
-          {rows.length ? `${current * PER_PAGE + 1}–${current * PER_PAGE + visible.length} trong ${rows.length} batch` : ""}
-        </p>
-        <Button disabled={current === 0} onClick={() => setPage(current - 1)}>
-          Trước
-        </Button>
-        <Button disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>
-          Sau
-        </Button>
-      </div>
+      <Pagination
+        page={paged.page}
+        pages={paged.pages}
+        total={paged.total}
+        perPage={paged.perPage}
+        onPage={paged.setPage}
+        perPageOptions={[10, 20, 50]}
+        onPerPage={paged.setPerPage}
+        unit="batch"
+        scrollTo={topRef}
+      />
     </div>
   );
 }

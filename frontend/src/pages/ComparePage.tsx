@@ -8,7 +8,7 @@ import { BatchPicker, RiskChip } from "../components/domain";
 import { Page } from "../components/Layout";
 import { Reveal } from "../components/motion";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
-import { Button, ButtonLink, Card, Chip, StatCell, StatStrip, TONE_BG } from "../components/ui";
+import { Button, ButtonLink, Card, Chip, SkeletonChart, SkeletonPage, SkeletonStatStrip, StatCell, StatStrip, TONE_BG } from "../components/ui";
 import { RISK_LABEL } from "../labels";
 import { serverLabel } from "../lib/cvatServer";
 import { fmtNum, fmtRatio, fmtSigned, pctChange } from "../lib/format";
@@ -20,7 +20,7 @@ export function ComparePage() {
   const { query, eligible, selected, select } = useSelectedBatch("measured");
   const compare = useCompare(selected?.id);
   return (
-    <QueryState query={query}>
+    <QueryState query={query} skeleton={<SkeletonPage />}>
       {() =>
         !selected ? (
           <Page crumbs={[{ label: "So sánh" }]} title="Baseline vs Pilot">
@@ -45,7 +45,17 @@ export function ComparePage() {
               </>
             }
           >
-            <QueryState query={compare}>{(data) => <CompareTabs data={data} batchId={selected.id} />}</QueryState>
+            <QueryState
+              query={compare}
+              skeleton={
+                <div className="flex flex-col gap-6">
+                  <SkeletonStatStrip count={3} />
+                  <SkeletonChart height={240} bars={8} />
+                </div>
+              }
+            >
+              {(data) => <CompareTabs data={data} batchId={selected.id} />}
+            </QueryState>
             <ExperimentsSection />
           </Page>
         )
@@ -210,7 +220,7 @@ function CompareView({ data, batchId }: { data: Compare; batchId: number }) {
         </Card>
       </Reveal>
 
-      <Reveal className="grid grid-cols-2 gap-5">
+      <Reveal className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <PerClassCard data={data} />
         <RiskTimeCard data={data} />
       </Reveal>
@@ -316,12 +326,12 @@ function DumbbellRow({ row }: { row: MetricRow }) {
   const verdict = change == null ? row.missing : row.better === "higher" ? (good ? "tốt hơn" : "giảm nhẹ, cần xem") : good ? (b && p ? `${row.gain} ${fmtNum(b / p, 1)}×` : "tốt hơn") : "tệ hơn";
 
   return (
-    <div className="grid grid-cols-[160px_1fr_160px] items-center gap-6 border-t border-line py-4 first:border-0 first:pt-0">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 border-t border-line py-4 first:border-0 first:pt-0 sm:grid-cols-[160px_minmax(0,1fr)_160px]">
       <div>
         <p className="t-h3">{row.label}</p>
         <p className="t-small text-ink-3">{row.better === "higher" ? "cao hơn là tốt" : "thấp hơn là tốt"}</p>
       </div>
-      <div className="relative h-12">
+      <div className="relative col-span-2 h-12 max-sm:order-last sm:col-span-1">
         <span className="absolute inset-x-0 top-[25px] h-px bg-line" />
         {b != null && p != null && (
           <span

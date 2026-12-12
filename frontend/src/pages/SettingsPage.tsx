@@ -15,7 +15,7 @@ export function SettingsPage() {
   const cvat = useMe().data?.cvat;
   return (
     <Page crumbs={[{ label: "Cài đặt" }]} title="Cài đặt" subtitle="Kết nối CVAT của bạn, ngưỡng Cổng C và tỉ lệ lấy mẫu duyệt">
-      <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-5">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <QcThresholdsCard />
         {cvat && (
           <Reveal delay={0.05}>
@@ -46,7 +46,7 @@ function CvatCard({ cvat }: { cvat: CvatStatus }) {
       )}
 
       {cvat.connected && (
-        <dl className="mb-4 grid grid-cols-[110px_1fr] gap-y-2 t-small">
+        <dl className="mb-4 grid grid-cols-[110px_minmax(0,1fr)] gap-y-2 t-small [&>dd]:truncate">
           <dt className="text-ink-2">Máy chủ</dt>
           <dd className="text-right t-code">{cvat.url}</dd>
           <dt className="text-ink-2">Tài khoản</dt>

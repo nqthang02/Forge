@@ -2,6 +2,7 @@
 import { Aurora } from "./lucian/Aurora";
 import { BackToTop } from "./lucian/BackToTop";
 import { ForgeMascot } from "./ForgeMascot";
+import { GuideTour } from "./guide/GuideTour";
 import logo from "../assets/logo.png";
 import { createContext, Fragment, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -147,6 +148,7 @@ function Sidebar({ className = "", onNavigate }: { className?: string; onNavigat
             key={to}
             to={to}
             end={to === "/"}
+            data-tour={to}
             className={({ isActive }) =>
               `group relative flex items-center gap-3 rounded-xl px-2 py-1.5 t-body transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 isActive ? "font-semibold text-ink" : "text-ink-2 hover:bg-surface-2/60 hover:text-ink"
@@ -227,7 +229,8 @@ export function AppLayout() {
         </div>
       )}
       {/* Nội dung nằm thẳng trên nền gradient; từng khối là thẻ kính (giao diện "Aurora Glass"). */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* overflow-x-clip: lưới chặn cuối cùng để không phần tử nào làm tràn ngang trang (không phá sticky như overflow-hidden). */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         <PageTransition routeKey={location.pathname} className="flex min-w-0 flex-1 flex-col">
           <Suspense fallback={<SkeletonPage />}>
             <Outlet />
@@ -235,6 +238,7 @@ export function AppLayout() {
         </PageTransition>
       </div>
       <BackToTop />
+      <GuideTour />
     </div>
     </DrawerContext.Provider>
   );
