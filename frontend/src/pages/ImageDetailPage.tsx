@@ -8,15 +8,16 @@ import { MissingImage, OpenCvatButton, RiskChip } from "../components/domain";
 import { InfoTip } from "../components/InfoTip";
 import { Page } from "../components/Layout";
 import { Reveal } from "../components/motion";
+import { Pagination, usePaged } from "../components/Pagination";
 import { QueryState } from "../components/StatePanel";
-import { Card, Chip, Meter, Skeleton } from "../components/ui";
+import { Card, Chip, Meter, Skeleton, SkeletonPage } from "../components/ui";
 import { RISK_LABEL, reached } from "../labels";
 import { fmtNum } from "../lib/format";
 import { DUR, EASE_OUT } from "../lib/motion";
 
 export function ImageDetailPage() {
   const query = useImage(Number(useParams().imageId));
-  return <QueryState query={query}>{(image) => <ImageView key={image.id} image={image} />}</QueryState>;
+  return <QueryState query={query} skeleton={<SkeletonPage />}>{(image) => <ImageView key={image.id} image={image} />}</QueryState>;
 }
 
 /** Object đáng ngờ nhất lên đầu (P(mask sai) cao, rồi SAM thấp). */
@@ -33,6 +34,7 @@ function ImageView({ image }: { image: ImageDetail }) {
   const [failed, setFailed] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const objects = [...image.objects].sort(byRisk);
+  const objPaged = usePaged(objects, 10);
   const shortName = image.file_name.replace(/\.\w+$/, "");
   const inCvat = batch ? reached(batch.status, "in_cvat") : false;
 
@@ -105,11 +107,12 @@ function ImageView({ image }: { image: ImageDetail }) {
               <h2 className="flex-1 t-h3">Vật thể</h2>
               <span className="rounded-md bg-surface-2 px-2 py-0.5 t-label text-ink-2">{objects.length}</span>
             </header>
-            <ul className="flex max-h-[520px] flex-col gap-2 overflow-auto">
-              {objects.map((o) => (
+            <ul className="flex flex-col gap-2">
+              {objPaged.items.map((o) => (
                 <ObjectRow key={o.id} object={o} onHover={setHover} />
               ))}
             </ul>
+            <Pagination className="mt-3" page={objPaged.page} pages={objPaged.pages} total={objPaged.total} perPage={objPaged.perPage} onPage={objPaged.setPage} unit="vật thể" />
             <p className="mt-4 t-small text-ink-3">Sửa mask trong CVAT (tab mới, đúng job + frame của ảnh này). Web không chỉnh mask.</p>
           </section>
 

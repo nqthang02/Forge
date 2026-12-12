@@ -1,67 +1,442 @@
-// Trang Hướng dẫn (/guide) – UX-04: sơ đồ luồng, 4 cổng, bắt đầu nhanh, ví dụ thật, thuật ngữ, lỗi thường gặp.
+// Trang Hướng dẫn (/guide), bản 3 tab (12/12): Bắt đầu (sơ đồ 8 bước + việc tiếp theo + chi tiết từng bước),
+// Cổng kiểm tra (A–D), Tra cứu (thuật ngữ + lỗi + hỏi nhanh, một ô tìm kiếm). Nội dung: flow.ts, glossary.ts, guide.ts.
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { AnimatePresence, useScroll } from "motion/react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { useBatches, useBatchGates } from "../api/hooks";
-import { Icon } from "../components/Icon";
+import { useBatches, useBatchGates, useExperiment, useMe } from "../api/hooks";
+import { RISKS, type BatchSummary } from "../api/types";
+import { ForgeMascot } from "../components/ForgeMascot";
+import { StepArt } from "../components/guide/StepArt";
+import { startGuideTour } from "../components/guide/GuideTour";
+import { Icon, type IconName } from "../components/Icon";
 import { Page } from "../components/Layout";
 import { TextLink } from "../components/TextLink";
-import { ButtonLink, Card, Chip, SkeletonCard, inputClass } from "../components/ui";
-import { FLOW, GATES, type GateId } from "../flow";
-import { GLOSSARY, GLOSSARY_GROUPS } from "../glossary";
+import { Button, ButtonLink, Card, Chip, Segmented, SkeletonCard, inputClass } from "../components/ui";
+import { FLOW, GATES, type FlowStep, type GateId } from "../flow";
+import {
+  LOOKUP,
+  LOOKUP_KIND_LABEL,
+  STEP_GUIDE,
+  currentFlowIndex,
+  fold,
+  nextAction,
+  searchLookup,
+  stepHref,
+  type LookupEntry,
+  type LookupKind,
+  type NextAction,
+} from "../guide";
+import { REVIEW_SAMPLE_PCT, RISK_LABEL } from "../labels";
 import { DUR, EASE_OUT, prefersReducedMotion } from "../lib/motion";
 
-const TOC_SECTIONS = [
-  { id: "so-do-luong", label: "1. Sơ đồ luồng" },
-  { id: "bon-cong", label: "2. Bốn cổng kiểm tra" },
-  { id: "bat-dau-nhanh", label: "3. Bắt đầu nhanh" },
-  { id: "thuat-ngu", label: "4. Từ điển thuật ngữ" },
-  { id: "loi-thuong-gap", label: "5. Lỗi thường gặp" },
-] as const;
+type Tab = "start" | "gates" | "lookup";
 
-const WHERE_LABEL: Record<"web" | "cvat" | "kaggle", { text: string; tone: "accent" | "yellow" | "neutral" }> = {
-  web: { text: "Web", tone: "accent" },
-  cvat: { text: "CVAT", tone: "yellow" },
-  kaggle: { text: "Kaggle", tone: "neutral" },
+const TABS: { value: Tab; label: string; icon: IconName }[] = [
+  { value: "start", label: "Bắt đầu", icon: "rocket" },
+  { value: "gates", label: "Cổng kiểm tra", icon: "traffic" },
+  { value: "lookup", label: "Tra cứu", icon: "search" },
+];
+
+const WHERE: Record<FlowStep["where"], { text: string; tone: "accent" | "yellow" | "neutral" }> = {
+  web: { text: "Trên web", tone: "accent" },
+  cvat: { text: "Trên CVAT", tone: "yellow" },
+  kaggle: { text: "Trên Kaggle", tone: "neutral" },
 };
 
-const QUICK_START = [
-  { step: "1. Nối CVAT", desc: "Đăng nhập CVAT (local hoặc online) hoặc dán access token – Backend tạo và kéo task trên đúng CVAT đó.", to: "/settings", cta: "Cài đặt CVAT" },
-  { step: "2. Tạo batch", desc: "Chọn split có sẵn hoặc tải 4–50 ảnh .jpg/.png lên để Cổng A kiểm tra hợp lệ.", to: "/batches", cta: "Tới Batch" },
-  { step: "3. Chạy AI", desc: "Bấm Chạy AI để YOLO26L + Cổng B + SAM2 + Cổng C chia ảnh thành Đỏ / Vàng / Xanh.", to: "/batches", cta: "Xem Batch" },
-  { step: "4. Đẩy lên CVAT", desc: "Backend tự tạo task theo từng màu (và Baseline nếu là batch thí nghiệm) trong CVAT của bạn.", to: "/batches", cta: "Xem Batch" },
-  { step: "5. Sửa Đỏ trước, rồi Vàng", desc: "Mở link CVAT từ web: sửa kỹ toàn bộ ảnh Đỏ, sau đó Vàng và mẫu Xanh (Cổng D).", to: "/review", cta: "Phân loại (Cổng C)" },
-  { step: "6. Lấy kết quả & Đo", desc: "Kéo nhãn + log thao tác về để xem mIoU, clicks/object, time saved và AI vs nhãn cuối.", to: "/compare", cta: "Xem So sánh" },
-];
+/** Link cũ /guide#cong-a, #thuat-ngu-<key>, #loi-… vẫn mở đúng tab. */
+function tabFromHash(hash: string): Tab | null {
+  if (hash.startsWith("#cong-") || hash === "#bon-cong") return "gates";
+  if (hash.startsWith("#thuat-ngu") || hash.startsWith("#loi") || hash.startsWith("#hoi")) return "lookup";
+  if (hash === "#so-do-luong" || hash === "#bat-dau-nhanh") return "start";
+  return null;
+}
 
-const COMMON_ERRORS = [
-  {
-    symptom: 'Nút "Đẩy lên CVAT" bị khóa',
-    cause: "Chưa nối CVAT hoặc token đã hết hạn / bị thu hồi",
-    fix: "Vào Cài đặt → Kết nối CVAT, dán access token mới",
-  },
-  {
-    symptom: "Báo 409 khi bấm nút hành động",
-    cause: "Batch không ở đúng bước cho phép",
-    fix: "Xem thanh bước ở chi tiết batch; hoàn thành bước trước đó",
-  },
-  {
-    symptom: 'Batch chuyển sang "Lỗi"',
-    cause: "Chạy AI lỗi giữa chừng hoặc backend vừa khởi động lại",
-    fix: 'Bấm "Chạy AI lại" (hệ thống tự bỏ qua các ảnh đã xong)',
-  },
-  {
-    symptom: '"Lấy kết quả" báo thiếu task / log',
-    cause: "Job CVAT chưa chuyển acceptance hoặc thiếu file sự kiện",
-    fix: 'Chuyển job trên CVAT sang acceptance hoặc dùng đường "Làm tay" để upload',
-  },
-  {
-    symptom: 'Khối Cổng B báo "chưa có số liệu"',
-    cause: "Batch chạy AI trước bản cập nhật 09/12",
-    fix: "Tạo batch mới hoặc chạy lại AI cho batch chưa có số liệu",
-  },
-];
+function scrollAndFlash(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+  el.classList.remove("anim-flash");
+  void el.offsetWidth;
+  el.classList.add("anim-flash");
+}
+
+export function GuidePage() {
+  const { hash } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("tab");
+  const fromParam: Tab | null = requested === "gates" || requested === "lookup" || requested === "start" ? requested : null;
+  const tab: Tab = fromParam ?? tabFromHash(hash) ?? "start";
+  const setTab = (t: Tab) => setParams({ tab: t }, { replace: true });
+
+  return (
+    <Page
+      crumbs={[{ label: "Hướng dẫn" }]}
+      title="Hướng dẫn sử dụng"
+      subtitle="8 bước từ chuẩn bị model tới học lại, 4 cổng kiểm tra chất lượng. Chọn một bước để xem cách làm."
+      actions={
+        <Button variant="secondary" icon="play" onClick={startGuideTour}>
+          Xem tour
+        </Button>
+      }
+    >
+      <div className="sticky top-16 z-20 w-full max-w-md self-start">
+        <Segmented value={tab} options={TABS} onChange={setTab} />
+      </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <m.div
+          key={tab}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: DUR.base, ease: EASE_OUT }}
+          className="flex flex-col gap-6"
+        >
+          {tab === "start" && <StartTab onOpenGates={() => setTab("gates")} />}
+          {tab === "gates" && <GatesTab hash={hash} />}
+          {tab === "lookup" && <LookupTab hash={hash} />}
+        </m.div>
+      </AnimatePresence>
+    </Page>
+  );
+}
+
+// ---------- Tab 1: Bắt đầu ----------
+
+function StartTab({ onOpenGates }: { onOpenGates: () => void }) {
+  const me = useMe().data;
+  const batches = useBatches().data;
+  const latest: BatchSummary | undefined = batches?.[0];
+  const current = currentFlowIndex(latest);
+  const [selected, setSelected] = useState(current);
+  useEffect(() => setSelected(current), [current]);
+  // Màn < lg: chi tiết nằm dưới danh sách bước nên cuộn tới để thấy ngay.
+  const select = (i: number) => {
+    setSelected(i);
+    if (window.innerWidth < 1024) {
+      window.setTimeout(() => document.getElementById("chi-tiet-buoc")?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" }), 30);
+    }
+  };
+
+  return (
+    <>
+      <NextActionCard action={nextAction(me, latest)} />
+      <Card title="Quy trình 8 bước" aside={<span className="t-small text-ink-3">Bấm một bước để xem cách làm</span>}>
+        <Stepper current={current} selected={selected} onSelect={select} hasBatch={Boolean(latest)} />
+        <p className="mt-4 flex items-center gap-2 t-small text-ink-3">
+          <Icon name="refresh" size={14} className="shrink-0 text-accent" />
+          Nhãn người đã duyệt ở bước 6–7 được dùng để học lại, cho ra model mới ở bước 0.
+        </p>
+      </Card>
+      <StepDetail
+        step={FLOW[selected]}
+        index={selected}
+        latestBatchId={latest?.id}
+        onPrev={() => setSelected(Math.max(0, selected - 1))}
+        onNext={() => setSelected(Math.min(FLOW.length - 1, selected + 1))}
+        onOpenGates={onOpenGates}
+      />
+    </>
+  );
+}
+
+const ACTION_TONE: Record<NextAction["tone"], string> = {
+  accent: "bg-accent-soft text-accent-ink",
+  red: "bg-red-soft text-red-ink",
+  yellow: "bg-yellow-soft text-yellow-ink",
+  green: "bg-green-soft text-green-ink",
+};
+
+function NextActionCard({ action }: { action: NextAction }) {
+  return (
+    <section className="glass relative flex flex-col gap-4 overflow-hidden rounded-2xl p-5 sm:flex-row sm:items-center">
+      <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-brand opacity-20 blur-3xl" />
+      {/* Mỗi màn một mascot: ở lg sidebar đã có mascot (HelpCard) nên thẻ này dùng icon. */}
+      <span className="max-lg:contents lg:hidden">
+        <ForgeMascot size={84} className="shrink-0 max-sm:self-center" />
+      </span>
+      <span aria-hidden className="relative grid size-14 shrink-0 place-items-center rounded-2xl bg-brand shadow-glow max-lg:hidden">
+        <Icon name="rocket" size={26} />
+      </span>
+      <div className="relative min-w-0 flex-1">
+        <span className={`inline-flex rounded-md px-2 py-0.5 t-caption font-semibold ${ACTION_TONE[action.tone]}`}>
+          Việc tiếp theo của bạn
+        </span>
+        <h2 className="mt-1.5 t-title text-ink [overflow-wrap:anywhere]">{action.title}</h2>
+        <p className="mt-0.5 t-body text-ink-2">{action.desc}</p>
+      </div>
+      <ButtonLink to={action.to} variant="primary" icon="arrow-right" className="relative shrink-0 max-sm:w-full">
+        {action.cta}
+      </ButtonLink>
+    </section>
+  );
+}
+
+function Stepper({
+  current,
+  selected,
+  onSelect,
+  hasBatch,
+}: {
+  current: number;
+  selected: number;
+  onSelect: (i: number) => void;
+  hasBatch: boolean;
+}) {
+  return (
+    <ol className="grid grid-cols-1 gap-1 lg:grid-cols-8 lg:gap-0" aria-label="Các bước quy trình">
+      {FLOW.map((s, i) => {
+        const done = hasBatch && i < current;
+        const now = hasBatch && i === current;
+        const isSel = i === selected;
+        return (
+          <li key={s.key} className="relative">
+            {/* đường nối: dọc ở mobile, ngang ở lg */}
+            {i < FLOW.length - 1 && (
+              <span
+                aria-hidden
+                className={`absolute left-[27px] top-11 h-[calc(100%-28px)] w-0.5 lg:left-1/2 lg:top-[27px] lg:h-0.5 lg:w-full ${
+                  done ? "bg-brand" : "bg-line-strong"
+                }`}
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => onSelect(i)}
+              aria-pressed={isSel}
+              aria-current={now ? "step" : undefined}
+              className={`group relative flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:flex-col lg:gap-2 lg:text-center ${
+                isSel ? "bg-surface-2/80" : "hover:bg-surface-2/50"
+              }`}
+            >
+              <span
+                className={`relative z-10 grid size-10 shrink-0 place-items-center rounded-full t-label font-bold transition-transform duration-150 group-hover:scale-105 motion-reduce:transform-none ${
+                  done
+                    ? "bg-green text-on-accent"
+                    : now
+                      ? "bg-brand shadow-glow"
+                      : !s.inWeb
+                        ? "border-2 border-dashed border-brand-2/70 bg-surface text-ink-2"
+                        : "border border-line-strong bg-surface text-ink-2"
+                } ${isSel && !now ? "ring-2 ring-accent ring-offset-2 ring-offset-surface" : ""}`}
+              >
+                {done ? <Icon name="check" size={16} /> : i}
+                {now && <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-brand opacity-30 motion-reduce:hidden" />}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col lg:items-center">
+                <span className={`t-label ${isSel ? "text-ink" : "text-ink-2"}`}>{s.label}</span>
+                <span className="t-caption text-ink-3">
+                  {s.stage}
+                  {s.gates.length > 0 && ` · ◆${s.gates.join(" ◆")}`}
+                </span>
+                {now && <span className="t-caption font-semibold text-accent-ink lg:mt-0.5">Bạn ở đây</span>}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function StepDetail({
+  step,
+  index,
+  latestBatchId,
+  onPrev,
+  onNext,
+  onOpenGates,
+}: {
+  step: FlowStep;
+  index: number;
+  latestBatchId: number | undefined;
+  onPrev: () => void;
+  onNext: () => void;
+  onOpenGates: () => void;
+}) {
+  const g = STEP_GUIDE[step.key];
+  const where = WHERE[step.where];
+  const rows: { icon: IconName; label: string; text: string }[] = [
+    { icon: "play", label: "Làm gì", text: g.doWhat },
+    { icon: "check", label: "Xong khi", text: g.doneWhen },
+    { icon: "alert", label: "Lưu ý", text: g.note },
+  ];
+  return (
+    <section id="chi-tiet-buoc" className="glass scroll-mt-20 overflow-hidden rounded-2xl" aria-live="polite">
+      <AnimatePresence mode="wait" initial={false}>
+        <m.div
+          key={step.key}
+          initial={{ opacity: 0, x: 16 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -16 }}
+          transition={{ duration: DUR.slow, ease: EASE_OUT }}
+          className="grid grid-cols-1 gap-5 p-5 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-center"
+        >
+          <div className="rounded-xl border border-line bg-sunken/60 p-3">
+            <StepArt step={step.key} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="t-caption text-ink-3">
+                Bước {index} · {step.stage}
+              </span>
+              <Chip tone={where.tone} dot={false}>
+                {where.text}
+              </Chip>
+              {step.gates.map((gid) => (
+                <button
+                  key={gid}
+                  type="button"
+                  onClick={onOpenGates}
+                  className="rounded-md border border-accent/30 bg-accent-soft px-2 py-0.5 t-caption text-accent-ink hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  ◆ Cổng {gid}
+                </button>
+              ))}
+            </div>
+            <h2 className="t-title text-ink">{step.label}</h2>
+            <ul className="flex flex-col gap-2">
+              {rows.map((r) => (
+                <li key={r.label} className="flex gap-2.5">
+                  <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md bg-surface-2 text-accent">
+                    <Icon name={r.icon} size={13} />
+                  </span>
+                  <p className="t-body text-ink-2">
+                    <span className="font-semibold text-ink">{r.label}: </span>
+                    {r.text}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <ButtonLink to={stepHref(step, latestBatchId)} variant="primary" icon="arrow-right">
+                {g.cta}
+              </ButtonLink>
+              <span className="flex-1" />
+              <Button variant="secondary" onClick={onPrev} disabled={index === 0}>
+                Trước
+              </Button>
+              <Button variant="secondary" onClick={onNext} disabled={index === FLOW.length - 1}>
+                Sau
+              </Button>
+            </div>
+          </div>
+        </m.div>
+      </AnimatePresence>
+    </section>
+  );
+}
+
+// ---------- Tab 2: Cổng kiểm tra ----------
+
+const GATE_STEP: Record<GateId, string> = {
+  A: "Bước 1 · Kiểm tra ảnh",
+  B: "Bước 2 · Chạy AI",
+  C: "Bước 2 · Chạy AI",
+  D: "Bước 4 · Sửa và duyệt, bước 6 · Đo",
+};
+
+const GATE_IDS = Object.keys(GATES) as GateId[];
+
+function GatesTab({ hash }: { hash: string }) {
+  useEffect(() => {
+    if (!hash.startsWith("#cong-")) return;
+    const t = window.setTimeout(() => scrollAndFlash(hash.slice(1)), 60);
+    return () => window.clearTimeout(t);
+  }, [hash]);
+
+  return (
+    <>
+      <nav className="flex flex-wrap items-center gap-2 t-small text-ink-2" aria-label="Thứ tự 4 cổng">
+        {GATE_IDS.map((gid, i) => (
+          <Fragment key={gid}>
+            {i > 0 && <Icon name="arrow-right" size={14} className="text-ink-3" />}
+            <button
+              type="button"
+              onClick={() => scrollAndFlash(`cong-${gid.toLowerCase()}`)}
+              className="glass inline-flex items-center gap-2 rounded-lg px-2.5 py-1 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <span className="t-label font-bold text-accent-ink">{gid}</span>
+              {GATES[gid].name.split("–")[1]?.trim()}
+            </button>
+          </Fragment>
+        ))}
+      </nav>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {GATE_IDS.map((gid) => {
+          const g = GATES[gid];
+          return (
+            <section key={gid} id={`cong-${gid.toLowerCase()}`} className="glass flex scroll-mt-28 flex-col gap-3 rounded-2xl p-5">
+              <header className="flex items-start gap-3">
+                <span aria-hidden className="mt-0.5 grid size-8 shrink-0 rotate-45 place-items-center rounded-md bg-brand shadow-accent">
+                  <span className="-rotate-45 t-label font-bold">{gid}</span>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="t-h3 text-ink">{g.name}</h2>
+                  <p className="t-caption text-ink-3">{GATE_STEP[gid]}</p>
+                </div>
+                <Chip tone={g.kind === "auto" ? "accent" : "yellow"}>{g.kind === "auto" ? "Tự động" : "Người duyệt"}</Chip>
+              </header>
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 t-small">
+                <dt className="text-ink-3">Kiểm tra</dt>
+                <dd className="text-ink-2">{g.checks}</dd>
+                <dt className="text-ink-3">Không đạt</dt>
+                <dd className="text-ink-2">{g.onFail}</dd>
+                <dt className="text-ink-3">Xem ở</dt>
+                <dd className="text-ink-2">{g.pageLabel}</dd>
+              </dl>
+              {gid === "C" && <RiskScale />}
+            </section>
+          );
+        })}
+      </div>
+      <RealExampleCard />
+    </>
+  );
+}
+
+/** Thanh điểm QC 0 → 1 chia 3 vùng theo ngưỡng thật (nếu Backend có), kèm tỉ lệ duyệt mẫu. */
+function RiskScale() {
+  const gold = useExperiment("gold_v0_v1").data;
+  const calib = useExperiment("qc_calibration").data;
+  const red = gold?.thresholds?.learned_red_below ?? calib?.red_below;
+  const green = gold?.thresholds?.learned_green_from ?? calib?.green_from;
+  const r = red ?? 0.5;
+  const gr = Math.max(green ?? 0.8, r);
+  const zones = [
+    { key: "red", w: r, cls: "bg-red" },
+    { key: "yellow", w: gr - r, cls: "bg-yellow" },
+    { key: "green", w: 1 - gr, cls: "bg-green" },
+  ];
+  return (
+    <div className="mt-1 rounded-xl border border-line bg-sunken/60 p-3">
+      <div className="mb-1.5 flex justify-between t-caption text-ink-3">
+        <span>Điểm QC 0 · dễ sai</span>
+        <span>1 · tin cậy</span>
+      </div>
+      <div className="flex h-3 overflow-hidden rounded-full">
+        {zones.map((z) => (
+          <span key={z.key} className={z.cls} style={{ width: `${z.w * 100}%` }} />
+        ))}
+      </div>
+      {red !== undefined && green !== undefined && (
+        <div className="relative mt-1 h-4 t-caption tabular-nums text-ink-3">
+          <span className="absolute -translate-x-1/2" style={{ left: `${r * 100}%` }}>{red.toFixed(2)}</span>
+          <span className="absolute -translate-x-1/2" style={{ left: `${gr * 100}%` }}>{green.toFixed(2)}</span>
+        </div>
+      )}
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        {RISKS.map((k) => (
+          <div key={k} className="flex flex-col items-center gap-1 rounded-lg bg-surface/60 px-2 py-1.5 text-center">
+            <Chip tone={k}>{RISK_LABEL[k]}</Chip>
+            <span className="t-small text-ink-2">duyệt {REVIEW_SAMPLE_PCT[k]}%</span>
+          </div>
+        ))}
+      </div>
+      {red === undefined && <p className="mt-2 t-caption text-ink-3">Vị trí ngưỡng chỉ để minh hoạ, chưa có số liệu hiệu chỉnh.</p>}
+    </div>
+  );
+}
 
 function RealExampleCard() {
   const batches = useBatches().data;
@@ -74,17 +449,17 @@ function RealExampleCard() {
   const bText = g.B.boxes_detected !== null ? `${g.B.boxes_kept}/${g.B.boxes_detected} box` : "chưa có số liệu";
   const errRate = g.D.green_sample_error_rate !== null ? `${(g.D.green_sample_error_rate * 100).toFixed(1)}%` : "—";
   return (
-    <Card title={`Ví dụ thật từ batch "${measured.name}"`} hoverable>
+    <Card title={`Ví dụ thật từ batch “${measured.name}”`} hoverable>
       <div className="flex flex-wrap items-center gap-2 t-body">
-        <Chip tone="green">Cổng A: giữ {g.A.valid}/{g.A.valid + g.A.invalid} ảnh</Chip>
+        <Chip tone="green">A: giữ {g.A.valid}/{g.A.valid + g.A.invalid} ảnh</Chip>
         <Icon name="arrow-right" size={14} className="text-ink-3" />
-        <Chip tone="accent">Cổng B: giữ {bText}</Chip>
+        <Chip tone="accent">B: giữ {bText}</Chip>
         <Icon name="arrow-right" size={14} className="text-ink-3" />
         <Chip tone="yellow">
-          Cổng C: {g.C.counts.red} Đỏ / {g.C.counts.yellow} Vàng / {g.C.counts.green} Xanh
+          C: {g.C.counts.red} Đỏ / {g.C.counts.yellow} Vàng / {g.C.counts.green} Xanh
         </Chip>
         <Icon name="arrow-right" size={14} className="text-ink-3" />
-        <Chip tone={g.D.green_alert ? "red" : "green"}>Cổng D: lỗi mẫu Xanh {errRate}</Chip>
+        <Chip tone={g.D.green_alert ? "red" : "green"}>D: lỗi mẫu Xanh {errRate}</Chip>
       </div>
       <div className="mt-3">
         <TextLink to={`/batches/${measured.id}`} effect="arrow" className="t-label text-accent-ink">
@@ -95,362 +470,168 @@ function RealExampleCard() {
   );
 }
 
-export function GuidePage() {
-  const navigate = useNavigate();
-  const batches = useBatches().data;
-  const latestBatchId = batches?.[0]?.id;
-  const { scrollYProgress } = useScroll();
-  const [showBackToTop, setShowBackToTop] = useState(false);
-  const [activeSection, setActiveSection] = useState<string>(TOC_SECTIONS[0].id);
+// ---------- Tab 3: Tra cứu ----------
 
-  useEffect(() => {
-    const onScroll = () => setShowBackToTop(window.scrollY > 600);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+const KIND_FILTERS: { value: LookupKind | "all"; label: string }[] = [
+  { value: "all", label: "Tất cả" },
+  { value: "term", label: LOOKUP_KIND_LABEL.term },
+  { value: "error", label: LOOKUP_KIND_LABEL.error },
+  { value: "faq", label: LOOKUP_KIND_LABEL.faq },
+];
 
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.IntersectionObserver === "undefined") {
-      return;
-    }
-    const elements = TOC_SECTIONS.map((s) => document.getElementById(s.id)).filter(
-      (el): el is HTMLElement => el !== null,
-    );
-    if (elements.length === 0) return;
+const KIND_DOT: Record<LookupKind, string> = { term: "bg-accent", error: "bg-red", faq: "bg-green" };
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible.length > 0) {
-          setActiveSection(visible[0].target.id);
-        }
-      },
-      { rootMargin: "-15% 0px -65% 0px", threshold: 0 },
-    );
-
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
-
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
-  };
-
-  const scrollToSection = (id: string) => {
-    setActiveSection(id);
-    const el = document.getElementById(id);
-    el?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
-  };
-
-  const openStep = (page?: string) => {
-    if (!page) return;
-    if (page.includes(":id")) {
-      navigate(latestBatchId ? page.replace(":id", String(latestBatchId)) : "/batches");
-    } else {
-      navigate(page);
-    }
-  };
-
-  return (
-    <>
-      <m.div
-        aria-hidden
-        className="fixed top-0 left-0 right-0 z-50 h-0.5 origin-left bg-accent motion-reduce:hidden"
-        style={{ scaleX: scrollYProgress }}
-      />
-      <Page
-        crumbs={[{ label: "Hướng dẫn" }]}
-        title="Hướng dẫn quy trình M26"
-        subtitle="Toàn cảnh 8 bước (GĐ0 → GĐ4) và 4 cổng kiểm tra chất lượng A, B, C, D."
-      >
-        <nav
-          aria-label="Mục lục hướng dẫn"
-          className="sticky top-16 z-20 flex flex-wrap items-center gap-1.5 glass rounded-2xl px-3 py-2"
-        >
-          {TOC_SECTIONS.map((s) => {
-            const active = activeSection === s.id;
-            return (
-              <a
-                key={s.id}
-                href={`#${s.id}`}
-                aria-current={active ? "location" : undefined}
-                onClick={(e) => {
-                  e.preventDefault();
-                  scrollToSection(s.id);
-                }}
-                className={`rounded-lg px-2.5 py-1 t-small transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                  active
-                    ? "bg-accent-soft font-medium text-accent-ink"
-                    : "text-ink-2 hover:bg-sunken hover:text-ink"
-                }`}
-              >
-                {s.label}
-              </a>
-            );
-          })}
-        </nav>
-
-        {/* 1. Sơ đồ luồng 8 bước + 4 cổng */}
-        <div id="so-do-luong" className="scroll-mt-28">
-          <Card
-            title="1. Sơ đồ luồng quy trình"
-            aside={<span className="t-small text-ink-3">Ô nét đứt tím: chạy trên Kaggle · Hình thoi: cổng kiểm tra</span>}
-          >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {FLOW.map((step, idx) => {
-            const w = WHERE_LABEL[step.where];
-            return (
-              <button
-                key={step.key}
-                type="button"
-                onClick={() => openStep(step.page)}
-                className={`card-hover group flex flex-col gap-2 rounded-xl p-3.5 text-left ${
-                  !step.inWeb
-                    ? "border-2 border-dashed border-accent/60 bg-accent-soft/40"
-                    : "border border-line bg-sunken"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="t-caption text-ink-3">
-                    {idx}. {step.stage}
-                  </span>
-                  <Chip tone={w.tone} dot={false}>
-                    {w.text}
-                  </Chip>
-                </div>
-                <p className="t-h3 text-ink group-hover:text-accent-ink">{step.label}</p>
-                <p className="t-small text-ink-2 line-clamp-2">{step.output}</p>
-                {step.gates.length > 0 && (
-                  <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
-                    {step.gates.map((gid) => (
-                      <span
-                        key={gid}
-                        className="inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent-soft px-2 py-0.5 t-caption text-accent-ink"
-                      >
-                        ◆ Cổng {gid}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-3 flex items-center gap-2 t-small text-ink-2">
-          <Icon name="refresh" size={14} className="text-accent" />
-          Vòng phản hồi: Nhãn người xác nhận ở bước 6–7 được dùng để học lại trên Kaggle → cập nhật Model mới về bước 0.
-        </p>
-      </Card>
-        </div>
-
-      {/* 4. Ví dụ thật nếu có batch đã Đo */}
-      <RealExampleCard />
-
-      {/* 2. Bảng 4 cổng */}
-      <div id="bon-cong" className="scroll-mt-28">
-        <Card title="2. Bốn cổng kiểm tra (A, B, C, D)">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left t-body">
-            <thead>
-              <tr className="border-b border-line t-label text-ink-2">
-                <th className="py-2 pr-4">Cổng</th>
-                <th className="py-2 pr-4">Kiểm tra gì</th>
-                <th className="py-2 pr-4">Không đạt thì</th>
-                <th className="py-2 pr-4">Loại</th>
-                <th className="py-2">Xem ở</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {(Object.keys(GATES) as GateId[]).map((gid) => {
-                const g = GATES[gid];
-                return (
-                  <tr key={gid} id={`cong-${gid.toLowerCase()}`} className="row-hover">
-                    <td className="py-3 pr-4 font-medium whitespace-nowrap">{g.name}</td>
-                    <td className="py-3 pr-4 text-ink-2">{g.checks}</td>
-                    <td className="py-3 pr-4 text-ink-2">{g.onFail}</td>
-                    <td className="py-3 pr-4 whitespace-nowrap">
-                      <Chip tone={g.kind === "auto" ? "accent" : "yellow"}>
-                        {g.kind === "auto" ? "Tự động" : "Người + tự tính"}
-                      </Chip>
-                    </td>
-                    <td className="py-3 whitespace-nowrap text-ink-2">{g.pageLabel}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-      </div>
-
-      {/* 3. Bắt đầu nhanh */}
-      <div id="bat-dau-nhanh" className="scroll-mt-28">
-        <Card title="3. Bắt đầu nhanh (6 bước)">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {QUICK_START.map((q) => (
-            <div key={q.step} className="card-hover flex flex-col justify-between gap-3 rounded-xl border border-line bg-sunken p-4">
-              <div>
-                <p className="t-h3 text-ink">{q.step}</p>
-                <p className="mt-1 t-small text-ink-2">{q.desc}</p>
-              </div>
-              <ButtonLink to={q.to} variant="secondary" icon="arrow-right" className="self-start">
-                {q.cta}
-              </ButtonLink>
-            </div>
-          ))}
-        </div>
-      </Card>
-      </div>
-
-      {/* 5. Thuật ngữ */}
-      <GlossarySection />
-
-      {/* 6. Lỗi thường gặp */}
-      <div id="loi-thuong-gap" className="scroll-mt-28">
-        <Card title="5. Lỗi thường gặp & cách xử lý">
-          <div className="divide-y divide-line">
-            {COMMON_ERRORS.map((err) => (
-              <div key={err.symptom} className="row-hover grid grid-cols-1 gap-2 py-3 md:grid-cols-3">
-                <p className="t-label text-red-ink">{err.symptom}</p>
-                <p className="t-small text-ink-2">{err.cause}</p>
-                <p className="t-small text-ink">{err.fix}</p>
-              </div>
-            ))}
-          </div>
-        </Card>
-      </div>
-    </Page>
-      <AnimatePresence>
-        {showBackToTop && (
-          <m.button
-            type="button"
-            onClick={scrollToTop}
-            aria-label="Lên đầu"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            transition={{ duration: DUR.base, ease: EASE_OUT }}
-            className="fixed bottom-6 right-6 z-40 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 py-2 t-label text-ink shadow-md transition-colors duration-150 hover:bg-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <Icon name="arrow-right" size={14} className="-rotate-90" />
-            Lên đầu
-          </m.button>
-        )}
-      </AnimatePresence>
-    </>
-  );
-}
-
-// ---------- 4. Từ điển thuật ngữ ----------
-
-/** Tô sáng phần khớp từ khoá tìm kiếm. */
+/** Tô sáng phần khớp (so khớp không dấu; fold giữ nguyên độ dài chuỗi tiếng Việt dựng sẵn). */
 function Highlight({ text, q }: { text: string; q: string }): ReactNode {
-  if (!q) return text;
-  const i = text.toLowerCase().indexOf(q);
+  const fq = fold(q.trim());
+  if (!fq) return text;
+  const ft = fold(text);
+  const i = ft.length === text.length ? ft.indexOf(fq) : -1;
   if (i < 0) return text;
   return (
     <Fragment>
       {text.slice(0, i)}
-      <mark className="rounded-[3px] bg-yellow-soft px-0.5 text-ink">{text.slice(i, i + q.length)}</mark>
-      {text.slice(i + q.length)}
+      <mark className="rounded-sm bg-yellow-soft px-0.5 text-ink">{text.slice(i, i + fq.length)}</mark>
+      {text.slice(i + fq.length)}
     </Fragment>
   );
 }
 
-function GlossarySection() {
-  const [search, setSearch] = useState("");
-  const { hash } = useLocation();
-  const q = search.trim().toLowerCase();
+function LookupTab({ hash }: { hash: string }) {
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<LookupKind | "all">("all");
+  const [openId, setOpenId] = useState<string | null>(null);
 
-  const groups = useMemo(
-    () =>
-      GLOSSARY_GROUPS.map((g) => ({
-        ...g,
-        items: g.keys
-          .map((k) => [k, GLOSSARY[k]] as const)
-          .filter(([, v]) => v && (!q || `${v.term} ${v.label} ${v.summary}`.toLowerCase().includes(q))),
-      })).filter((g) => g.items.length > 0),
-    [q],
-  );
-  const total = GLOSSARY_GROUPS.reduce((s, g) => s + g.keys.length, 0);
-  const shown = groups.reduce((s, g) => s + g.items.length, 0);
-
-  // Mở từ InfoTip (/guide#thuat-ngu-<key>): cuộn tới thẻ và nháy viền.
+  // Mở từ InfoTip (/guide#thuat-ngu-<key>) hoặc link lỗi: mở thẻ đó, cuộn tới và nháy viền.
   useEffect(() => {
-    if (!hash.startsWith("#thuat-ngu")) return;
-    const el = document.getElementById(hash.slice(1));
-    if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.classList.remove("anim-flash");
-    void el.offsetWidth;
-    el.classList.add("anim-flash");
+    const id = hash.slice(1);
+    if (!LOOKUP.some((e) => e.id === id)) return;
+    setQuery("");
+    setKind("all");
+    setOpenId(id);
+    const t = window.setTimeout(() => scrollAndFlash(id), 80);
+    return () => window.clearTimeout(t);
   }, [hash]);
 
-  return (
-    <section id="thuat-ngu" className="scroll-mt-28 glass rounded-2xl px-5 pb-5 pt-[18px]">
-      <header className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3">
-        <div className="min-w-[14rem] flex-1">
-          <h2 className="t-h3">4. Từ điển thuật ngữ</h2>
-          <p className="mt-1 t-small text-ink-3">Các con số và nhãn bạn sẽ gặp trên web, xếp theo chỗ chúng xuất hiện trong luồng.</p>
-        </div>
-        <div className="flex w-full items-center gap-3 sm:w-auto">
-          <label className="relative block w-full sm:w-80">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">
-              <Icon name="search" size={16} />
-            </span>
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm: QC, mIoU, H1…"
-              aria-label="Tìm thuật ngữ"
-              className={`${inputClass} py-2 pl-9`}
-            />
-          </label>
-          <span className="shrink-0 t-small text-ink-3">
-            {q ? `${shown}/${total}` : total} thuật ngữ
-          </span>
-        </div>
-      </header>
+  const results = useMemo(() => searchLookup(LOOKUP, query, kind), [query, kind]);
+  const counts = useMemo(() => {
+    const base = searchLookup(LOOKUP, query, "all");
+    return {
+      all: base.length,
+      term: base.filter((e) => e.kind === "term").length,
+      error: base.filter((e) => e.kind === "error").length,
+      faq: base.filter((e) => e.kind === "faq").length,
+    };
+  }, [query]);
+  const grouped = useMemo(
+    () =>
+      (["term", "error", "faq"] as const)
+        .map((k) => ({ kind: k, items: results.filter((e) => e.kind === k) }))
+        .filter((g) => g.items.length > 0),
+    [results],
+  );
+  // Ít kết quả khi đang tìm: mở sẵn để đọc ngay.
+  const autoOpen = query.trim() !== "" && results.length <= 3;
 
-      {groups.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-line px-4 py-8 text-center">
-          <p className="t-body text-ink-2">Không có thuật ngữ nào khớp “{search.trim()}”.</p>
-          <button type="button" onClick={() => setSearch("")} className="mt-2 t-label text-accent-ink hover:underline">
+  return (
+    <Card>
+      <div className="flex flex-col gap-3">
+        <label className="relative block">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">
+            <Icon name="search" size={16} />
+          </span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Gõ để tìm: mIoU, token, 409, Đỏ…"
+            aria-label="Tìm trong Tra cứu"
+            className={`${inputClass} py-2.5 pl-9`}
+          />
+        </label>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc theo loại">
+          {KIND_FILTERS.map((f) => {
+            const active = kind === f.value;
+            return (
+              <button
+                key={f.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setKind(f.value)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 t-small transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  active ? "border-transparent bg-brand font-semibold" : "border-line text-ink-2 hover:border-line-strong hover:text-ink"
+                }`}
+              >
+                {f.label}
+                <span className={`tabular-nums ${active ? "opacity-80" : "text-ink-3"}`}>{counts[f.value]}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {results.length === 0 ? (
+        <div className="mt-4 rounded-xl border border-dashed border-line px-4 py-8 text-center">
+          <p className="t-body text-ink-2">Không tìm thấy “{query.trim()}”.</p>
+          <button type="button" onClick={() => setQuery("")} className="mt-2 t-label text-accent-ink hover:underline">
             Xoá từ khoá
           </button>
         </div>
       ) : (
-        <div className="flex flex-col gap-5">
-          {groups.map((g) => (
-            <div key={g.id}>
-              <div className="mb-2 flex items-baseline gap-2">
-                <h3 className="t-label text-ink">{g.title}</h3>
-                <span className="t-caption text-ink-3">{g.hint}</span>
-              </div>
-              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
-                {g.items.map(([k, item]) => (
-                  <article
-                    key={k}
-                    id={`thuat-ngu-${k}`}
-                    className="scroll-mt-24 rounded-lg border border-line bg-sunken px-3.5 py-3 transition-colors hover:border-line-strong"
-                  >
-                    <p className="t-label text-ink">
-                      <Highlight text={item.term} q={q} />
-                    </p>
-                    <p className="mt-1 t-small leading-relaxed text-ink-2">
-                      <Highlight text={item.summary} q={q} />
-                    </p>
-                  </article>
+        <div className="mt-4 flex flex-col gap-4">
+          {grouped.map((g) => (
+            <div key={g.kind}>
+              {kind === "all" && <h3 className="mb-1.5 t-caption font-semibold uppercase tracking-wide text-ink-3">{LOOKUP_KIND_LABEL[g.kind]}</h3>}
+              <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line">
+                {g.items.map((e) => (
+                  <LookupItem
+                    key={e.id}
+                    entry={e}
+                    query={query}
+                    open={autoOpen || openId === e.id}
+                    onToggle={() => setOpenId(openId === e.id ? null : e.id)}
+                  />
                 ))}
-              </div>
+              </ul>
             </div>
           ))}
         </div>
       )}
-    </section>
+    </Card>
+  );
+}
+
+function LookupItem({ entry: e, query, open, onToggle }: { entry: LookupEntry; query: string; open: boolean; onToggle: () => void }) {
+  return (
+    <li id={e.id} className="scroll-mt-28">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+      >
+        <span className={`size-1.5 shrink-0 rounded-full ${KIND_DOT[e.kind]}`} />
+        <span className="min-w-0 flex-1 t-label text-ink">
+          <Highlight text={e.title} q={query} />
+        </span>
+        {e.kind === "term" && <span className="shrink-0 t-caption text-ink-3 max-sm:hidden">{e.group}</span>}
+        <Icon name="chevron" size={14} className={`shrink-0 text-ink-3 transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="anim-fade-up flex flex-col gap-1.5 bg-sunken/50 px-3.5 pb-3 pl-8 pt-1">
+          {e.lines.map((l, k) => (
+            <p key={k} className="t-small text-ink-2">
+              {l.label && <span className="font-semibold text-ink">{l.label}: </span>}
+              <Highlight text={l.text} q={query} />
+            </p>
+          ))}
+          {e.link && (
+            <Link to={e.link.to} className="mt-0.5 inline-flex w-fit items-center gap-1 t-small font-semibold text-accent-ink hover:underline">
+              {e.link.label} <Icon name="arrow-right" size={12} />
+            </Link>
+          )}
+        </div>
+      )}
+    </li>
   );
 }

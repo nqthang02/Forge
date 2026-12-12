@@ -53,11 +53,23 @@
   animation: m26Flash 1.6s var(--ease-out);
 }
 
+/* Skeleton "Aurora Glass": khối mờ trong suốt trên thẻ kính + vệt sáng xanh–tím quét chéo.
+ * Các khối trong cùng một thẻ quét đồng pha (background-attachment: fixed → một vệt chạy liền qua nhiều khối). */
 .skeleton {
-  background: linear-gradient(90deg, var(--surface-2) 25%, var(--sunken) 50%, var(--surface-2) 75%);
+  background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+  background-image: linear-gradient(105deg,
+    transparent 35%,
+    color-mix(in srgb, var(--accent) 16%, transparent) 45%,
+    color-mix(in srgb, var(--brand-2) 22%, transparent) 50%,
+    color-mix(in srgb, var(--accent) 16%, transparent) 55%,
+    transparent 65%);
   background-size: 200% 100%;
-  animation: m26Shimmer 1.4s var(--ease-in-out) infinite;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  animation: m26Shimmer 1.6s var(--ease-in-out) infinite;
 }
+/* Khối icon / avatar giả: tròn hoặc bo lớn, nhạt hơn một chút */
+.skeleton-soft { background-color: color-mix(in srgb, var(--ink) 5%, transparent); }
 
 .card-hover {
   transition:

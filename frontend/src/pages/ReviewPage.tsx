@@ -1,5 +1,5 @@
 // Phân loại (Cổng C) (FR-F06, UX-08, UX-10): 3 tab Đỏ/Vàng/Xanh + tab mẫu duyệt Cổng D, lọc ảnh có sửa, lazy loading + skeleton.
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -9,8 +9,9 @@ import { BatchPicker, MissingImage, OpenCvatButton, RiskChip, taskServer } from 
 import { InfoTip } from "../components/InfoTip";
 import { Page } from "../components/Layout";
 import { Stagger } from "../components/motion";
+import { Pagination } from "../components/Pagination";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
-import { Button, ButtonLink, Chip, Meter, Skeleton, SkeletonCard, SkeletonGrid, TONE_BG } from "../components/ui";
+import { ButtonLink, Chip, Meter, Skeleton, SkeletonCard, SkeletonGrid, SkeletonPage, TONE_BG } from "../components/ui";
 import { QC_REASON, RISK_HINT, RISK_LABEL, reached } from "../labels";
 import { fmtNum } from "../lib/format";
 import { DUR, EASE_OUT } from "../lib/motion";
@@ -22,7 +23,7 @@ export function ReviewPage() {
   const { query, eligible, selected, select } = useSelectedBatch("ai_done");
   const batch = useBatch(selected?.id);
   return (
-    <QueryState query={query}>
+    <QueryState query={query} skeleton={<SkeletonPage />}>
       {() =>
         !selected ? (
           <Page crumbs={[{ label: "Phân loại (Cổng C)" }]} title="Phân loại (Cổng C)" helpAnchor="cong-c">
@@ -79,6 +80,7 @@ function ReviewBoard({ batch }: { batch: BatchDetail }) {
   const tab: Tab = raw === "sample" || RISKS.includes(raw as Risk) ? (raw as Tab) : "red";
   const [onlyChanged, setOnlyChanged] = useState(false);
   const [page, setPage] = useState(1);
+  const gridTop = useRef<HTMLDivElement>(null);
 
   const gates = useBatchGates(batch.id, batch.status).data?.gates;
   const redBelow = gates?.C.thresholds.red_below;
@@ -132,6 +134,7 @@ function ReviewBoard({ batch }: { batch: BatchDetail }) {
         )}
       </div>
 
+      <div ref={gridTop} aria-hidden className="-mt-3 scroll-mt-24" />
       {images.isPending ? (
         <SkeletonGrid count={6} />
       ) : (
@@ -162,7 +165,7 @@ function ReviewBoard({ batch }: { batch: BatchDetail }) {
                     </Stagger>
                   </m.div>
                 </AnimatePresence>
-                <Pager page={data.page} pages={Math.ceil(data.total / PAGE_SIZE)} total={data.total} onPage={setPage} />
+                <Pagination page={data.page} pages={Math.max(1, Math.ceil(data.total / PAGE_SIZE))} total={data.total} perPage={PAGE_SIZE} onPage={setPage} unit="ảnh" scrollTo={gridTop} />
               </>
             )
           }
@@ -260,18 +263,3 @@ function ImageTile({
   );
 }
 
-function Pager({ page, pages, total, onPage }: { page: number; pages: number; total: number; onPage: (p: number) => void }) {
-  return (
-    <div className="flex items-center gap-2">
-      <p className="flex-1 t-small text-ink-3">
-        Trang {page}/{pages} · {total} ảnh
-      </p>
-      <Button disabled={page <= 1} onClick={() => onPage(page - 1)}>
-        Trước
-      </Button>
-      <Button disabled={page >= pages} onClick={() => onPage(page + 1)}>
-        Sau
-      </Button>
-    </div>
-  );
-}

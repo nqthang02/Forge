@@ -4,21 +4,13 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import * as m from "motion/react-m";
 import { DUR, EASE_OUT } from "../lib/motion";
 import { Icon } from "./Icon";
-import { Button } from "./ui";
+import { Button, SkeletonCard } from "./ui";
 
 const box = "flex flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-line-strong bg-sunken/60 backdrop-blur-sm px-6 py-12 text-center";
 
+/** Khung chờ mặc định: thẻ kính skeleton (giao diện Aurora Glass); `text` đọc cho trình đọc màn hình. */
 export function LoadingPanel({ text = "Đang tải dữ liệu…" }: { text?: string }) {
-  return (
-    <div className={box} role="status">
-      <div className="mb-4 flex w-64 flex-col items-center gap-3">
-        {["w-48", "w-64", "w-40"].map((w) => (
-          <span key={w} className={`h-2 animate-pulse rounded-full bg-surface-2 motion-reduce:animate-none ${w}`} />
-        ))}
-      </div>
-      <p className="t-h3">{text}</p>
-    </div>
-  );
+  return <SkeletonCard rows={4} label={text} />;
 }
 
 export function EmptyPanel({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
@@ -58,12 +50,15 @@ export function QueryState<T>({
   query,
   children,
   className = "flex flex-col gap-6",
+  skeleton,
 }: {
   query: UseQueryResult<T>;
   children: (data: T) => ReactNode;
   className?: string;
+  /** Khung chờ có cùng bố cục với nội dung (vd. SkeletonTable, SkeletonGrid); mặc định một thẻ skeleton. */
+  skeleton?: ReactNode;
 }) {
-  if (query.isPending) return <LoadingPanel />;
+  if (query.isPending) return <>{skeleton ?? <LoadingPanel />}</>;
   if (query.isError) return <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <m.div className={className} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.fast, ease: EASE_OUT }}>

@@ -6,6 +6,7 @@ import * as m from "motion/react-m";
 import { useCreateBatch, useInvalidImages } from "../api/hooks";
 import { SPLITS, type BatchDetail, type Half, type Split } from "../api/types";
 import { Icon } from "../components/Icon";
+import { Pagination, usePaged } from "../components/Pagination";
 import { Button, ButtonLink, Card, Field, FormError, Segmented, inputClass } from "../components/ui";
 import { INVALID_REASON, SPLIT_LABEL } from "../labels";
 import { fmtInt, fmtNum } from "../lib/format";
@@ -276,11 +277,7 @@ function CreatedResult({ batch, onAgain }: { batch: BatchDetail; onAgain: () => 
           <span className="rounded-[2px] bg-green" style={{ flexGrow: batch.image_count }} />
           {batch.invalid_count > 0 && <span className="rounded-[2px] bg-red" style={{ flexGrow: batch.invalid_count }} />}
         </div>
-        {invalid.data?.map((img) => (
-          <p key={img.file_name} className="t-code text-red-ink">
-            {img.file_name} — {INVALID_REASON[img.reason] ?? img.reason}
-          </p>
-        ))}
+        <InvalidLines items={invalid.data ?? []} />
         {total === 0 && <p className="t-small text-ink-3">Không có ảnh nào.</p>}
       </div>
       <div className="mt-4 flex justify-end gap-2">
@@ -292,5 +289,19 @@ function CreatedResult({ batch, onAgain }: { batch: BatchDetail; onAgain: () => 
         </ButtonLink>
       </div>
     </Card>
+  );
+}
+
+function InvalidLines({ items }: { items: { file_name: string; reason: string }[] }) {
+  const paged = usePaged(items, 6);
+  return (
+    <>
+      {paged.items.map((img) => (
+        <p key={img.file_name} className="truncate t-code text-red-ink" title={img.file_name}>
+          {img.file_name} — {INVALID_REASON[img.reason] ?? img.reason}
+        </p>
+      ))}
+      <Pagination page={paged.page} pages={paged.pages} total={paged.total} perPage={paged.perPage} onPage={paged.setPage} unit="ảnh" />
+    </>
   );
 }

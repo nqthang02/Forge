@@ -1,14 +1,15 @@
 // Ảnh của tôi (kế hoạch lưu ảnh cloud 12/12): dung lượng đã dùng / hạn mức, các batch của tài khoản kèm ảnh bìa,
 // xóa batch (xác nhận 2 bước, không dùng hộp thoại trình duyệt). Ảnh bìa qua `/images/{id}/original`:
 // Backend kiểm quyền rồi trả file hoặc chuyển hướng tới link cloud ký tạm.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useDeleteBatch, useStorage, useOverlaySrc } from "../api/hooks";
 import type { StorageBatch } from "../api/types";
 import { Page } from "../components/Layout";
+import { Pagination, usePaged } from "../components/Pagination";
 import { QueryState, EmptyPanel } from "../components/StatePanel";
 import { useErrorToast, useToast } from "../components/Toast";
-import { Button, ButtonLink, Card, Meter, StatCell, StatStrip } from "../components/ui";
+import { Button, ButtonLink, Card, Meter, SkeletonCard, SkeletonStatStrip, StatCell, StatStrip } from "../components/ui";
 import { MissingImage, StatusChip } from "../components/domain";
 import { fmtDate, fmtInt } from "../lib/format";
 
@@ -23,7 +24,15 @@ export function MyImagesPage() {
       title="Ảnh của tôi"
       subtitle="Mọi batch và ảnh của tài khoản đang đăng nhập. Đăng nhập ở máy nào cũng xem được khi Backend lưu ảnh trên cloud."
     >
-      <QueryState query={storage}>
+      <QueryState
+        query={storage}
+        skeleton={
+          <div className="flex flex-col gap-6">
+            <SkeletonStatStrip count={4} />
+            <SkeletonCard rows={5} label="Đang tải ảnh của bạn…" />
+          </div>
+        }
+      >
         {(s) => (
           <>
             <StatStrip>
@@ -49,16 +58,27 @@ export function MyImagesPage() {
                 action={<ButtonLink variant="primary" icon="upload" to="/batches">Tải ảnh lên</ButtonLink>}
               />
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {s.batches.map((b) => (
-                  <BatchTile key={b.id} batch={b} />
-                ))}
-              </div>
+              <BatchTiles batches={s.batches} />
             )}
           </>
         )}
       </QueryState>
     </Page>
+  );
+}
+
+function BatchTiles({ batches }: { batches: StorageBatch[] }) {
+  const paged = usePaged(batches, 9);
+  const topRef = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={topRef} className="flex scroll-mt-20 flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {paged.items.map((b) => (
+          <BatchTile key={b.id} batch={b} />
+        ))}
+      </div>
+      <Pagination page={paged.page} pages={paged.pages} total={paged.total} perPage={paged.perPage} onPage={paged.setPage} unit="batch" scrollTo={topRef} />
+    </div>
   );
 }
 

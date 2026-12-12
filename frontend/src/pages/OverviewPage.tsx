@@ -18,7 +18,7 @@ import { Aurora } from "../components/lucian/Aurora";
 import { InlineAlerts } from "../components/lucian/InlineAlerts";
 import { CountUp } from "../components/motion";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
-import { ButtonLink, Card, Segmented, Skeleton } from "../components/ui";
+import { ButtonLink, Card, Segmented, Skeleton, SkeletonHero, SkeletonOverview } from "../components/ui";
 import { CURRENT_WEB_STEP, WEB_STEPS, stepLabelWithGate } from "../flow";
 import { RISK_LABEL, REVIEW_SAMPLE_PCT } from "../labels";
 import { fmtDate, fmtInt, fmtNum, pctChange } from "../lib/format";
@@ -63,8 +63,8 @@ export function OverviewPage() {
         </>
       }
     >
-      <WelcomeCard batches={batches} />
-      <QueryState query={query} className="grid grid-cols-12 gap-6 [&>*]:min-w-0">
+      {query.isPending ? <SkeletonHero /> : <WelcomeCard batches={batches} />}
+      <QueryState query={query} className="grid grid-cols-12 gap-6 [&>*]:min-w-0" skeleton={<SkeletonOverview />}>
         {(list) =>
           list.length === 0 ? (
             <div className="col-span-12">
@@ -210,7 +210,7 @@ function ModelCard() {
         className={worse ? "border-red" : ""}
       >
         {models.isPending ? (
-          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-[230px] w-full rounded-xl" />
         ) : scores.length === 0 ? (
           <ChartEmpty text="Chưa có số mIoU test vàng của model nào." />
         ) : (
