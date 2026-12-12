@@ -91,3 +91,8 @@ Thumbs.db
 
 # Cache cài đặt (pip, file tạm) đặt trên ổ D
 .cache/
+
+# --- Tu dong deploy (deploy/windows/auto-update.ps1): trang thai/log va thu muc build tam ---
+deploy/state/
+frontend/dist-new/
+frontend/dist-old/
