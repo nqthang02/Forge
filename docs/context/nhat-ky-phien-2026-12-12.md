@@ -25,6 +25,13 @@
   - `frontend/src/pages/ModelsPage.tsx`: hiển thị `Detector (YOLO26-X + SAM2.1-S)` cho `v13`.
 - Soạn sẵn `docs/report/TEMPLATE_BAO_CAO_VA_SLIDE_M26.md` đã điền đầy đủ số liệu tới `v13`.
 
-## 4. Việc còn lại ưu tiên nhất
-- Hoàn tất thí nghiệm **Baseline vs Pilot** trên CVAT để lấy log đo `clicks/object` và `time_saved_pct` (chạy `p4_measure.py` → điền Mục 6 báo cáo).
-- Triển khai link demo online (Colab GPU + Cloudflare Tunnel cho thuyết trình / Hugging Face Spaces 16GB RAM cho thầy test 24/7).
+## 4. Triển khai máy Host Windows, CVAT local & Auto-Update (chiều–tối 12/12)
+- Pull đầy đủ PR #13 (S3 Backblaze B2 + `MyImagesPage`), PR #14 (đổi tên hiển thị **LabelForge**) và `70b9965` (logo/favicon + bộ script `deploy/windows/auto-update.ps1`).
+- Cài `Caddy 2.11.9` + `cloudflared 2026.12.0` + `boto3`, build `frontend/dist` (`VITE_API_URL=/api`), nối chung **Neon PostgreSQL Cloud** + **Backblaze B2 S3** (`forge-m26-images-2026`) và chạy thành công host public qua **Caddy (`:8088`) + Cloudflare Tunnel** bằng bộ model mặc định **`v13 + sam_v13 + qc-13`**.
+- Xác nhận **CVAT local Docker `v2.82.0`** chạy sẵn ở `http://localhost:8080`; bật `ALLOW_INSECURE_CVAT=1` + `CVAT_LOCAL_URL=http://localhost:8080` trong `.env` để song song hỗ trợ 3 máy chủ (`http://localhost:8080`, `https://cvat.edufun.ai`, `https://app.cvat.ai`) phục vụ quay video demo & thí nghiệm Baseline vs Pilot.
+- Cài Windows Task Scheduler **`LabelForge-AutoUpdate`** (chạy mỗi 2 phút). Khi chạy thử phát hiện lỗi `call depth overflow` trong `deploy/windows/auto-update.ps1` dòng 75 (`function Git { Run 'git' $a }` tự đệ quy trong PowerShell do không phân biệt hoa/thường) → đã tạo bản vá `'git'` → `'git.exe'` trên nhánh **`nop/fix-auto-update-git-exe`** (chờ Merge PR vào `main` để bàn giao `uvicorn` hoàn toàn sang auto-update).
+- Viết thêm file **`anti.md`** ở gốc repo tóm lược toàn bộ lịch sử & trạng thái dự án cho các thành viên khác nắm nhanh ngữ cảnh.
+
+## 5. Việc còn lại ưu tiên nhất
+- Merge PR `nop/fix-auto-update-git-exe` vào `main` → chạy `auto-update.ps1 -Force` trên máy host để hoàn tất chế độ tự động cập nhật.
+- Hoàn tất thí nghiệm **Baseline vs Pilot** trên CVAT local/online để lấy log đo `clicks/object` và `time_saved_pct` (chạy `p4_measure.py` → điền Mục 6 báo cáo `docs/report/TEMPLATE_BAO_CAO_VA_SLIDE_M26.md`).

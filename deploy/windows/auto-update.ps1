@@ -72,7 +72,7 @@ function Run([string]$exe, [string[]]$argList, [string]$cwd = $RepoDir) {
     if ($code -ne 0) { throw "Lệnh lỗi ($code): $exe $($argList -join ' ')`n$out" }
     return $out.Trim()
 }
-function Git([string[]]$a) { Run 'git' $a }
+function Git([string[]]$a) { Run 'git.exe' $a }
 
 function Test-Health {
     try {
