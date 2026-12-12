@@ -30,11 +30,10 @@ def _gold() -> dict:
 
 
 def _sam_file(version: str) -> Path:
-    """Decoder SAM2 đi cùng detector (cùng quy ước với m26pipeline.training.sam_finetune.sam_path)."""
-    import m26pipeline
+    """Decoder SAM2 đi cùng detector (ủy quyền trực tiếp cho sam_path để hỗ trợ cả sam2.1_t.pt lẫn sam2.1_s.pt)."""
+    from m26pipeline.training.sam_finetune import sam_path
 
-    name = m26pipeline.load_config()["segment"]["model"]
-    return Path(pcfg.PRETRAINED_DIR) / name if version == "v0" else Path(pcfg.FINETUNED_DIR) / f"sam_{version}" / name
+    return sam_path(version)
 
 
 def detectors() -> dict[str, Path]:

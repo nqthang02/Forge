@@ -3,7 +3,8 @@
 File này giúp Claude Code (và thành viên mới) nắm nhanh ngữ cảnh. Cập nhật mục **Tiến độ** sau mỗi buổi làm.
 
 > **Đọc thêm khi bắt đầu phiên mới (theo thứ tự):** `docs/SRS_M26.md` (SRS chung) →
-> `docs/context/nhat-ky-phien-2026-12-10.md` (hoàn tất v12 YOLO26-L 40ep, đặt làm mặc định toàn hệ thống) →
+> `docs/context/nhat-ky-phien-2026-12-12.md` (hoàn tất Gói A `v13` YOLO26-X + SAM2.1-S + 8-conf + `qc-13` 6 đặc trưng, chấm 150 ảnh VN, đặt làm mặc định toàn hệ thống) →
+> `docs/context/nhat-ky-phien-2026-12-10.md` (hoàn tất v12 YOLO26-L 40ep) →
 > `docs/context/nhat-ky-phien-2026-12-09.md` (vòng 8–9 BDD+IDD, sửa Cổng B/tiling, chuẩn bị vòng 10 & 200 ảnh Việt Nam) →
 > `docs/context/nhat-ky-phien-2026-12-07.md` (sơ đồ chốt MỚI: fine-tune 3 điểm, chạy vòng trên Kaggle) →
 > `docs/context/nhat-ky-phien-2026-12-06.md` (sơ đồ chốt, bỏ DINO, PostgreSQL, CVAT 2.76.0) →
@@ -109,7 +110,8 @@ Rủi ro cần kiểm tra sớm: CVAT đã bật ghi log sự kiện chưa (cầ
   đồng tồn tại `rider` + xe hai bánh), cài `tiling` tùy chọn, thêm `p9_eval_vn.py` chấm 200 ảnh VN, và chuẩn bị nhánh nâng cấp
   Detector **`v12 (yolo26l.pt)` + `sam_v12` + `qc-12`** (`p6_v12_yolo26.py`, `colab_v12_yolo26.ipynb`, giữ nguyên backup YOLO-World).
   Chi tiết: `docs/context/nhat-ky-phien-2026-12-09.md`.
-- ✅ 2026-12-10: hoàn tất **Vòng 11 (`v12` YOLO26-L · 18ep & 40ep + `sam_v12` + `qc-12`)** trên 9.092 ảnh BDD+IDD — cả 2 mốc đều **NHẬN ✅** trước cả `v11` và `v9`. Bản `v12 (40ep)` phá mốc 60% IDD (**60,43%**), kỷ lục Gộp 500 (**62,93%**, +18,94% vs v0), SAM2 oracle **87,87%**, BDD vàng **66,67%** (cần người 32,0%, IDD cần người 69,0%). Đã cài đặt **`v12 + sam_v12 + qc-12`** làm bộ model **mặc định toàn hệ thống** (`gold_v0_v1.json`, `qc_by_risk.json`, `config.active_models()`, `p2/p3/p8/p9`, web Backend/Frontend). Chính thức ngưng train BDD/IDD, chuyển sang test & chấm 200 ảnh Việt Nam. Chi tiết: `docs/context/nhat-ky-phien-2026-12-10.md`.
+- ✅ 2026-12-10: hoàn tất **Vòng 11 (`v12` YOLO26-L · 18ep & 40ep + `sam_v12` + `qc-12`)** trên 9.092 ảnh BDD+IDD — cả 2 mốc đều **NHẬN ✅** trước cả `v11` và `v9`. Bản `v12 (40ep)` phá mốc 60% IDD (**60,43%**), kỷ lục Gộp 500 (**62,93%**, +18,94% vs v0), SAM2 oracle **87,87%**, BDD vàng **66,67%** (cần người 32,0%, IDD cần người 69,0%). Chi tiết: `docs/context/nhat-ky-phien-2026-12-10.md`.
+- ✅ 2026-12-12: hoàn tất **Vòng 12 – Gói A (`v13` YOLO26-X · 25ep @ 1280 + `sam_v13/sam2.1_s.pt` 3ep + 8 ngưỡng `conf` + `qc-13` 6 đặc trưng)**, sửa triệt để lỗi CVAT RLE `"iscrowd": 1`, gộp kiểm chứng 150 ảnh Test Vàng Việt Nam (0 lệch tọa độ). **`v13` NHẬN ✅** trước `v12`: BDD vàng **68,76%** (lớp khó **29,33%**), IDD 300 **61,81%** (**61,84%** @ 960, lớp khó **40,18%**), Gộp 500 **64,59%** (+20,60% vs v0), Test Vàng VN 150 ảnh **56,23%** (lớp khó **37,68%**, `motorcycle 66,4%`, `rider 66,3%`, +5,70% vs `v12 @ 640`), Cổng C BDD cần người **30,5%** (`69,5%` Xanh). Đã đặt **`v13 + sam_v13 + qc-13 + imgsz=960 + 8-conf`** làm mặc định toàn hệ thống (`default.yaml`, `gold_v0_v1.json`, `qc_by_risk.json`, `models_seed.py`, `ModelsPage.tsx`) và soạn `docs/report/TEMPLATE_BAO_CAO_VA_SLIDE_M26.md`. Chi tiết: `docs/context/nhat-ky-phien-2026-12-12.md`.
 
 ## 8. Tài liệu liên quan
 - `docs/SRS_M26.md`: **SRS chung v2.0** – yêu cầu, ranh giới file, hợp đồng H1–H3, **chia việc C/B/F/A theo ngày** (mục 11).

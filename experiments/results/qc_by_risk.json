@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-12-10T07:48:25+00:00",
-  "model_version": "v12",
-  "qc_model": "qc-12",
+  "generated_at": "2026-12-12T02:59:25+00:00",
+  "model_version": "v13",
+  "qc_model": "qc-13",
   "batch": "gold_calib+gold_report (200 ảnh)",
   "red": {
-    "miou": 0.4819,
-    "images": 9
+    "miou": 0.4955,
+    "images": 10
   },
   "yellow": {
-    "miou": 0.5876,
-    "images": 55
+    "miou": 0.6468,
+    "images": 51
   },
   "green": {
-    "miou": 0.7109,
-    "images": 136
+    "miou": 0.7164,
+    "images": 139
   }
 }

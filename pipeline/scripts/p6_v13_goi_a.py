@@ -82,7 +82,7 @@ def run_images_cfg(
             w, h = im.size
         boxes = qc_boxes(detect(str(p), ver, CLASSES, imgsz=imgsz, class_conf=class_conf), (h, w))
         masks = segment(str(p), boxes, sam_version=ver)
-        out.append({"image": p.name, "height": h, "width": w, "objects": to_dict(masks)})
+        out.append({"image": p.name, "size": [h, w], "objects": to_dict(masks), "path": str(p)})
         if i % 50 == 0 or i == len(paths):
             print(f"    {tag}{ver} (imgsz={imgsz or 'cfg'}): {i}/{len(paths)} ảnh ({round(time.time() - t0, 1)}s)", flush=True)
     return out

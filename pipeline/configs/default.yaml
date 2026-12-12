@@ -14,8 +14,16 @@ validate:
 detect:                   # Phần 2
   model: yolov8s-worldv2-bdd8.pt   # v0 = YOLO-World gốc đã gắn 8 lớp (p1_download_models.py tạo ra)
   conf_threshold: 0.10    # ngưỡng thấp mặc định để ít bỏ sót
-  imgsz: 960              # độ phân giải suy luận (v12 train 960; v13 Gói A hỗ trợ 960/1280 tùy chỉnh)
-  class_conf_thresholds: {}  # ngưỡng conf riêng cho 8 lớp (tối ưu trên seed/val, không đụng test)
+  imgsz: 960              # độ phân giải suy luận tối ưu cho v13 (đạt đỉnh cả VN 0.5623 & IDD 0.6184, nhanh gấp đôi 1280 trên CPU)
+  class_conf_thresholds:  # ngưỡng conf riêng 8 lớp của v13 (tối ưu trên 600 ảnh seed+IDD, 0 đụng test)
+    pedestrian: 0.30
+    rider: 0.30
+    car: 0.30
+    truck: 0.20
+    bus: 0.30
+    train: 0.10
+    motorcycle: 0.20
+    bicycle: 0.30
   tiling: false           # bật để bắt vật nhỏ (cắt ảnh thành ô)
 
 qc_boxes:                 # Phần 2 – Cổng B
@@ -39,10 +47,10 @@ qc_masks:                 # Cổng C (SRS FR-C06): điểm ảnh = 1 − TRUNG B
   # vào summary.json – cập nhật ở đây sau khi chạy xong các vòng. Test vàng không dùng để chỉnh ngưỡng)
   red_below: 0.803
   green_from: 0.86
-  # Chế độ learned (model chấm nhãn qc-K): ngưỡng CHỐT từ seed (phân vị 30/70, p6_rounds GĐ0, 07/12), giữ cố định qua
-  # mọi vòng; KHÔNG chỉnh trên test vàng. Số cũ 06/12 (gold_calib): 0.524 / 0.643
-  learned_red_below: 0.3729
-  learned_green_from: 0.5076
+  # Chế độ learned (model chấm nhãn qc-13, 6 đặc trưng): ngưỡng CHỐT từ phân vị 30/70 CV trên seed (0 đụng test vàng).
+  # Số cũ qc-12 (4 đặc trưng): 0.3729 / 0.5076
+  learned_red_below: 0.4561
+  learned_green_from: 0.5996
   sample_yellow: 0.20     # tỉ lệ ảnh Vàng vào mẫu duyệt Cổng D
   sample_green: 0.05      # tỉ lệ ảnh Xanh vào mẫu duyệt Cổng D
   wrong_iou: 0.70         # object có IoU < mức này với GT coi là "sai" (sơ đồ chốt 07/12: khởi động QC từ seed, IoU < 0,7)

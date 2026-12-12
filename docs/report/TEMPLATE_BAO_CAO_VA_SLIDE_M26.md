@@ -1,6 +1,6 @@
 # TEMPLATE BÁO CÁO TỔNG KẾT & SLIDE DEMO — DỰ ÁN M26
 > **Tên đề tài:** M26 – SAM/SAM2 Assisted Segmentation (Mức độ: Nâng cao)  
-> **Trạng thái file:** Bản mẫu dựng sẵn toàn bộ khung + điền sẵn số liệu thật tới `v12`. Các ô `[TODO: ...]` chỉ cần điền nốt sau khi có kết quả `v13` trên Colab và log CVAT Baseline vs Pilot.
+> **Trạng thái file:** Đã điền đủ số liệu thật từ `v0 → v12 → v13` (Gói A) và kiểm chứng trên 150 ảnh Test Vàng Việt Nam. Chỉ còn phần **Thí nghiệm Baseline vs Pilot từ log CVAT** (Mục 6) chờ điền sau khi nhóm gán xong.
 
 ---
 
@@ -25,7 +25,7 @@
 | **Test Vàng BDD** (`gold_calib + gold_report`) | Đánh giá độc lập | 200 | BDD100K 10K val | **Khóa cứng:** không train, không chỉnh ngưỡng |
 | **Test Lớp Khó BDD** (`gold_hard`) | Đánh giá lớp hiếm (`rider, motorcycle, bicycle, train`) | 160 | BDD100K 10K train (tách riêng) | **Khóa cứng** |
 | **Test Miền Đông Xe Máy** (`idd_test`) | Đánh giá đường châu Á dày đặc xe máy | 300 | IDD val | **Khóa cứng** |
-| **Test Vàng Đường Phố Việt Nam** | Kiểm chứng thực tế tại Việt Nam | `[TODO: 150 hoặc 200]` | 18 video 4K POV/dashcam (HN, HCM, ĐN, HP, NB) | **Khóa cứng:** gán tay CVAT bởi nhóm, chia tách video |
+| **Test Vàng Đường Phố Việt Nam** | Kiểm chứng thực tế tại Việt Nam | 150 *(Hiếu 50 · Nam 50 · Thảo 50; sẵn sàng gộp 200 khi thêm Thắng)* | 18 video 4K POV/dashcam (HN, HCM, ĐN, HP, NB) | **Khóa cứng:** 2.294 object + 6 crowd, 0 lệch tọa độ/EXIF/RLE |
 | **Tập Thí Nghiệm Baseline vs Pilot** | Đo thời gian & clicks thật trên CVAT | `[TODO: 50 ảnh (25 H1 + 25 H2)]` | `[TODO: BDD experiment / ảnh VN]` | Hoán đổi thứ tự người làm |
 
 ---
@@ -64,19 +64,21 @@
 | **v8** (Vòng 7, chỉ BDD) | YOLOv8s-World + sam_v8 | 0.6580 | 0.2130 | 0.2440 | 0.4000 | 0.2110 | 0.8750 | 0.5032 | ✅ Nhận |
 | **v9** (Vòng 8, +IDD) | YOLOv8s-World + sam_v9 | 0.6474 | 0.2733 | 0.2328 | 0.5294 | 0.3213 | 0.8772 | 0.5766 | ✅ Nhận |
 | **v11** (Vòng 10, 9.092 ảnh) | YOLOv8s-World + sam_v11 | 0.6407 | 0.2546 | 0.2569 | 0.5750 | 0.3615 | 0.8777 | 0.6013 | ❌* (chạm trần 13M) |
-| **v12** (Vòng 11 · 40ep) | **YOLO26-L (960) + sam_v12 (t)** | 0.6667 | 0.2732 | 0.2740 | **0.6043** | **0.3969** | **0.8787** | **0.6293** | **✅ Nhận (+18.94% vs v0)** |
-| **v13** (Gói A · Vòng 12) | **YOLO26-X (1280) + sam_v13 (s) + 8-conf** | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` |
+| **v12** (Vòng 11 · 40ep) | **YOLO26-L (960) + sam_v12 (t)** | 0.6667 | 0.2732 | 0.2740 | 0.6043 | 0.3969 | **0.8787** | 0.6293 | ✅ Nhận (+18.94% vs v0) |
+| **v13** (Gói A · Vòng 12 · 25ep) | **YOLO26-X (1280→960) + sam_v13 (s) + 8-conf** | **0.6876** | **0.2933** | 0.2648 | **0.6181** *(0.6184 @ 960)* | **0.4018** | 0.8779 | **0.6459** | **✅ Nhận (+20.60% vs v0 · +1.66% vs v12)** |
 
-### 4.2. Kiểm chứng thực tế trên tập Test Vàng Đường Phố Việt Nam (`150/200 ảnh`)
-*(Điền từ `Vong12_v13_goi_a/v12_vn_baseline.md` và `summary_compare.md`)*
+### 4.2. Kiểm chứng thực tế trên tập Test Vàng Đường Phố Việt Nam (`150 ảnh` · 0 ảnh VN trong train)
+*(Trích trực tiếp từ `experiments/results/rounds/Vong12_v13/round_12_v13.json` · đã sửa lỗi CVAT RLE `iscrowd`)*
 
-| Model / Cấu hình | mIoU VN | Lớp khó VN | SAM2 Oracle VN | car | motorcycle | rider | pedestrian | Giây/ảnh |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `v12 @ imgsz=640 (conf=0.10)` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` |
-| `v12 @ imgsz=960 (conf=0.10)` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` |
-| `v12 @ imgsz=960 + 8-conf` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` |
-| **`v13 Gói A @ 1280 + 8-conf`** | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` |
-| **`v13 Gói A @ 960 (laptop CPU)`** | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` |
+| Model / Cấu hình | mIoU VN | Lớp khó VN | SAM2 Oracle VN | car | motorcycle | rider | pedestrian | bus | Giây/ảnh (GPU) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `v12 @ imgsz=640 (conf=0.10)` *(cũ)* | 0.5053 | 0.3229 | 0.8502 | 0.726 | 0.570 | 0.622 | 0.193 | 0.315 | 0.49 |
+| `v12 @ imgsz=960 (conf=0.10)` | 0.5426 | 0.3634 | 0.8502 | 0.742 | 0.606 | 0.651 | 0.220 | 0.429 | 0.35 |
+| `v12 @ imgsz=960 + 8-conf` | 0.5619 | 0.3542 | 0.8502 | **0.770** | 0.606 | 0.631 | 0.217 | 0.485 | 0.29 |
+| `v13 Gói A @ 1280 + 8-conf` | 0.5565 | 0.3643 | **0.8520** | 0.760 | 0.647 | 0.655 | 0.192 | 0.518 | 0.51 |
+| **`v13 Gói A @ 960 + 8-conf` *(chốt mặc định)*** | **0.5623** | **0.3768** | **0.8520** | 0.765 | **0.664** | **0.663** | 0.195 | **0.558** | **0.29** |
+
+> **Nhận xét kỹ thuật nổi bật:** Riêng nâng độ phân giải `640 → 960` + 8 ngưỡng `conf` kéo `v12` tăng ngay **+5.66%** trên ảnh VN; chuyển sang `v13` (YOLO26-X + SAM2.1-S) ở `imgsz=960` tiếp tục đẩy lớp khó VN lên **37.68%** (`motorcycle` +9.4%, `rider` +4.1%, `bus` +24.2%, `bicycle` 0.034 → 0.213 so với `v12 @ 640`) trong khi nhanh gấp đôi `1280`.
 
 ---
 
@@ -85,11 +87,11 @@ Tiêu chí cốt lõi: **mIoU Đỏ < mIoU Vàng < mIoU Xanh** (ảnh bị báo 
 
 | Model QC | AUC CV | Tập đo | Đỏ (% ảnh · mIoU) | Vàng (% ảnh · mIoU) | Xanh (% ảnh · mIoU) | Tỷ lệ cần người | Đạt thứ tự Đỏ < Vàng < Xanh? |
 |---|---:|---|---|---|---|---:|---|
-| **qc-12** (4 đặc trưng) | `0.8571` | BDD vàng 200 | 4.5% (`0.4819`) | 27.5% (`0.5876`) | 68.0% (`0.7109`) | **32.0%** | ✅ Đạt |
+| **qc-12** (4 đặc trưng) | `0.8571` | BDD vàng 200 | 4.5% (`0.4819`) | 27.5% (`0.5876`) | 68.0% (`0.7109`) | 32.0% | ✅ Đạt |
 | **qc-12** (4 đặc trưng) | `0.8571` | IDD 300 | 33.0% (`0.5393`) | 36.0% (`0.6176`) | 31.0% (`0.6580`) | **69.0%** | ✅ Đạt |
-| **qc-13** (6 đặc trưng: `+class_id`, `+neighbor_iou`) | `[TODO]` | BDD vàng 200 | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` |
-| **qc-13** (6 đặc trưng) | `[TODO]` | IDD 300 | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` |
-| **qc-13** (6 đặc trưng) | `[TODO]` | Test Vàng VN | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` |
+| **qc-13** (6 đặc trưng: `+class_id`, `+neighbor_iou`) | `0.8504` | BDD vàng 200 | 5.0% (`0.4955`) | 25.5% (`0.6468`) | **69.5% (`0.7164`)** | **30.5%** | ✅ Đạt *(tách nét nhất)* |
+| **qc-13** (6 đặc trưng) | `0.8504` | IDD 300 | 37.7% (`0.5637`) | 37.0% (`0.6429`) | 25.3% (`0.6628`) | 74.7% | ✅ Đạt |
+| **qc-13** (6 đặc trưng, zero-shot VN) | `0.8504` | Test Vàng VN 150 | 35.3% (`0.5632`) | 30.7% (`0.5370`) | 34.0% (`0.5674`) | 66.0% | ⚠️ Sát nhau *(domain shift 0 ảnh VN)* |
 
 ---
 

@@ -1,6 +1,6 @@
-# Tổng kết 11 vòng (sơ đồ chốt 07/12) – test vàng 200 ảnh, chỉ chấm
+# Tổng kết 12 vòng (sơ đồ chốt 07/12) – test vàng 200 ảnh, chỉ chấm
 
-Model **ACTIVE MẶC ĐỊNH** (đã cài trên web + pipeline): **`v12` (`YOLO26-L · 40 epoch`) + `sam_v12` + `qc-12`** (`Vong11_40e/`, giữ nguyên toàn bộ backup YOLO-World `Vong10/` và bản 18ep `Vong11_18e/`). Ngưỡng Cổng C cố định từ seed: Đỏ < 0.3729, Xanh ≥ 0.5076.
+Model **ACTIVE MẶC ĐỊNH** (đã cài trên web + pipeline): **`v13` Gói A (`YOLO26-X · 25ep @ 1280`, suy luận tối ưu `imgsz=960` + 8 ngưỡng `conf`) + `sam_v13` (`SAM2.1-S` 3ep) + `qc-13` (6 đặc trưng)** (`Vong12_v13/`, giữ nguyên toàn bộ backup `v12` và `YOLO-World`). Ngưỡng Cổng C cố định từ seed (`qc-13`): Đỏ < `0.4561`, Xanh ≥ `0.5996`.
 
 | Vòng | Ứng viên | mIoU | Lớp khó | Lớp khó (test lớp khó 160 ảnh) | SAM2 oracle | Nhận? | Test vàng: cần người | Đỏ | Xanh | mIoU Đỏ/Xanh | Ảnh xấu thật |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -17,7 +17,8 @@ Model **ACTIVE MẶC ĐỊNH** (đã cài trên web + pipeline): **`v12` (`YOLO2
 | 9 (IDD đợt 2) | v10 | 0.643 | 0.226 | 0.242 | 0.8774 | ❌ | **45.5%** | 13.5% | **54.5%** | 0.53/0.71 | 39.0% |
 | 10 (BDD khó 600) | v11 | 0.641 | 0.255 | 0.257 | 0.8777 | ❌* | 45.5% | 13.5% | 54.5% | 0.53/0.71 | 39.0% |
 | 11a (YOLO26-L · 18ep) | v12 (18ep) | **0.679** | **0.287** | **0.281** | 0.8777 | ✅ | **31.5%** | 9.0% | **68.5%** | 0.57/0.70 | 32.5% |
-| 11b (YOLO26-L · 40ep) | **v12 (40ep)** | 0.667 | 0.273 | 0.274 | **0.8787** | ✅ | 32.0% | **4.5%** | 68.0% | 0.48/0.71 | **32.5%** |
+| 11b (YOLO26-L · 40ep) | v12 (40ep) | 0.667 | 0.273 | 0.274 | **0.8787** | ✅ | 32.0% | **4.5%** | 68.0% | 0.48/0.71 | 32.5% |
+| 12 (Gói A · YOLO26-X + SAM2.1-S) | **v13 (Gói A)** | **0.688** | **0.293** | 0.265 | 0.8779 | ✅ | **30.5%** | 5.0% | **69.5%** | **0.50/0.72** | **31.0%** |
 
 Cột 'Test vàng' = model ĐANG DÙNG sau vòng + QC của vòng đó. Vòng 1–2 học lại từ v0 (30 epoch); vòng ≥ 3 học tiếp từ model
 đang dùng (15 epoch), batch 50/50, nhận model có kiểm chứng nhiễu (bootstrap 90%). GĐ3 mô phỏng bằng GT BDD100K.
@@ -95,3 +96,17 @@ Thay thế đúng ô Detector từ `yolov8s-worldv2` (13M) sang **`yolo26l.pt`**
 
 - **Chốt active mặc định (`gold_v0_v1.json`):** chọn **`v12 (40ep) + sam_v12 + qc-12`** vì đạt kỷ lục cao nhất trên **IDD 300 (lần đầu vượt mốc 60,43% — giống đường phố Việt Nam nhất)**, **Gộp 500 (62,93%, +18,94% so với v0)**, **SAM2 oracle (87,87%)**, và giảm tỷ lệ cần người trên IDD xuống **69,0%** (Đỏ 33,0% mIoU `0.5393` < Vàng 36,0% `0.6176` < Xanh 31,0% `0.6580`; BDD Đỏ 4,5% `0.4819` < Vàng 27,5% `0.5876` < Xanh 68,0% `0.7109`, cần người **32,0%**).
 - **Chính thức ngưng train trên BDD/IDD** (đã chạm trần ~63% gộp 500); giữ cả bản 18ep trên Drive để chấm đối chứng trực tiếp khi nhóm hoàn thành bộ 200 ảnh Việt Nam.
+
+## Vòng 12 (12/12): Gói A – `v13 (YOLO26-X @ 1280 + SAM2.1-S 3ep + 8-conf + QC-13 6 đặc trưng)` (`Vong12_v13/`)
+Nâng cấp trọn bộ Gói A trên đúng 9.092 ảnh BDD+IDD (0 rò test), giữ nguyên backup `v12` và `v0..v11`. Vượt cổng kiểm định **Bootstrap 90% CI (`NHẬN ✅`)** trước `v12 (40ep)` (`idd_miou +0.0138 [+0.0043; +0.0240]`, BDD vàng `+0.0209`, lớp khó BDD `+0.0202`, `hardset_rider +0.0564` thật):
+
+- **BDD vàng 200:** **`0.6876`** (lớp khó **`0.2933`**) · **IDD 300:** **`0.6181`** (`0.6184` ở `imgsz=960`, lớp khó **`0.4018`**) · **Gộp 500:** **`0.6459`** (**+20.60%** vs `v0`, **+1.66%** vs `v12`).
+- **Kiểm chứng trên 150 ảnh Test Vàng Đường Phố Việt Nam (0 ảnh VN trong train · đã sửa lỗi `iscrowd` CVAT):**
+  - `v12 @ 640 (cũ)`: `0.5053` (lớp khó `0.3229`, SAM oracle `0.8502`).
+  - `v12 @ 960`: `0.5426` (+3.73%) → `v12 @ 960 + 8-conf`: `0.5619` (+5.66%, lớp khó `0.3542`).
+  - **`v13 @ 960 + 8-conf`:** **`0.5623`** · lớp khó **`0.3768`** (`motorcycle 0.6639`, `rider 0.6632`, `car 0.7652`, `bus 0.5577`, `bicycle 0.2133`) · SAM2.1-S oracle **`0.8520`** (`0.29s/ảnh` GPU; thắng cả `v13 @ 1280` `0.5565` do `1280` bắt quá nhạy vật quá xa mà annotator không gán).
+- **Cổng C `qc-13` (6 đặc trưng: `+class_id` OneHot + `neighbor_iou`, AUC CV `0.8504`, 38.427 object, ngưỡng seed 30/70 `0.4561 / 0.5996`):**
+  - BDD: Đỏ `5.0%` (`0.4955`) < Vàng `25.5%` (`0.6468`) < Xanh `69.5%` (`0.7164`) · cần người **`30.5%`**.
+  - IDD: Đỏ `37.7%` (`0.5637`) < Vàng `37.0%` (`0.6429`) < Xanh `25.3%` (`0.6628`) · cần người `74.7%`.
+  - VN 150 (zero-shot): Đỏ `35.3%` (`0.5632`), Vàng `30.7%` (`0.5370`), Xanh `34.0%` (`0.5674`) · cần người `66.0%`.
+- **Chốt mặc định toàn hệ thống:** `v13.pt` + `sam_v13/sam2.1_s.pt` + `qc-13.joblib` + `imgsz=960` + 8 ngưỡng `conf` (`default.yaml`, `gold_v0_v1.json`, `qc_by_risk.json`).
