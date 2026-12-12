@@ -29,7 +29,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function Button({ variant, icon, loading, className, children, disabled, type = "button", ...rest }: ButtonProps) {
   const isArrow = icon === "arrow-right";
-  const extra = [isArrow ? "group" : "", className ?? ""].filter(Boolean).join(" ");
+  // Đang xử lý: luôn hiện vòng xoay (kể cả nút không có icon) và giữ nút đủ rõ thay vì mờ 50% như disabled.
+  const extra = [isArrow ? "group" : "", loading ? "!opacity-90 cursor-progress" : "", className ?? ""].filter(Boolean).join(" ");
   const iconClass = [
     loading ? "animate-spin motion-reduce:animate-none" : "",
     isArrow && !loading ? "transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none" : "",
@@ -44,7 +45,7 @@ export function Button({ variant, icon, loading, className, children, disabled, 
       aria-busy={loading || undefined}
       {...rest}
     >
-      {icon && <Icon name={loading ? "refresh" : icon} className={iconClass} />}
+      {(icon || loading) && <Icon name={loading ? "refresh" : icon!} className={iconClass} />}
       {children}
     </button>
   );

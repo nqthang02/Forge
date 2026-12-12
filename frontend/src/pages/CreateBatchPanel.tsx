@@ -1,6 +1,6 @@
 // Khung "Tạo batch mới" (FR-F03): nguồn ảnh = tập split | tải ảnh lên | thư mục trên server.
 // Backend chạy Cổng A ngay trong request → hiện số hợp lệ / bị loại và lý do.
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useCreateBatch, useInvalidImages } from "../api/hooks";
@@ -8,7 +8,7 @@ import { SPLITS, type BatchDetail, type Half, type Split } from "../api/types";
 import { Icon } from "../components/Icon";
 import { Button, ButtonLink, Card, Field, FormError, Segmented, inputClass } from "../components/ui";
 import { INVALID_REASON, SPLIT_LABEL } from "../labels";
-import { fmtInt } from "../lib/format";
+import { fmtInt, fmtNum } from "../lib/format";
 import { DUR, EASE_OUT } from "../lib/motion";
 
 type Source = "split" | "upload" | "dir";
@@ -30,6 +30,58 @@ function checkFiles(files: File[]): string | null {
   return null;
 }
 
+const fmtMB = (bytes: number) => fmtNum(bytes / 1024 / 1024, 1);
+
+/** Thanh tiến trình tải ảnh lên: % + số ảnh đã gửi + MB; xong phần gửi thì chuyển sang "Đang kiểm tra (Cổng A)". */
+function UploadProgressPanel({ files, loaded, total }: { files: File[]; loaded: number; total: number }) {
+  const pct = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
+  const sent = loaded >= total && total > 0;
+  // Ước lượng số ảnh đã gửi xong theo thứ tự trong FormData (cộng dồn dung lượng).
+  let acc = 0;
+  let done = 0;
+  for (const f of files) {
+    acc += f.size;
+    if (acc <= loaded) done++;
+    else break;
+  }
+  const current = files[Math.min(done, files.length - 1)];
+  return (
+    <div role="status" aria-live="polite" className="anim-fade-up flex flex-col gap-2.5 rounded-md border border-accent/40 bg-accent-soft/60 px-3.5 py-3">
+      <div className="flex items-center gap-2.5">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand">
+          <Icon name={sent ? "refresh" : "upload"} size={15} className={sent ? "animate-spin motion-reduce:animate-none" : "upload-bob"} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="t-label text-ink">{sent ? "Đang kiểm tra ảnh (Cổng A)…" : `Đang tải lên… ${pct}%`}</span>
+          <span className="truncate t-small text-ink-2">
+            {sent
+              ? `Đã gửi đủ ${fmtInt(files.length)} ảnh · máy chủ đang kiểm tra định dạng, kích thước`
+              : `${fmtInt(done)}/${fmtInt(files.length)} ảnh · ${fmtMB(loaded)}/${fmtMB(total)} MB${current ? ` · ${current.name}` : ""}`}
+          </span>
+        </span>
+        {!sent && <span className="t-label tabular-nums text-accent-ink">{pct}%</span>}
+      </div>
+      <div
+        className="relative h-2 overflow-hidden rounded-full bg-surface-2"
+        role="progressbar"
+        aria-label="Tiến trình tải ảnh lên"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={sent ? undefined : pct}
+      >
+        {sent ? (
+          <span className="progress-indeterminate absolute inset-y-0 rounded-full bg-brand" />
+        ) : (
+          <span
+            className="progress-fill absolute inset-y-0 left-0 rounded-full bg-brand transition-[width] duration-200 ease-out"
+            style={{ width: `${Math.max(pct, 2)}%` }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function CreateBatchPanel({ onClose }: { onClose: () => void }) {
   const create = useCreateBatch();
   const [source, setSource] = useState<Source>("split");
@@ -40,6 +92,11 @@ export function CreateBatchPanel({ onClose }: { onClose: () => void }) {
   const [baseline, setBaseline] = useState(true);
   const [half, setHalf] = useState<Half>("H1");
   const [localError, setLocalError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
+  const busy = create.isPending;
+  const uploading = busy && source === "upload";
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -53,7 +110,14 @@ export function CreateBatchPanel({ onClose }: { onClose: () => void }) {
       files.forEach((f) => form.append("files", f));
       form.set("baseline", String(baseline));
       form.set("baseline_half", half);
-      create.mutate(form);
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      const total = files.reduce((s, f) => s + f.size, 0);
+      setProgress({ loaded: 0, total });
+      create.mutate(
+        { form, signal: ctrl.signal, onUploadProgress: (p) => setProgress({ loaded: p.loaded, total: p.total }) },
+        { onSettled: () => setProgress(null) },
+      );
     } else if (source === "split") {
       create.mutate({ name: name.trim(), split, ...experiment });
     } else {
@@ -73,7 +137,8 @@ export function CreateBatchPanel({ onClose }: { onClose: () => void }) {
         <CreatedResult batch={create.data} onAgain={() => create.reset()} />
       ) : (
         <Card className="w-[420px] shrink-0">
-          <form onSubmit={submit} className="flex flex-col gap-4">
+          <form onSubmit={submit} className="flex flex-col gap-4" aria-busy={busy || undefined}>
+            <fieldset disabled={busy} className="contents">
             <div>
               <h2 className="t-title">Tạo batch mới</h2>
               <p className="t-small text-ink-2">Ảnh được kiểm tra (Cổng A) ngay khi tạo</p>
@@ -170,14 +235,22 @@ export function CreateBatchPanel({ onClose }: { onClose: () => void }) {
               </p>
             </div>
 
+            </fieldset>
+
+            {uploading && progress && <UploadProgressPanel files={files} loaded={progress.loaded} total={progress.total} />}
+
             <FormError error={localError ? new Error(localError) : create.error} />
 
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={onClose}>
-                Hủy
+              <Button variant="ghost" onClick={uploading ? () => abortRef.current?.abort() : onClose}>
+                {uploading ? "Hủy tải lên" : "Hủy"}
               </Button>
-              <Button type="submit" variant="primary" loading={create.isPending}>
-                Tạo batch & kiểm tra
+              <Button type="submit" variant="primary" loading={busy}>
+                {!busy
+                  ? "Tạo batch & kiểm tra"
+                  : uploading && progress && progress.loaded < progress.total
+                    ? "Đang tải lên…"
+                    : "Đang kiểm tra…"}
               </Button>
             </div>
           </form>
