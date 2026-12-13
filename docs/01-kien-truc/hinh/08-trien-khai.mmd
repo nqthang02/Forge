@@ -1,14 +1,60 @@
 flowchart TB
-    DEV[Máy thành viên] -->|push nhánh| GH[GitHub]
-    GH -->|auto-pr.yml mở PR| PR[Pull request]
-    PR -->|leader merge| MAIN[main]
-    subgraph HOST["Máy host Windows"]
-        TS[Task Scheduler<br/>LabelForge-AutoUpdate 2 phút] --> AUS[deploy/windows/auto-update.ps1]
-        AUS -->|git pull, pip install,<br/>npm run build, restart uvicorn| UV[uvicorn :8000]
-        CAD[Caddy :8088] --> UV
-        CAD --> DIST[frontend/dist]
-        CFD[cloudflared] --> CAD
-        CVL[CVAT local Docker :8080]
+    classDef git fill:#f1f5f9,stroke:#475569,stroke-width:1.6px,color:#0f172a
+    classDef edge fill:#fef3c7,stroke:#d97706,stroke-width:1.8px,color:#78350f
+    classDef runtime fill:#dbeafe,stroke:#2563eb,stroke-width:1.8px,color:#1e3a8a
+    classDef auto fill:#dcfce7,stroke:#16a34a,stroke-width:1.8px,color:#14532d
+    classDef cloud fill:#fce7f3,stroke:#db2777,stroke-width:1.8px,color:#831843
+    classDef cvat fill:#ffedd5,stroke:#ea580c,stroke-width:1.8px,color:#7c2d12
+
+    subgraph GitFlow["Git & Auto-PR"]
+        DEV["Máy thành viên<br/>(push nhánh phụ nam / nop/*)"]:::git
+        GHA["GitHub Actions<br/>(.github/workflows/auto-pr.yml)"]:::git
+        PR["Pull Request"]:::git
+        MAIN["GitHub — Nhánh main<br/>(Khóa push trực tiếp)"]:::git
+
+        DEV -->|"git push"| GHA -->|"Tự mở PR"| PR -->|"Leader duyệt Merge"| MAIN
     end
-    MAIN -.->|thăm dò| AUS
-    INTERNET([Internet]) -->|HTTPS| CFD
+
+    Internet(["Người dùng Internet (HTTPS)"]):::edge
+
+    subgraph Host["Máy Host Windows"]
+        SH["start-host.ps1<br/>(Quản lý 2 Tunnel · Đồng bộ CORS_ORIGINS & CVAT_PUBLIC_URL vào .env)"]:::auto
+
+        CF1["cloudflared #1<br/>(Tunnel Web & API)"]:::edge
+        CF2["cloudflared #2<br/>(Tunnel CVAT_PUBLIC_URL)"]:::edge
+
+        CAD["Caddy :8088<br/>(Cùng Origin HTTPS cho Cookie SameSite=Lax)"]:::edge
+        DIST["frontend/dist<br/>(Tệp tĩnh React SPA)"]:::runtime
+        UV["uvicorn :8000 (FastAPI + m26pipeline v13)<br/>• Lúc boot: cvat_rehost.py tự sửa URL CVAT cũ trong DB<br/>• Lúc chạy AI: ghi cờ khóa batch-*.running"]:::runtime
+        LOCK[("M26_RUNNING_DIR<br/>(batch-*.running)")]:::auto
+        CVL["CVAT Local Docker :8080<br/>(Cập nhật CVAT_HOST tự động)"]:::cvat
+
+        TS["Windows Task Scheduler<br/>(LabelForge-AutoUpdate · mỗi 2 phút)"]:::auto
+        AUS["deploy/windows/auto-update.ps1<br/>(Hoãn cập nhật nếu còn file batch-*.running)"]:::auto
+
+        SH -.->|"Mở / tái sử dụng"| CF1 & CF2
+        SH -.->|"Cập nhật .env & khởi động"| UV & CAD & CVL
+
+        CF1 --> CAD
+        CAD -->|"/ (SPA fallback)"| DIST
+        CAD -->|"/api/* (strip prefix)"| UV
+        CF2 --> CVL
+        UV <-->|"cvat-sdk + httpx"| CVL
+
+        UV -->|"Tạo / xóa cờ khi chạy AI"| LOCK
+        TS --> AUS
+        LOCK -.->|"Kiểm tra rảnh trước khi restart"| AUS
+        AUS -->|"npm run build"| DIST
+        AUS -->|"pip install + restart"| UV
+    end
+
+    subgraph CloudSvc["Lưu trữ Cloud"]
+        NEON[("Neon PostgreSQL 16")]:::cloud
+        B2[("Backblaze B2 (S3 Private)")]:::cloud
+    end
+
+    Internet -->|"Mở Web LabelForge"| CF1
+    Internet -->|"Mở giao diện CVAT"| CF2
+    MAIN -.->|"Thăm dò commit mới mỗi 2 phút"| AUS
+    UV <-->|"SQL"| NEON
+    UV <-->|"Ảnh / Overlay / COCO"| B2

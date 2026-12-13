@@ -9,7 +9,7 @@ import { CountUp, Reveal } from "../components/motion";
 import { Card, Chip } from "../components/ui";
 import { RISK_LABEL } from "../labels";
 import { SERVER_MATCH, serverLabel } from "../lib/cvatServer";
-import { fmtNum, fmtRatio, fmtSigned } from "../lib/format";
+import { fmtDateTime, fmtNum, fmtRatio, fmtSigned } from "../lib/format";
 
 const VERDICT: Record<Verdict, { label: string; box: string; text: string }> = {
   pass_consistent: { label: "Đạt · nhất quán", box: "border-green bg-green-soft", text: "text-green-ink" },
@@ -64,8 +64,7 @@ function VerdictBanner({ rep }: { rep: ExperimentReport }) {
         </ul>
       )}
       <p className="mt-2 t-small text-ink-3">
-        {rep.annotators.length} người · {rep.images} ảnh · batch {rep.batches.map((b) => `#${b}`).join(" + ")} · model {rep.model_version} ·{" "}
-        tạo {rep.created_at.replace("T", " ").replace("Z", " UTC")}
+        {rep.annotators.length} người · {rep.images} ảnh · batch {rep.batches.map((b) => `#${b}`).join(" + ")} · Model {rep.model_version} · tạo {fmtDateTime(rep.created_at)}
       </p>
     </section>
   );

@@ -71,10 +71,11 @@ Forge/
 ├── frontend/        React + Vite (DESIGN.md = quy chuẩn giao diện), tests
 ├── cvat/            nhãn CVAT, hướng dẫn annotator, CVAT local (Docker)
 ├── experiments/     số liệu thí nghiệm, kết quả từng vòng (results/)
-├── deploy/windows/  script tự cập nhật máy host
-├── docs/            SRS, kiến trúc, đặc tả & thiết kế, kiểm thử, nhật ký tuần
-├── data/  models/   dữ liệu và trọng số (KHÔNG commit, trừ data/splits/*.txt)
-├── Caddyfile        gom frontend + /api về một cổng
+├── deploy/windows/  script tự cập nhật máy host (LabelForge-AutoUpdate)
+├── docs/            SRS, kiến trúc (8 sơ đồ), đặc tả & thiết kế, kiểm thử, nhật ký tuần
+├── data/  models/   bộ đệm dữ liệu và trọng số v13 (KHÔNG commit, trừ data/splits/*.txt)
+├── start-host.ps1   bật trọn gói máy host + 2 Cloudflare Tunnel (Web :8088 & CVAT :8080)
+├── Caddyfile        gom frontend/dist + /api/* về cùng một cổng :8088
 └── docker-compose.yml   PostgreSQL 16 cho máy dev
 ```
 

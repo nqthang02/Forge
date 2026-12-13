@@ -117,12 +117,15 @@ function NoReportPanel({ batchId }: { batchId: number }) {
       <p className="t-h3">Chưa có báo cáo gộp</p>
       <p className="mt-1 t-body text-ink-2">
         Một batch thí nghiệm chỉ có một người làm Baseline trên một nửa ảnh và Pilot trên nửa còn lại, nên chưa tách được
-        hiệu ứng của AI khỏi tay nghề người và độ khó ảnh. Khi cả hai người (A: Baseline H1, B: Baseline H2) đã đo xong,
-        chạy lệnh dưới đây ở thư mục <code>backend/</code> để gộp:
+        hiệu ứng của AI khỏi tay nghề người và độ khó ảnh. Khi cả hai người (A làm Baseline nửa 1, B làm Baseline nửa 2) đã đo
+        xong, nhóm kỹ thuật sẽ gộp hai batch thành một báo cáo và báo cáo sẽ hiện ở đây.
       </p>
-      <pre className="mt-3 overflow-x-auto rounded-lg bg-sunken px-4 py-3 t-code">
-        python -m scripts.report_experiment --batches {batchId} &lt;id batch còn lại&gt; --name exp1
-      </pre>
+      <details className="mt-3 t-small text-ink-3">
+        <summary className="cursor-pointer select-none">Dành cho nhóm kỹ thuật: lệnh tạo báo cáo gộp</summary>
+        <pre className="mt-2 overflow-x-auto rounded-lg bg-sunken px-4 py-3 t-code">
+          cd backend && python -m scripts.report_experiment --batches {batchId} &lt;id batch còn lại&gt; --name exp1
+        </pre>
+      </details>
       <p className="mt-2 t-small text-ink-3">Số trong tab “Batch này” chỉ để theo dõi tiến độ, không dùng làm kết luận.</p>
     </section>
   );

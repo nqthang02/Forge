@@ -1,4 +1,5 @@
 // Trang Batch (FR-F02, F03): danh sách + lọc trạng thái + khung "Tạo batch mới".
+import { SPLIT_LABEL } from "../labels";
 import { useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence } from "motion/react";
@@ -124,7 +125,7 @@ function BatchTable({ batches }: { batches: BatchSummary[] }) {
               >
                 <td className="px-[18px] py-3">
                   <p className="t-body font-medium">{b.name}</p>
-                  {b.split && <p className="t-small text-ink-3">split {b.split}</p>}
+                  {b.split && <p className="t-small text-ink-3">Bộ ảnh {SPLIT_LABEL[b.split as keyof typeof SPLIT_LABEL] ?? b.split}</p>}
                 </td>
                 <td className="px-3 text-right t-code">{fmtInt(b.image_count)}</td>
                 <td className="px-3">

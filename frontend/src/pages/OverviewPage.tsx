@@ -22,6 +22,7 @@ import { ButtonLink, Card, Segmented, Skeleton, SkeletonHero, SkeletonOverview }
 import { CURRENT_WEB_STEP, WEB_STEPS, stepLabelWithGate } from "../flow";
 import { RISK_LABEL, REVIEW_SAMPLE_PCT } from "../labels";
 import { fmtDate, fmtInt, fmtNum, pctChange } from "../lib/format";
+import { modelLine } from "../lib/models";
 import { byDay, changePct, detectorScores, reviewCount, reviewLoad, routed } from "../lib/overview";
 
 const RISK_COLOR: Record<Risk, string> = { red: "var(--red)", yellow: "var(--yellow)", green: "var(--green)" };
@@ -32,19 +33,12 @@ export function OverviewPage() {
   const batches = query.data ?? [];
   const measured = batches.find((b) => b.status === "measured");
   const compare = useCompare(measured?.id);
-  const waiting = batches.filter((b) => b.status === "results_pulled").length;
   const active = useModels().data?.find((m) => m.kind === "detector" && m.active);
   const qc = useModels().data?.find((m) => m.kind === "qc" && m.active);
 
-  const subtitle = batches.length
-    ? [
-        `${batches.length} batch`,
-        waiting ? `${waiting} chờ đo` : null,
-        active ? `model ${active.name}` : null,
-        qc ? `QC ${qc.name}` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
+  // Dòng giới thiệu công nghệ: model detector + bộ chấm QC đang bật (bảng model_versions, cột name).
+  const subtitle = active
+    ? modelLine(active.name, qc?.name)
     : "Tạo batch → Chạy AI → Phân loại → Sửa trên CVAT → So sánh";
 
   return (

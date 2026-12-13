@@ -1,14 +1,34 @@
-flowchart LR
-    IMG[/Ảnh batch/] --> A{Cổng A<br/>kiểm tra ảnh}
-    A -->|lỗi, mờ, sai định dạng,<br/>ảnh thuộc test vàng| X[Loại + lý do]
-    A -->|hợp lệ| DET[YOLO26-X<br/>8 ngưỡng conf theo lớp, imgsz 960]
-    DET --> B{Cổng B<br/>kiểm tra box}
-    B -->|NMS, bỏ box nhỏ,<br/>luật rider + xe hai bánh, cờ suspect| SAM[SAM2.1-S<br/>box → mask]
-    SAM --> C{Cổng C – learned QC<br/>qc-13: P mask sai}
-    C -->|rủi ro cao| RED[Đỏ<br/>sửa kỹ · duyệt 100%]
-    C -->|trung bình| YEL[Vàng<br/>xem nhanh · mẫu 20%]
-    C -->|thấp| GRN[Xanh<br/>tự nhận · mẫu 5%]
-    RED & YEL & GRN --> CVAT[CVAT: task pilot_red / pilot_yellow / pilot_green]
-    CVAT --> D{Cổng D<br/>người dùng tự duyệt}
-    D -->|mẫu Xanh sai > 5%| ALERT[Báo động: duyệt hết Xanh]
-    D --> OUT[/Nhãn đã xác nhận – COCO RLE/]
+flowchart TB
+    classDef io fill:#e0f2fe,stroke:#0284c7,stroke-width:1.8px,color:#0c4a6e
+    classDef gate fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#78350f
+    classDef model fill:#dcfce7,stroke:#16a34a,stroke-width:1.8px,color:#14532d
+    classDef base fill:#f1f5f9,stroke:#64748b,stroke-width:1.6px,color:#0f172a
+    classDef red fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
+    classDef yel fill:#fef9c3,stroke:#ca8a04,stroke-width:2px,color:#713f12
+    classDef grn fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
+    classDef drop fill:#ffe4e6,stroke:#e11d48,stroke-width:1.6px,color:#881337
+    classDef cvat fill:#ffedd5,stroke:#ea580c,stroke-width:1.8px,color:#7c2d12
+
+    IMG["Ảnh đầu vào của Batch<br/>(Tải lên / Split / Thư mục)"]:::io --> GA{"Cổng A — Kiểm tra ảnh<br/>(validate_images)"}:::gate
+
+    GA -->|"Lỗi giải mã · < 640×360 · Mờ (< 20)<br/>Hoặc trùng tập khóa gold_*"| REJ["Loại ngay từ đầu<br/>(Ghi invalid_reason)"]:::drop
+    GA -->|"Ảnh hợp lệ"| SPLIT{"Phân nhánh Batch<br/>(Thường vs Thí nghiệm H1/H2)"}:::base
+
+    SPLIT -->|"Nửa Baseline (H1 hoặc H2)<br/>(Chỉ khi baseline = true)"| TASK_BASE["CVAT: task baseline<br/>(Gán tay từ đầu để làm mốc đối chứng)"]:::base
+    SPLIT -->|"Nhánh Pilot (AI hỗ trợ)"| DET["Detector YOLO26-X (v13)<br/>(imgsz = 960 · 8 ngưỡng conf riêng theo lớp)"]:::model
+
+    DET --> GB{"Cổng B — Kiểm tra Box<br/>(qc_boxes)"}:::gate
+    GB -->|"NMS 0,60 · Bỏ box < 0,0002 & nắp capo ego<br/>pedestrian + xe 2 bánh → rider (miễn trừ cross-class 0,70)<br/>Điểm < 0,30 → gắn cờ suspect"| SAM["SAM2.1-S (sam_v13)<br/>(Box prompt → Mask RLE + Overlay PNG)"]:::model
+
+    SAM --> GC{"Cổng C — Learned QC (qc-13)<br/>(6 đặc trưng → điểm ảnh = 1 − mean P_sai)"}:::gate
+
+    GC -->|"< 0,4561 (Rủi ro cao)"| RED["Luồng ĐỎ<br/>Sửa kỹ 100% · Duyệt 100%<br/>→ task pilot_red"]:::red
+    GC -->|"0,4561 .. 0,5996 (Trung bình)"| YEL["Luồng VÀNG<br/>Xem nhanh · Mẫu duyệt 20%<br/>→ task pilot_yellow"]:::yel
+    GC -->|"≥ 0,5996 (Rủi ro thấp)"| GRN["Luồng XANH<br/>Tự nhận · Mẫu duyệt 5% (≥ 1 ảnh)<br/>→ task pilot_green"]:::grn
+
+    RED & YEL & GRN & TASK_BASE --> CVAT["Project CVAT riêng của Batch<br/>(1 job/task · Đọc lại thứ tự frame thật · Sửa bằng SAM2)"]:::cvat
+    CVAT --> GD{"Cổng D — Người tự duyệt & Đối chiếu<br/>(compare_ai_final: kept / edited / deleted / added)"}:::gate
+
+    GD -->|"Tỉ lệ sửa trong mẫu Xanh > 5%"| ESC["Báo động escalated_all_green<br/>(Yêu cầu nâng duyệt 100% luồng Xanh)"]:::drop
+    ESC --> CVAT
+    GD -->|"Đạt Preflight & Chấp nhận Job"| OUT["Kết quả đầu ra chuẩn hóa<br/>• COCO RLE cuối + mIoU + clicks/giây/time saved<br/>• confirmed_images.txt (chỉ ảnh người đã xác nhận)"]:::io
