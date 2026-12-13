@@ -1,11 +1,38 @@
-flowchart LR
-    SEED[(seed – train)] --> FT0[GĐ0: fine-tune detector<br/>+ decoder SAM2 + khởi động QC]
-    POOL[(pool)] --> BATCH[Batch vòng k]
-    FT0 --> RUN[GĐ1–2: chạy AI + 4 cổng]
-    BATCH --> RUN --> HUMAN[GĐ3: người xác nhận<br/>Đỏ, Vàng, ảnh mẫu]
-    HUMAN --> RETRAIN[GĐ4: học lại detector + SAM2 + QC<br/>chỉ trên nhãn người xác nhận]
-    RETRAIN --> EVAL{Test vàng 200 ảnh<br/>bootstrap CI 90%}
-    GOLD[(test vàng – chỉ chấm)] --> EVAL
-    EVAL -->|tốt hơn thật| ACT[Nhận v k+1 làm model mặc định]
-    EVAL -->|không| KEEP[Giữ model cũ]
-    ACT --> RUN
+flowchart TB
+    classDef data fill:#fce7f3,stroke:#db2777,stroke-width:1.8px,color:#831843
+    classDef train fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
+    classDef prod fill:#dbeafe,stroke:#2563eb,stroke-width:1.8px,color:#1e3a8a
+    classDef gate fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#78350f
+    classDef lock fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
+    classDef keep fill:#f1f5f9,stroke:#64748b,stroke-width:1.6px,color:#0f172a
+
+    subgraph Init["GĐ 0: Khởi tạo Model"]
+        SEED[("Tập Seed BDD (1.500 ảnh)<br/>+ Tập IDD mở rộng (5.000 ảnh)")]:::data
+        FT0["Fine-tune 3 điểm khởi đầu<br/>• Detector (YOLO-World → YOLO26-L/X)<br/>• Decoder SAM2 (box nhiễu ±5–10%)<br/>• Learned QC (IoU < 0,70 = sai)<br/>+ Chốt ngưỡng 30/70 CV & 8 ngưỡng conf"]:::train
+        SEED --> FT0
+    end
+
+    subgraph Loop["GĐ 1–3: Batch & Duyệt"]
+        POOL[("Kho ảnh chưa gán (pool)")]:::data
+        RUN["Chạy AI Vòng k + 4 Cổng A–D<br/>(Phân luồng Đỏ / Vàng / Xanh)"]:::prod
+        HUMAN["Người sửa & tự duyệt trên CVAT<br/>Xuất confirmed_images.txt<br/>(CHỈ lấy Đỏ + Vàng + mẫu Xanh đã xem<br/>Loại bỏ Xanh tự nhận để không tự học lỗi)"]:::gate
+        BANK[("Kho nhãn người đã xác nhận<br/>(Tích lũy tới 9.092 ảnh ở Vòng 12)")]:::data
+
+        POOL --> RUN --> HUMAN --> BANK
+    end
+
+    subgraph Retrain["GĐ 4: Học lại & Chấm"]
+        FTK["Huấn luyện lại đồng thời 3 điểm<br/>• Detector v(k+1)<br/>• SAM2 Decoder sam_v(k+1)<br/>• Learned QC qc-(k+1) (6 đặc trưng)"]:::train
+        GOLD[("Tập Test Khóa Cứng (CHỈ CHẤM)<br/>• BDD Test vàng (200 ảnh) + Lớp khó (160)<br/>• IDD Test (300 ảnh)<br/>• Đường phố Việt Nam (150 ảnh Zero-shot)")]:::lock
+        EVAL{"Cổng Kiểm định Bootstrap CI 90%<br/>(v_k+1 thắng có ý nghĩa thống kê?)"}:::gate
+        ACT["NHẬN v(k+1) LÀM MODEL ACTIVE<br/>Cập nhật gold_v0_v1.json<br/>(12 vòng: v0 0,529 → v13 0,688 BDD · 0,562 VN)"]:::train
+        HOLD["TỪ CHỐI — Giữ nguyên model cũ<br/>(Bảo toàn chất lượng hệ thống)"]:::keep
+
+        BANK --> FTK --> EVAL
+        GOLD --> EVAL
+        EVAL -->|"Đạt CI 90%"| ACT
+        EVAL -->|"Không vượt CI"| HOLD
+    end
+
+    FT0 --> RUN
+    ACT -.->|"Cập nhật trọng số cho vòng k+1"| RUN

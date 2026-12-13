@@ -1,11 +1,23 @@
 stateDiagram-v2
-    [*] --> validated: Tạo batch, Cổng A chạy ngay
-    validated --> ai_running: Chạy AI (#6)
-    failed --> ai_running: Chạy AI lại, bỏ qua ảnh đã có risk
-    ai_running --> ai_done
-    ai_running --> failed: lỗi hoặc backend khởi động lại
-    ai_done --> in_cvat: Đẩy lên CVAT hoặc nhập task tay
-    in_cvat --> results_pulled: Lấy kết quả hoặc upload tay
-    results_pulled --> measured: Preflight rồi Đo
-    measured --> results_pulled: Lấy lại, xoá số đo cũ
-    measured --> measured: Đo lại
+    [*] --> created: Khởi tạo bản ghi Batch
+    created --> validated: Cổng A chạy ngay trong request tạo/upload
+
+    validated --> ai_running: POST /batches/{id}/run (HTTP 202)
+    ai_running --> ai_done: Xử lý xong (≥ 1 ảnh hợp lệ + chọn mẫu Cổng D)
+    ai_running --> failed: Toàn bộ ảnh lỗi hoặc server_restarted
+    failed --> ai_running: POST /batches/{id}/run (Chạy lại ảnh chưa có risk)
+
+    ai_done --> in_cvat: POST /cvat/push (tạo Project+Task) hoặc nhập task tay
+    in_cvat --> results_pulled: POST /cvat/pull hoặc POST /cvat/upload (ZIP/JSON)
+    results_pulled --> results_pulled: Lấy lại / Upload lại (ghi đè file xuất)
+
+    results_pulled --> measured: GET /measure/preflight đạt → POST /measure
+    measured --> measured: POST /measure (Đo lại chỉ số)
+    measured --> results_pulled: Lấy lại / Upload lại (xóa số đo cũ)
+
+    validated --> [*]: DELETE /batches/{id} (xóa DB + cache + S3)
+    failed --> [*]: DELETE /batches/{id}
+    ai_done --> [*]: DELETE /batches/{id}
+    in_cvat --> [*]: DELETE /batches/{id} (giữ nguyên task trên CVAT)
+    results_pulled --> [*]: DELETE /batches/{id}
+    measured --> [*]: DELETE /batches/{id}

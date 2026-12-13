@@ -1,12 +1,127 @@
 erDiagram
-    users ||--o{ sessions : "có"
-    users ||--o| cvat_connections : "nối"
-    users ||--o{ batches : "sở hữu"
-    batches ||--o{ images : "chứa"
-    images ||--o{ predictions : "có object AI"
-    images ||--o| image_ai_final : "AI so với nhãn cuối"
+    users {
+        int id PK
+        text email UK
+        text password_hash
+        text display_name
+        timestamptz last_login_at
+    }
+    sessions {
+        int id PK
+        int user_id FK
+        text token_hash UK
+        timestamptz expires_at
+    }
+    login_attempts {
+        int id PK
+        text email
+        text ip
+        timestamptz at
+        bool ok
+    }
+    cvat_connections {
+        int user_id PK
+        text url
+        text token_enc
+        text token_last4
+        text cvat_username
+        text status
+    }
+    model_versions {
+        int id PK
+        text name UK
+        text kind
+        text path
+        jsonb metrics
+        bool active
+    }
+    batches {
+        int id PK
+        int user_id FK
+        text name
+        text split
+        text status
+        text model_version
+        text qc_model
+        bool baseline
+        text baseline_half
+        int cvat_project_id
+        jsonb cvat_server
+    }
+    images {
+        int id PK
+        int batch_id FK
+        text file_name
+        bool valid
+        text invalid_reason
+        text risk
+        real qc_score
+        bool in_review_sample
+        text half
+        int pilot_frame
+        int baseline_frame
+        real miou_final
+        bigint bytes
+    }
+    predictions {
+        int id PK
+        int image_id FK
+        text label
+        jsonb bbox
+        jsonb mask_rle
+        real score
+        text flag
+        real sam_score
+        real box_mask_iou
+        real p_wrong
+    }
+    image_ai_final {
+        int image_id PK
+        int kept
+        int edited
+        int deleted
+        int added
+    }
+    cvat_tasks {
+        int id PK
+        int batch_id FK
+        text kind
+        int cvat_task_id
+        bool annotations_imported
+        jsonb jobs
+        text export_path
+        text events_path
+    }
+    annot_stats {
+        int id PK
+        int batch_id FK
+        int image_id FK
+        text branch
+        text kind
+        int frame
+        real seconds
+        int clicks
+        int objects
+    }
+    eval_results {
+        int id PK
+        int batch_id FK
+        text branch
+        text model_version
+        real miou
+        jsonb per_class
+        jsonb ai_vs_final
+        jsonb data_quality
+    }
+
+    users ||--o{ sessions : "phiên đăng nhập"
+    users ||--o| cvat_connections : "nối CVAT riêng"
+    users ||--o{ batches : "sở hữu (chống IDOR)"
+    model_versions ||--o{ batches : "model_version / qc_model"
+    batches ||--o{ images : "chứa ảnh"
     batches ||--o{ cvat_tasks : "pilot_red/yellow/green, baseline"
-    batches ||--o{ annot_stats : "log CVAT theo job/frame"
-    batches ||--o{ eval_results : "mIoU theo nhánh"
-    model_versions }o--|| batches : "model_version, qc_model"
-    login_attempts }o--|| users : "đếm đăng nhập sai"
+    batches ||--o{ annot_stats : "nhật ký thao tác"
+    batches ||--o{ eval_results : "kết quả đo nhánh"
+    images ||--o{ predictions : "mask gợi ý AI (CASCADE)"
+    images ||--o| image_ai_final : "đối chiếu AI vs cuối (CASCADE)"
+    images |o--o{ annot_stats : "thống kê theo frame"

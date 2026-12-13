@@ -1,139 +1,208 @@
-// Version model (Figma Trang 7): thẻ điểm v0 → model đang dùng trên test vàng (gold_v0_v1) + danh sách GET /models.
-// Chỉ xem: nhận model mới do Pipeline quyết theo thẻ điểm (SRS 4.1), web không có nút triển khai.
-import { useExperiment, useModels } from "../api/hooks";
+// Trang Model (chỉ xem): bộ model đang dùng, tiến bộ qua các phiên bản trên test vàng, lịch sử phiên bản.
+// Người dùng không chọn model: nhóm AI huấn luyện và chỉ nhận bản mới khi tốt hơn trên test vàng (SRS 4.1).
 import { useRef } from "react";
+import { useExperiment, useModels } from "../api/hooks";
 import type { GoldModelScore, GoldScorecard, ModelVersion } from "../api/types";
+import { Icon } from "../components/Icon";
 import { Page } from "../components/Layout";
 import { Reveal, Stagger } from "../components/motion";
 import { Pagination, usePaged } from "../components/Pagination";
 import { QueryState } from "../components/StatePanel";
 import { Card, Chip, SkeletonCard, SkeletonTable } from "../components/ui";
-import { fmtNum } from "../lib/format";
+import { fmtDate, fmtInt, fmtNum } from "../lib/format";
+import { detectorParts, detectorTech, qcLabel, readableMetrics } from "../lib/models";
 
-/** Các khóa model trong gold_v0_v1.json (mọi khóa có `miou`). */
-function scoredModels(card: GoldScorecard): [string, GoldModelScore][] {
-  return Object.entries(card).filter(
-    (e): e is [string, GoldModelScore] => typeof e[1] === "object" && e[1] !== null && "miou" in e[1],
-  );
+/** Các model có điểm trên test vàng (khóa có `miou`), sắp theo số phiên bản. */
+function scoredModels(card: GoldScorecard): [string, GoldModelScore & Record<string, unknown>][] {
+  return Object.entries(card)
+    .filter((e): e is [string, GoldModelScore & Record<string, unknown>] => typeof e[1] === "object" && e[1] !== null && "miou" in e[1])
+    .sort((a, b) => Number(a[0].slice(1)) - Number(b[0].slice(1)));
 }
 
 export function ModelsPage() {
   const gold = useExperiment("gold_v0_v1");
   const models = useModels();
   return (
-    <Page
-      crumbs={[{ label: "Model" }]}
-      title="Version model"
-      subtitle="Model mới chỉ được nhận khi tốt hơn trên test vàng (200 ảnh, chỉ chấm – không train, không chỉnh ngưỡng)"
-    >
-      <QueryState query={gold} skeleton={<SkeletonCard rows={3} label="Đang tải thẻ điểm test vàng…" />}>
+    <Page crumbs={[{ label: "Model" }]} title="Model AI" subtitle="Bộ model hệ thống đang dùng để vẽ mask và chấm rủi ro">
+      <div className="flex items-start gap-3 rounded-2xl border border-line bg-sunken px-4 py-3">
+        <Icon name="lock" size={18} className="mt-0.5 shrink-0 text-ink-3" />
+        <p className="t-small text-ink-2">
+          Bạn không cần chọn model. Nhóm AI huấn luyện phiên bản mới, và hệ thống chỉ chuyển sang dùng khi phiên bản đó chấm{" "}
+          <b className="text-ink">tốt hơn</b> trên bộ test vàng 200 ảnh cố định (bộ này chỉ dùng để chấm, không dùng để huấn luyện).
+        </p>
+      </div>
+
+      <QueryState query={gold} skeleton={<SkeletonCard rows={3} label="Đang tải kết quả chấm…" />}>
         {(card) =>
           card ? (
-            <Scorecard card={card} />
+            <>
+              <ActiveCard
+                card={card}
+                detector={models.data?.find((m) => m.kind === "detector" && m.active)?.name ?? card.active}
+                qc={models.data ? models.data.find((m) => m.kind === "qc" && m.active) : undefined}
+              />
+              <Progress card={card} active={models.data?.find((m) => m.kind === "detector" && m.active)?.name ?? card.active} />
+            </>
           ) : (
-            <Card title="Thẻ điểm test vàng">
-              <p className="t-small text-ink-3">Chưa có số liệu (gold_v0_v1.json chưa được Pipeline tạo).</p>
+            <Card title="Bộ model đang dùng">
+              <p className="t-small text-ink-3">Chưa có kết quả chấm trên test vàng. Nhóm AI sẽ cập nhật sau khi chấm xong.</p>
             </Card>
           )
         }
       </QueryState>
 
-      <QueryState query={models} skeleton={<SkeletonTable rows={4} cols={5} label="Đang tải danh sách model…" />}>
-        {(list) => <ModelTable list={list} />}
+      <QueryState query={models} skeleton={<SkeletonTable rows={4} cols={4} label="Đang tải lịch sử phiên bản…" />}>
+        {(list) => <History list={list} />}
       </QueryState>
     </Page>
   );
 }
 
-function Scorecard({ card }: { card: GoldScorecard }) {
+function ActiveCard({ card, detector, qc }: { card: GoldScorecard; detector: string; qc?: ModelVersion }) {
   const scored = scoredModels(card);
-  const base = scored.find(([name]) => name === "v0")?.[1];
+  const cur = scored.find(([n]) => n === detector)?.[1];
+  const base = scored.find(([n]) => n === "v0")?.[1];
+  const parts = detectorParts(detector);
+  const auc = typeof qc?.metrics.auc_cv === "number" ? qc.metrics.auc_cv : undefined;
+  const fallback = detector !== card.active;
+  const steps = [
+    { no: 1, title: "Tìm vật thể", tech: parts.detector, desc: "Khoanh hộp quanh xe, người, xe máy… trong ảnh" },
+    { no: 2, title: "Vẽ mask", tech: parts.segmenter, desc: "Tô chính xác đường viền từng vật thể" },
+    { no: 3, title: "Chấm rủi ro", tech: qcLabel(qc ? qc.name : fallback ? null : card.active_qc), desc: "Đoán mask nào dễ sai để xếp ảnh Đỏ / Vàng / Xanh" },
+  ];
   return (
-    <Card title="Dòng thời gian trên test vàng" aside={<span className="t-small text-ink-3">{card.split ?? "test vàng"}</span>}>
-      <div className="grid gap-5" style={{ gridTemplateColumns: `repeat(${scored.length}, minmax(0, 1fr))` }}>
-        {scored.map(([name, s]) => {
-          const active = name === card.active;
-          return (
-            <div key={name} className={`rounded-xl border px-4 py-3.5 ${active ? "border-accent bg-accent-soft" : "border-line bg-sunken"}`}>
-              <div className="mb-3 flex items-center">
-                <span className="flex-1 t-title">{name}</span>
-                {active ? <Chip tone="accent">Đang dùng</Chip> : <Chip>{name === "v0" ? "Gốc" : "Bản trước"}</Chip>}
-              </div>
-              <dl className="grid grid-cols-3 gap-2">
-                <Score label="mIoU" value={s.miou} base={base?.miou} highlight={active} />
-                <Score label="Lớp khó" value={s.hard_miou} base={base?.hard_miou} highlight={active} />
-                <Score label="SAM oracle" value={s.sam_oracle_miou} base={base?.sam_oracle_miou} highlight={active} />
-              </dl>
-              {active && (
-                <p className="mt-3 t-small text-accent-ink">
-                  SAM {card.active_sam ?? "–"} · QC {card.active_qc ?? "–"}
-                </p>
-              )}
+    <Card
+      title={
+        <span className="flex items-center gap-2">
+          Bộ model đang dùng <Chip tone="accent">Model {detector}</Chip>
+        </span>
+      }
+      aside={card.generated_at ? <span className="t-small text-ink-3">Chấm ngày {fmtDate(card.generated_at)}</span> : undefined}
+    >
+      {fallback && (
+        <p className="mb-3 rounded-lg bg-yellow-soft px-3 py-2 t-small text-yellow-ink">
+          Bản tốt nhất là Model {card.active}, nhưng máy chủ này chưa có đủ file model đó nên đang chạy Model {detector}.
+        </p>
+      )}
+      <ol className="grid gap-3 md:grid-cols-3">
+        {steps.map((s) => (
+          <li key={s.no} className="rounded-xl border border-line bg-sunken px-4 py-3.5">
+            <div className="flex items-center gap-2 t-small text-ink-3">
+              <span className="grid size-5 place-items-center rounded-full bg-accent-soft t-label text-accent-ink">{s.no}</span>
+              {s.title}
             </div>
-          );
-        })}
-      </div>
+            <p className="mt-1.5 t-body font-semibold">{s.tech}</p>
+            <p className="mt-1 t-small text-ink-2">{s.desc}</p>
+          </li>
+        ))}
+      </ol>
+      {cur && (
+        <dl className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stat label="Độ chính xác mask" value={fmtNum(cur.miou, 2)} note={base && detector !== "v0" ? `v0 chỉ đạt ${fmtNum(base.miou, 2)}` : undefined} good />
+          {typeof cur.vn_miou === "number" && <Stat label="Trên ảnh Việt Nam" value={fmtNum(cur.vn_miou, 2)} note="150 ảnh nhóm tự gán" />}
+          {typeof cur.hard_miou === "number" && (
+            <Stat label="Loại khó (xe đạp, người lái…)" value={fmtNum(cur.hard_miou, 2)} note={base?.hard_miou != null && detector !== "v0" ? `v0 chỉ đạt ${fmtNum(base.hard_miou, 2)}` : undefined} />
+          )}
+          {auc != null && <Stat label="Độ tin cậy chấm rủi ro" value={fmtNum(auc, 2)} note="AUC, tối đa 1" />}
+        </dl>
+      )}
+      <p className="mt-3 t-small text-ink-3">Các điểm là mIoU (mức trùng khớp giữa mask AI và mask chuẩn), từ 0 đến 1, càng cao càng tốt.</p>
     </Card>
   );
 }
 
-function Score({ label, value, base, highlight }: { label: string; value?: number; base?: number; highlight: boolean }) {
-  const delta = value != null && base != null && highlight ? value - base : null;
+function Stat({ label, value, note, good }: { label: string; value: string; note?: string; good?: boolean }) {
   return (
-    <div>
+    <div className="rounded-xl bg-sunken px-3.5 py-3">
       <dt className="t-small text-ink-3">{label}</dt>
-      <dd className="t-title">{fmtNum(value ?? null, 3)}</dd>
-      {delta != null && delta !== 0 && (
-        <dd className={`t-small ${delta > 0 ? "text-green-ink" : "text-red-ink"}`}>
-          {delta > 0 ? "+" : "−"}
-          {fmtNum(Math.abs(delta), 3)} so với v0
-        </dd>
-      )}
+      <dd className={`t-stat ${good ? "text-accent-ink" : ""}`}>{value}</dd>
+      {note && <dd className="t-small text-ink-3">{note}</dd>}
     </div>
   );
 }
 
-function ModelTable({ list }: { list: ModelVersion[] }) {
-  const paged = usePaged(list, 8);
+function Progress({ card, active: activeName }: { card: GoldScorecard; active: string }) {
+  const scored = scoredModels(card);
+  if (scored.length < 2) return null;
+  const max = Math.max(...scored.map(([, s]) => s.miou));
+  return (
+    <Card title="Tiến bộ qua các phiên bản" aside={<span className="t-small text-ink-3">Độ chính xác mask trên test vàng</span>}>
+      <ul className="space-y-2.5">
+        {scored.map(([name, s]) => {
+          const active = name === activeName;
+          return (
+            <li key={name} className="grid grid-cols-[96px_1fr_48px] items-center gap-3 md:grid-cols-[96px_160px_1fr_48px]">
+              <span className={`whitespace-nowrap t-body font-medium ${active ? "text-accent-ink" : ""}`}>Model {name}</span>
+              <span className="hidden t-small text-ink-3 md:block">{detectorTech(name)}</span>
+              <span className="h-2.5 overflow-hidden rounded-full bg-sunken">
+                <span
+                  className={`block h-full rounded-full transition-[width] duration-500 ${active ? "bg-accent" : "bg-ink-3/40"}`}
+                  style={{ width: `${(s.miou / max) * 100}%` }}
+                />
+              </span>
+              <span className={`text-right t-body font-medium tabular-nums ${active ? "text-accent-ink" : "text-ink-2"}`}>{fmtNum(s.miou, 2)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
+function History({ list }: { list: ModelVersion[] }) {
+  // Đang dùng lên đầu, sau đó phiên bản mới trước.
+  const sorted = [...list].sort((a, b) => Number(b.active) - Number(a.active) || Number(b.name.replace(/\D/g, "")) - Number(a.name.replace(/\D/g, "")));
+  const paged = usePaged(sorted, 8);
   const topRef = useRef<HTMLDivElement>(null);
   return (
     <Reveal>
+      <h2 className="mb-2 t-h3">Lịch sử phiên bản</h2>
       <div ref={topRef} className="glass scroll-mt-20 overflow-x-auto rounded-2xl">
-        <table className="w-full min-w-[560px]">
+        <table className="w-full min-w-[620px]">
           <thead className="border-b border-line bg-sunken text-left t-caption text-ink-3">
             <tr>
-              <th className="px-[18px] py-2.5 font-medium">Model</th>
-              <th className="px-3 font-medium">Loại</th>
-              <th className="px-3 font-medium">Chỉ số</th>
-              <th className="w-36 px-[18px] font-medium">Trạng thái</th>
+              <th className="px-[18px] py-2.5 font-medium">Phiên bản</th>
+              <th className="px-3 font-medium">Vai trò · công nghệ</th>
+              <th className="px-3 font-medium">Kết quả</th>
+              <th className="w-32 px-[18px] font-medium">Trạng thái</th>
             </tr>
           </thead>
           <Stagger as="tbody">
-            {paged.items.map((m) => (
-              <tr key={m.name} className="anim-fade-up row-hover border-b border-line last:border-0">
-                <td className="px-[18px] py-3 t-code">{m.name}</td>
-                <td className="px-3 t-body">
-                  {m.kind === "detector"
-                    ? (m.name === "v13"
-                        ? "Detector (YOLO26-X + SAM2.1-S)"
-                        : m.name === "v12"
-                          ? "Detector (YOLO26-L + SAM2.1-t)"
-                          : "Detector (YOLO-World + SAM2)")
-                    : "Model chấm nhãn (QC)"}
-                </td>
-                <td className="px-3 t-code text-ink-2">
-                  {Object.entries(m.metrics)
-                    .filter(([, v]) => typeof v !== "object" || v === null)
-                    .map(([k, v]) => `${k} ${typeof v === "number" ? fmtNum(v, 3) : String(v)}`)
-                    .join(" · ") || "–"}
-                </td>
-                <td className="px-[18px]">{m.active ? <Chip tone="accent">Đang dùng</Chip> : <Chip>Bản cũ</Chip>}</td>
-              </tr>
-            ))}
+            {paged.items.map((m) => {
+              const shown = readableMetrics(m.metrics).slice(0, 2);
+              return (
+                <tr key={`${m.kind}-${m.name}`} className="anim-fade-up row-hover border-b border-line last:border-0">
+                  <td className="px-[18px] py-3 t-body font-medium">{m.kind === "qc" ? qcLabel(m.name) : `Model ${m.name}`}</td>
+                  <td className="px-3 t-small">
+                    {m.kind === "detector" ? (
+                      <>
+                        Vẽ mask <span className="text-ink-3">· {detectorParts(m.name).detector} + {detectorParts(m.name).segmenter}</span>
+                      </>
+                    ) : (
+                      <>
+                        Chấm rủi ro <span className="text-ink-3">· xếp ảnh Đỏ / Vàng / Xanh</span>
+                      </>
+                    )}
+                  </td>
+                  <td className="px-3 t-small text-ink-2">
+                    {shown.length ? (
+                      shown.map((x) => (
+                        <span key={x.key} title={x.hint} className="mr-3 inline-block whitespace-nowrap">
+                          {x.label}: <b className="text-ink">{x.kind === "count" ? fmtInt(x.value) : fmtNum(x.value, 2)}</b>
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-ink-3">Chưa chấm trên test vàng</span>
+                    )}
+                  </td>
+                  <td className="px-[18px]">{m.active ? <Chip tone="accent">Đang dùng</Chip> : <Chip>Bản cũ</Chip>}</td>
+                </tr>
+              );
+            })}
           </Stagger>
         </table>
       </div>
-      <Pagination className="mt-3" page={paged.page} pages={paged.pages} total={paged.total} perPage={paged.perPage} onPage={paged.setPage} unit="model" scrollTo={topRef} />
+      <Pagination className="mt-3" page={paged.page} pages={paged.pages} total={paged.total} perPage={paged.perPage} onPage={paged.setPage} unit="phiên bản" scrollTo={topRef} />
     </Reveal>
   );
 }

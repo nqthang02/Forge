@@ -17,7 +17,7 @@ export function ExperimentsSection() {
       <h2 className="mt-2 t-title">Kiểm chứng Pipeline</h2>
       <div className="grid grid-cols-3 gap-5">
         <Reveal className="h-full">
-          <Card className="h-full" title="mIoU mask AI theo màu" aside={qc.data && <span className="t-small text-ink-3">{qc.data.model_version}</span>}>
+          <Card className="h-full" title="mIoU mask AI theo màu" aside={qc.data && <span className="t-small text-ink-3">Model {qc.data.model_version}</span>}>
             {qc.data ? <QcByRiskChart data={qc.data} /> : <NoData />}
           </Card>
         </Reveal>

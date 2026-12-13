@@ -12,9 +12,10 @@ import { QueryState } from "../components/StatePanel";
 import { useErrorToast, useToast } from "../components/Toast";
 import { Button, ButtonLink, Card, Meter, Skeleton, SkeletonPage } from "../components/ui";
 import { CURRENT_WEB_STEP, WEB_STEPS } from "../flow";
-import { INVALID_REASON, KIND_LABEL, STATUS_META, jobStateLabel, reached } from "../labels";
+import { INVALID_REASON, KIND_LABEL, SPLIT_LABEL, STATUS_META, jobStateLabel, reached } from "../labels";
 import { serverLabel } from "../lib/cvatServer";
 import { fmtDate, fmtInt } from "../lib/format";
+import { qcLabel } from "../lib/models";
 import { FinishCard } from "./FinishCard";
 import { ManualTasksForm } from "./ManualForms";
 
@@ -228,8 +229,8 @@ function BatchDetailView({ batch }: { batch: BatchDetail }) {
       subtitle={[
         `${fmtInt(batch.image_count)} ảnh hợp lệ`,
         `tạo ${fmtDate(batch.created_at)}`,
-        batch.split && `split ${batch.split}`,
-        `model ${batch.model_version} · ${batch.qc_model ?? "QC theo luật"}`,
+        batch.split && `bộ ảnh ${SPLIT_LABEL[batch.split as keyof typeof SPLIT_LABEL] ?? batch.split}`,
+        `Model ${batch.model_version} · ${qcLabel(batch.qc_model)}`,
         batch.baseline && `thí nghiệm · Baseline ${batch.baseline_half}`,
       ]
         .filter(Boolean)
@@ -275,7 +276,7 @@ function BatchDetailView({ batch }: { batch: BatchDetail }) {
             <span className="t-body font-medium text-accent-ink">AI đang tạo mask</span>
             <Meter tone="accent" className="flex-1 bg-surface" value={batch.progress.total ? batch.progress.done / batch.progress.total : 0} />
             <span className="t-code text-accent-ink">
-              {batch.progress.done}/{batch.progress.total} · tự làm mới mỗi 3 giây
+              {batch.progress.done}/{batch.progress.total} ảnh
             </span>
           </div>
         )}
@@ -406,7 +407,7 @@ function CvatTasksCard({ batch }: { batch: BatchDetail }) {
               <tr key={t.kind} className="row-hover border-b border-line last:border-0">
                 <td className="py-2.5 t-body font-medium">{KIND_LABEL[t.kind]}</td>
                 <td className="t-code">
-                  #{t.cvat_task_id} · {t.job_ids.length} job
+                  Task #{t.cvat_task_id} · {t.job_ids.length} phần việc
                 </td>
                 <td className="t-small text-ink-2">{jobStateLabel(t.stage, t.state)}</td>
                 <td className="text-right">

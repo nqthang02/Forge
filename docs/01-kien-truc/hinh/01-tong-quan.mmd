@@ -1,30 +1,56 @@
-flowchart LR
-    subgraph User["Người dùng"]
-        BR[Trình duyệt]
-    end
-    subgraph Host["Máy host (Windows)"]
-        CD[Caddy :8088]
-        FE[Frontend React<br/>frontend/dist]
-        BE[Backend FastAPI :8000]
-        PL[m26pipeline<br/>YOLO26-X + SAM2.1-S + qc-13]
-        AU[LabelForge-AutoUpdate<br/>Task Scheduler 2 phút]
-    end
-    subgraph Cloud["Dịch vụ cloud"]
-        CF[Cloudflare Tunnel]
-        DB[(Neon PostgreSQL 16)]
-        S3[(Backblaze B2 – chuẩn S3)]
-        GH[GitHub – nhánh main]
-        KG[Kaggle / Colab GPU]
-    end
-    CV[CVAT<br/>cvat.edufun.ai · app.cvat.ai · Docker local]
+flowchart TB
+    classDef actor fill:#e0f2fe,stroke:#0284c7,stroke-width:2px,color:#0c4a6e
+    classDef edge fill:#fef3c7,stroke:#d97706,stroke-width:1.8px,color:#78350f
+    classDef fe fill:#ede9fe,stroke:#7c3aed,stroke-width:1.8px,color:#3b0764
+    classDef be fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a8a
+    classDef ai fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
+    classDef store fill:#fce7f3,stroke:#db2777,stroke-width:1.8px,color:#831843
+    classDef ops fill:#f1f5f9,stroke:#475569,stroke-width:1.5px,color:#0f172a
+    classDef cvat fill:#ffedd5,stroke:#ea580c,stroke-width:1.8px,color:#7c2d12
 
-    BR -->|HTTPS| CF --> CD
-    CD -->|tệp tĩnh| FE
-    CD -->|/api/* → bỏ tiền tố| BE
-    BE -->|gọi hàm Python| PL
-    BE -->|SQL| DB
-    BE -->|ảnh gốc, overlay, COCO| S3
-    BE -->|cvat-sdk: tạo project/task, import, export, log| CV
-    BR -->|sửa mask, tự duyệt Cổng D| CV
-    AU -->|git pull, build, restart| GH
-    KG -.->|trọng số model mới sau mỗi vòng| PL
+    subgraph Client["Người dùng"]
+        BR["Trình duyệt Web<br/>(Quản lý Batch · Duyệt Cổng C/D · Sửa nhãn CVAT)"]:::actor
+    end
+
+    subgraph Edge["Cloudflare Tunnels"]
+        CF_WEB["Cloudflare Tunnel #1<br/>(HTTPS Web & API cùng Origin)"]:::edge
+        CF_CVAT["Cloudflare Tunnel #2<br/>(CVAT_PUBLIC_URL HTTPS)"]:::edge
+    end
+
+    subgraph Host["Máy Host Windows"]
+        CD["Caddy Reverse Proxy :8088<br/>(/ → tĩnh · /api/* → bỏ tiền tố)"]:::edge
+        FE["Frontend React 19 SPA<br/>(frontend/dist · Aurora Glass UI)"]:::fe
+        BE["Backend FastAPI :8000<br/>(Auth Cookie · 4 Cổng · Đo lường · cvat_rehost)"]:::be
+        PL["AI Pipeline (m26pipeline · H1 v1.2.0)<br/>YOLO26-X @ 960 + SAM2.1-S + qc-13 (6 đặc trưng)"]:::ai
+        CACHE[("Bộ đệm đĩa data/<br/>(storage.py · models/ v13)")]:::ops
+        CVL["CVAT Local Docker :8080<br/>(Kèm SAM2 Interactor)"]:::cvat
+        AU["LabelForge-AutoUpdate<br/>(Task Scheduler 2 phút · tôn trọng khóa .running)"]:::ops
+    end
+
+    subgraph Cloud["Cloud & Huấn luyện"]
+        DB[("Neon PostgreSQL 16<br/>(12 bảng · ConnectionPool)")]:::store
+        S3[("Backblaze B2 – Chuẩn S3 Private<br/>(Ảnh gốc · Overlay · COCO · Presign 307)")]:::store
+        CVC["CVAT Cloud<br/>(cvat.edufun.ai · app.cvat.ai)"]:::cvat
+        GH["GitHub (nhánh main)<br/>(auto-pr.yml bảo vệ nhánh)"]:::ops
+        KG["Kaggle / Colab GPU<br/>(12 vòng fine-tune 3 điểm v0 → v13)"]:::ai
+    end
+
+    BR -->|"HTTPS (Cookie SameSite=Lax)"| CF_WEB --> CD
+    CD -->|"Phục vụ tệp tĩnh"| FE
+    CD -->|"/api/* → 127.0.0.1:8000"| BE
+
+    BE -->|"Import trực tiếp Python"| PL
+    PL <-->|"Đọc trọng số & ảnh đệm"| CACHE
+    BE <-->|"Đọc / ghi bộ đệm"| CACHE
+    BE <-->|"SQL (psycopg3 pool)"| DB
+    BE <-->|"Đẩy file / tải bù / ký link 307"| S3
+
+    BE -->|"cvat-sdk + httpx (tạo project/task, import/export)"| CVL
+    BE -->|"cvat-sdk + httpx"| CVC
+    BR -->|"Sửa mask & tự duyệt Cổng D"| CF_CVAT --> CVL
+    BR -->|"Sửa mask & tự duyệt Cổng D"| CVC
+
+    GH -.->|"git pull → build → restart khi rảnh"| AU
+    AU -.->|"Cập nhật dist & uvicorn"| BE
+    AU -.->|"npm run build"| FE
+    KG -.->|"Đồng bộ trọng số v13.pt · sam_v13 · qc-13"| CACHE

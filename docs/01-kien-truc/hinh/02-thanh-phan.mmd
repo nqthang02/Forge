@@ -1,37 +1,50 @@
 flowchart TB
-    subgraph FE["frontend/src"]
-        P[pages/*<br/>Overview, Batches, BatchDetail, Review,<br/>ImageDetail, MyImages, Compare, Models, Settings, Guide]
-        C[components/*<br/>Layout, Pagination, StatePanel, motion, ui]
-        H[api/hooks.ts<br/>TanStack Query]
-        M[mocks/<br/>dữ liệu giả theo JSON mẫu H2]
-        P --> C
-        P --> H
-        H -.->|VITE_USE_MOCK| M
+    classDef fe fill:#ede9fe,stroke:#7c3aed,stroke-width:1.6px,color:#3b0764
+    classDef be fill:#dbeafe,stroke:#2563eb,stroke-width:1.6px,color:#1e3a8a
+    classDef sec fill:#fef3c7,stroke:#d97706,stroke-width:1.6px,color:#78350f
+    classDef db fill:#fce7f3,stroke:#db2777,stroke-width:1.6px,color:#831843
+    classDef pl fill:#dcfce7,stroke:#16a34a,stroke-width:1.6px,color:#14532d
+
+    subgraph FE["Frontend (frontend/src)"]
+        FE_APP["App.tsx<br/>(Router · RequireAuth · Suspense · ErrorScreen)"]:::fe
+        FE_PAGES["pages/* (10 trang + panel)<br/>Auth · Overview · Batches (+CreateBatchPanel)<br/>BatchDetail · Review · ImageDetail · MyImages<br/>Compare (+Report A+B) · Models · Settings · Guide"]:::fe
+        FE_COMP["components/* & styles/*<br/>Layout · Pagination · StatePanel · Toast · InfoTip<br/>ForgeMascot · charts/* · guide/* · lucian/*<br/>motion · ui · tokens.css (Aurora Glass)"]:::fe
+        FE_HOOKS["api/hooks.ts<br/>(TanStack Query · cache & polling)"]:::fe
+        FE_CLIENT["api/client.ts<br/>(fetch + XHR tiến độ upload & AbortSignal<br/>Cookie m26_session · X-Requested-With)"]:::fe
+        FE_MOCK["mocks/server.ts<br/>(31 JSON mẫu H2 khi VITE_USE_MOCK=1)"]:::fe
+
+        FE_APP --> FE_PAGES
+        FE_PAGES --> FE_COMP & FE_HOOKS
+        FE_HOOKS --> FE_CLIENT
+        FE_CLIENT -.->|"VITE_USE_MOCK=1"| FE_MOCK
     end
-    subgraph BE["backend/app"]
-        R[routers/<br/>auth · me · batches · images · cvat · metrics · experiments · health]
-        MW[middleware.py · security.py · auth.py<br/>phiên cookie, CSRF, giới hạn đăng nhập]
-        S1[services/runner.py · pipeline.py · fake_pipeline.py<br/>chạy AI nền]
-        S2[services/cvat_flow.py · cvat_client.py · cvat_conn.py · cvat_server.py]
-        S3s[services/measure.py · measure_quality.py · ai_final.py · experiment_report.py]
-        S4[services/blob.py · storage.py · library.py · uploads.py]
-        S5[services/states.py · gates.py · models_seed.py]
-        DBM[db/ – schema.sql, repo]
-        R --> MW
-        R --> S1 & S2 & S3s & S4 & S5
-        S1 & S2 & S3s & S4 & S5 --> DBM
+
+    subgraph BE["Backend (backend/app)"]
+        BE_SEC["middleware.py · auth.py · security.py<br/>(CORS · same_origin/CSRF · Cookie SHA-256 · Argon2id · Fernet CVAT · Chống SSRF)"]:::sec
+        BE_ROUTERS["routers/* (8 router · 31+ API Hợp đồng H2)<br/>auth · me · batches · images · cvat · metrics · experiments · health"]:::be
+        BE_RUN["services/runner · pipeline · fake_pipeline<br/>(Chạy AI nền từng ảnh · cờ batch-*.running)"]:::be
+        BE_STATE["services/states · gates · models_seed<br/>(Máy trạng thái · 4 cổng A–D · gold_v0_v1.json)"]:::be
+        BE_CVAT["services/cvat_flow · client · conn · server · rehost<br/>(1 Project/Batch · Import mask · Tự đổi URL Tunnel)"]:::be
+        BE_MEAS["services/measure · quality · ai_final · report<br/>(Preflight · 2 góc nhìn Pilot · Báo cáo chéo A+B)"]:::be
+        BE_STORE["services/storage · blob · library · uploads<br/>(Bộ đệm data/ ↔ S3 B2 · Presign 307 · Quota 2 GB)"]:::be
+        BE_DB["db/session.py · schema.sql · repo_*.py<br/>(ConnectionPool có check_connection · 12 bảng · 7 repo lọc user_id chống IDOR)"]:::db
+
+        BE_SEC --> BE_ROUTERS
+        BE_ROUTERS --> BE_RUN & BE_STATE & BE_CVAT & BE_MEAS & BE_STORE
+        BE_RUN & BE_STATE & BE_CVAT & BE_MEAS & BE_STORE --> BE_DB
     end
-    subgraph PLP["pipeline/m26pipeline"]
-        API[__init__.py – hàm công khai<br/>types.py – CONTRACT_VERSION 1.2.0]
-        D1[data/ – bdd100k, idd, split, validate]
-        D2[detection/ – detect, qc_boxes<br/>segmentation/ – segment<br/>qc/ – qc_masks]
-        D3[export/ – coco, cvat_io, overlay]
-        D4[metrics/ – miou, cvat_logs, ai_final]
-        D5[training/ – finetune, sam_finetune, qc_train,<br/>conf_tune, evaluate]
-        CFG[configs/default.yaml – mọi ngưỡng]
-        API --> D1 & D2 & D3 & D4 & D5
-        D2 --> CFG
+
+    subgraph PLP["AI Pipeline (m26pipeline)"]
+        PL_API["m26pipeline (API công khai & types.py)<br/>(12 hàm công khai · CONTRACT_VERSION = 1.2.0)"]:::pl
+        PL_CFG["configs/default.yaml<br/>(Nguồn ngưỡng duy nhất: imgsz=960 · 8-conf · Cổng B/C/D)"]:::pl
+        PL_DATA["data/ & export/ & utils/<br/>validate (Cổng A) · bdd100k · idd · split<br/>coco · cvat_io · overlay · rle.py (is_crowd)"]:::pl
+        PL_INF["detection/ · segmentation/ · qc/<br/>detect (YOLO26-X) · qc_boxes (Cổng B)<br/>segment (SAM2.1-S) · qc_masks (Cổng C qc-13)"]:::pl
+        PL_MET["metrics/<br/>miou · cvat_logs · ai_final<br/>(kept / edited / deleted / added)"]:::pl
+        PL_TRN["training/<br/>finetune · sam_finetune · qc_train<br/>conf_tune · evaluate (Bootstrap CI 90%)"]:::pl
+
+        PL_API --> PL_DATA & PL_INF & PL_MET & PL_TRN
+        PL_CFG -.-> PL_DATA & PL_INF & PL_MET
     end
-    H -->|REST /api| R
-    S1 -->|import| API
-    S3s -->|import| API
+
+    FE_CLIENT -->|"REST /api/* (JSON / FormData)"| BE_SEC
+    BE_RUN & BE_MEAS & BE_STORE -->|"import m26pipeline"| PL_API

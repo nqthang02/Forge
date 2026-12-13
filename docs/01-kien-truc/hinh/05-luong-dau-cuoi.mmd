@@ -1,27 +1,54 @@
 sequenceDiagram
+    autonumber
     actor U as Người dùng
-    participant FE as Frontend
-    participant BE as Backend
-    participant PL as m26pipeline
-    participant ST as B2 / data
-    participant CV as CVAT
-    U->>FE: Đăng nhập, nối CVAT (token hoặc tài khoản)
-    FE->>BE: PUT /me/cvat
-    BE->>CV: kiểm tra kết nối (chống SSRF, danh sách host cho phép)
-    BE-->>FE: đã kết nối (token mã hoá Fernet, chỉ hiện 4 ký tự cuối)
-    U->>FE: Tải ảnh lên / chọn split
-    FE->>BE: POST /batches/upload
-    BE->>ST: lưu ảnh gốc
-    BE->>PL: validate_images (Cổng A)
-    U->>FE: Chạy AI
-    FE->>BE: POST /batches/{id}/run (202)
-    BE->>PL: detect → qc_boxes → segment → qc_masks (nền)
-    BE->>ST: overlay PNG
-    FE->>BE: GET /batches/{id} (thăm dò tiến độ)
-    U->>FE: Đẩy lên CVAT
-    BE->>CV: tạo project + task Đỏ/Vàng/Xanh (+ baseline), import COCO
-    U->>CV: sửa mask, tự duyệt (Cổng D)
-    U->>FE: Lấy kết quả → Đo
-    BE->>CV: export nhãn + log sự kiện
-    BE->>PL: compute_miou, parse_cvat_logs, compare_ai_final
-    BE-->>FE: GET /metrics/compare – mIoU, clicks/object, giây/object, time saved
+    participant FE as Frontend SPA
+    participant BE as Backend FastAPI
+    participant PL as m26pipeline (v13)
+    participant ST as Cache data/ & B2 S3
+    participant DB as Neon PostgreSQL
+    participant CV as CVAT Server
+
+    Note over U,CV: 1. Xác thực & Kết nối CVAT cá nhân
+    U->>FE: Đăng nhập & nối CVAT (Token hoặc Tài khoản/Mật khẩu)
+    FE->>BE: POST /auth/login · PUT /me/cvat (Cookie m26_session + X-Requested-With)
+    BE->>CV: Xác minh người dùng CVAT (kiểm tra danh sách host chống SSRF)
+    BE->>DB: Lưu phiên SHA-256 & token CVAT mã hóa Fernet (chỉ giữ 4 ký tự cuối)
+    BE-->>FE: Đã kết nối CVAT
+
+    Note over U,CV: 2. Tạo Batch & Cổng A (Kiểm tra đầu vào)
+    U->>FE: Tải ảnh lên (thanh tiến độ XHR, hỗ trợ hủy AbortSignal)
+    FE->>BE: POST /batches/upload (kiểm tra hạn mức 2 GB/tài khoản)
+    BE->>ST: Ghi bộ đệm data/import/uploads/ & đẩy lên Backblaze B2
+    BE->>PL: validate_images (Cổng A: định dạng, ≥ 640×360, độ mờ, chống rò gold_*)
+    BE->>DB: Ghi batches (validated) + images (valid / invalid_reason / bytes)
+    BE-->>FE: BatchDetail + thống kê Cổng A
+
+    Note over U,CV: 3. Chạy AI ở nền (Cổng B & C) + Xem ảnh qua Presigned URL
+    U->>FE: Bấm Chạy AI
+    FE->>BE: POST /batches/{id}/run (HTTP 202 + tạo cờ batch-id.running)
+    loop Từng ảnh hợp lệ (mỗi ảnh 1 transaction DB)
+        BE->>ST: storage.fetch (tự tải từ B2 về data/ nếu máy thiếu file)
+        BE->>PL: detect (YOLO26-X) → qc_boxes (Cổng B) → segment (SAM2.1-S) → qc_masks (Cổng C)
+        BE->>ST: Lưu overlay PNG & đẩy lên B2
+        BE->>DB: Commit predictions + risk (Đỏ/Vàng/Xanh) + progress_done
+    end
+    BE->>DB: Chọn mẫu duyệt Cổng D (100% Đỏ · 20% Vàng · 5% Xanh) → ai_done
+    FE->>BE: GET /images/{id}/overlay (trả file đệm hoặc 307 Redirect link ký tạm B2 600s)
+
+    Note over U,CV: 4. Đẩy lên CVAT & Người dùng tự duyệt (Cổng D)
+    U->>FE: Bấm Đẩy lên CVAT
+    FE->>BE: POST /batches/{id}/cvat/push
+    BE->>CV: Tạo Project tên Batch + Task Đỏ/Vàng/Xanh (+ Baseline), đọc thứ tự frame thật, import COCO
+    BE->>DB: Lưu cvat_tasks (annotations_imported=true) + pilot_frame/baseline_frame → in_cvat
+    U->>CV: Sửa mask (có SAM2 hỗ trợ), tự duyệt mẫu Cổng D & chuyển Job sang completed/acceptance
+
+    Note over U,CV: 5. Lấy kết quả, Preflight & Đo đối chứng
+    U->>FE: Bấm Lấy kết quả → Đo chỉ số
+    FE->>BE: POST /batches/{id}/cvat/pull → GET /measure/preflight → POST /measure
+    BE->>CV: Export nhãn COCO RLE + tải nhật ký sự kiện (events)
+    BE->>ST: Lưu file xuất + events lên B2
+    BE->>PL: parse_cvat_logs · compute_miou · compare_ai_final (is_crowd chuẩn hóa RLE)
+    BE->>DB: Ghi annot_stats, eval_results, image_ai_final (+ cờ escalated_all_green nếu mẫu Xanh sai > 5%)
+    BE->>ST: Xuất confirmed_images.txt lên B2 → trạng thái measured
+    FE->>BE: GET /metrics/compare & GET /experiments/report
+    BE-->>FE: mIoU · clicks/object · giây/object · time saved % · báo cáo gộp chéo A+B
