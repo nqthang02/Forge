@@ -62,7 +62,8 @@ def run(conn, batch: dict) -> None:
     images = conn.execute("select * from images where batch_id = %s and valid", (batch["id"],)).fetchall()
     repo_metrics.clear(conn, batch["id"])
     gt_path = storage.gt_coco_path(batch["split"])
-    gt = _load(str(gt_path)) if gt_path else None
+    # Không có split (ảnh tải lên) → tìm GT theo tên file trong data/processed/gt_coco_*.json
+    gt = _load(str(gt_path)) if gt_path else storage.gt_coco_by_files({i["file_name"] for i in images})
 
     finals: dict[str, dict] = {}
     rows_by_branch: dict[str, list[dict]] = {"pilot": [], "baseline": []}

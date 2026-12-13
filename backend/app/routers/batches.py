@@ -77,6 +77,8 @@ def run(batch_id: int, background: BackgroundTasks, user: CurrentUser, conn: Con
     batch = repo_batches.get_owned(conn, batch_id, user["id"], for_update=True)
     states.require(batch, "run")
     states.set_status(conn, batch_id, "ai_running")
+    # ghi máy đang chạy: máy khác khởi động lại không đánh failed oan batch này (runner.recover_interrupted)
+    conn.execute("update batches set runner_host = %s where id = %s", (runner.HOST, batch_id))
     conn.commit()  # chốt ai_running trước khi chạy nền (bấm 2 lần → lần 2 nhận 409)
     background.add_task(runner.run_batch, batch_id)
     return {"batch_id": batch_id, "status": "ai_running"}

@@ -277,3 +277,21 @@ Không đổi hợp đồng (`CONTRACT_VERSION` giữ `1.2.0`, 11 hàm công kha
   - Mới `scripts/p6_v13_goi_a.py` + `notebooks/colab_v13_goi_a.ipynb` (Mốc 0 chấm chuẩn VN `v12` 640/960/8-conf + Mốc 1..5
     train & chấm đối chứng `v13` Gói A, sao lưu Drive sau mỗi epoch).
 - 63/63 unit test qua (`test_goi_a.py` + 58 test cũ).
+
+## 0.9.5 – 13/12 (sửa `is_crowd` cho CVAT 2.82, GT theo tên file cho batch tải ảnh lên)
+- 🐛 `is_crowd` (`metrics/miou.py`): CVAT 2.82 xuất mask RLE với `iscrowd: 1` nhưng `attributes` chỉ có `occluded`
+  (không có `crowd`) → trước đây mọi mask bị coi là crowd và bị bỏ, khiến `compare_ai_final` báo AI "bị xoá 100%",
+  bật nhầm báo động mẫu Xanh (`green_alert`). Nay: có `attributes` (xuất từ CVAT) thì chỉ là crowd khi `attributes.crowd = True`.
+  Kiểm chứng lô demo 22: Vàng 25/25 + Xanh 31/31 vật AI được giữ, hết báo động. Thêm test trong `tests/test_goi_a.py`; 63 test qua.
+- Backend (chỉ thêm, báo nhóm Backend): `storage.gt_coco_by_files()` + `measure.run` dùng khi batch không có split
+  (ảnh tải lên) → tìm GT theo tên file trong `data/processed/gt_coco_*.json`, nhờ vậy lô tải ảnh BDD vẫn có mIoU
+  (lô 22: Baseline 0,497 → Pilot 0,587).
+- Không đổi `types.py` / chữ ký hàm công khai.
+- Backend (báo nhóm Backend): DB Postgres cloud **dùng chung** nhiều máy host → trước đây máy nào khởi động backend mà
+  thiếu `v13.pt`/`sam_v13`/`qc-13.joblib` thì `seed_models` hạ model active của CẢ NHÓM về v0 (nguyên nhân web báo
+  "đang chạy Model v0", và qc-13 tự tắt). Nay `seed_models` giữ nguyên model active trong DB khi máy thiếu file;
+  `models_seed.local_choice()` cho batch mới trên máy thiếu file tự dùng bản tốt nhất máy có (không ghi DB).
+- Backend (báo nhóm Backend): khởi động lại backend ở MỘT máy từng đánh `failed` (`server_restarted`) MỌI batch đang
+  chạy AI trong DB chung, kể cả batch đang chạy trên máy khác. Nay thêm cột `batches.runner_host` (ghi lúc bấm Chạy AI,
+  mặc định tên máy, đặt riêng bằng `M26_HOST_ID`); `recover_interrupted` chỉ đánh failed batch của chính máy đó, hoặc
+  batch đã quá 30 phút không cập nhật tiến độ (máy chạy nó đã chết).
