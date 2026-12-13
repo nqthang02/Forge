@@ -41,6 +41,8 @@ def _startup() -> None:
         init_schema(conn)
         seed_models(conn)
         cvat_rehost.sync(conn, settings.cvat_public_url, settings.data_dir)
+        if cvat_rehost.adopt_local(conn, settings.cvat_public_url, settings.cvat_local_url):
+            conn.commit()
         n = recover_interrupted(conn)
         if n:
             log.warning("%d batch đang chạy AI bị cắt ngang khi tắt server → failed (bấm Chạy AI lại)", n)

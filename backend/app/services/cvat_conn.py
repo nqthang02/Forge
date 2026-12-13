@@ -52,7 +52,22 @@ def save(conn, user_id: int, url: str, token: str) -> dict:
     me = verify(url, token)
     repo_cvat_conn.upsert(conn, user_id, url=url, token_enc=encrypt_token(token), token_last4=token[-4:],
                           cvat_user_id=me["id"], cvat_username=me["username"])
+    _adopt_local_tasks(conn, user_id, url)
     return status(conn, user_id)
+
+
+def _adopt_local_tasks(conn, user_id: int, url: str) -> None:
+    """Vừa nối CVAT công khai của máy host → task cũ tạo lúc nối bằng localhost được đổi link (services/cvat_rehost)."""
+    from app.config import get_settings
+    from app.services import cvat_rehost
+
+    s = get_settings()
+    if s.cvat_public_url and url == s.cvat_public_url:
+        try:
+            with conn.transaction():  # savepoint: lỗi ở đây không làm mất kết nối vừa lưu
+                cvat_rehost.adopt_local(conn, url, s.cvat_local_url, user_id=user_id)
+        except Exception:  # không để việc phụ này làm hỏng việc nối CVAT
+            log.exception("Không đổi được link task localhost của user %s", user_id)
 
 
 TOKEN_NAME = "M26 web"

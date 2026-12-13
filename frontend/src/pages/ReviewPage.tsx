@@ -69,7 +69,7 @@ function RedTaskButton({ batch }: { batch?: BatchDetail }) {
       title={other ? `Task nằm trên ${server}, khác CVAT bạn đang nối (${connected ?? "chưa nối"})` : task.url}
       className={`inline-flex items-center gap-[7px] rounded-lg px-3.5 py-2 t-body font-medium ${other ? "bg-yellow-soft text-yellow-ink" : "bg-accent text-on-accent"}`}
     >
-      {other ? `Mở task Đỏ trên ${server.replace(/^https?:\/\//, "")} ↗` : "Mở task Đỏ trong CVAT ↗"}
+      Mở task Đỏ trong CVAT ↗
     </a>
   );
 }
