@@ -405,11 +405,17 @@ function RiskTimeCard({ data }: { data: Compare }) {
             <span className="h-2 rounded bg-surface-2">
               <span className={`block h-full rounded ${TONE_BG[r]}`} style={{ width: `${((values[i] ?? 0) / max) * 100}%` }} />
             </span>
-            <span className="text-right t-code">{values[i] == null ? "–" : `${fmtNum(values[i], 1)}s`}</span>
+            <span className="text-right t-code">{values[i] == null ? <span className="t-small text-ink-3">0 ảnh</span> : `${fmtNum(values[i], 1)}s`}</span>
           </li>
         ))}
       </ul>
-      <p className="mt-3 t-small text-ink-3">Đỏ tốn nhiều thời gian nhất là đúng kỳ vọng: Cổng C dồn công sức người vào ảnh khó.</p>
+      <p className="mt-3 t-small text-ink-3">
+        {values[0] == null
+          ? "Nửa Pilot của batch này không có ảnh Đỏ. Thời gian theo màu chỉ để tham khảo; cần đủ ảnh mỗi màu để kết luận."
+          : values[0] >= max
+            ? "Đỏ tốn nhiều thời gian nhất là đúng kỳ vọng: Cổng C dồn công sức người vào ảnh khó."
+            : "Ở batch này Đỏ chưa phải màu tốn thời gian nhất – cần thêm ảnh để kết luận."}
+      </p>
     </Card>
   );
 }
@@ -449,7 +455,7 @@ function AiVsFinalCard({ data }: { data: Compare }) {
                     {sum > 0 && PARTS.map((p) => <span key={p.key} className={p.cls} style={{ flexGrow: c[p.key] }} title={`${p.label} ${c[p.key]}`} />)}
                   </span>
                   <span className="text-right t-small text-ink-2">
-                    {c ? `${c.objects_ai} object AI · sửa ${fmtRatio(c.edit_rate, 0)}` : "–"}
+                    {c && c.objects_ai > 0 ? `${c.objects_ai} object AI · sửa ${fmtRatio(c.edit_rate, 0)}` : "không có ảnh"}
                   </span>
                 </li>
               );

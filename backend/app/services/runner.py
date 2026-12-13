@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
+import socket
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -22,6 +23,11 @@ from app.services import pipeline, states, storage
 log = logging.getLogger("m26.runner")
 
 RESTARTED = "server_restarted"
+# Tên máy host đang chạy backend này (DB có thể dùng chung nhiều máy). Ghi vào batches.runner_host khi bấm Chạy AI.
+HOST = os.environ.get("M26_HOST_ID") or socket.gethostname()
+# Batch ai_running của máy KHÁC (hoặc chưa ghi runner_host) chỉ bị coi là chết khi quá lâu không cập nhật tiến độ
+# (mỗi ảnh xong runner cập nhật updated_at).
+STALE_MINUTES = 30
 
 
 def _progress(conn, batch_id: int) -> None:
@@ -106,10 +112,17 @@ def _run_batch(batch_id: int) -> None:
 
 
 def recover_interrupted(conn) -> int:
-    """Batch còn ai_running khi server khởi động → failed (cho phép Chạy AI lại)."""
+    """Lúc khởi động: batch ai_running bị cắt ngang → failed (cho phép Chạy AI lại).
+
+    DB có thể dùng chung nhiều máy host → chỉ đánh failed batch do CHÍNH máy này chạy, hoặc batch (máy khác / chưa
+    ghi runner_host) đã quá STALE_MINUTES không cập nhật tiến độ. Batch đang chạy thật trên máy khác được giữ nguyên.
+    """
     rows = conn.execute(
-        "update batches set status = 'failed', error = %s, updated_at = now() where status = 'ai_running' returning id",
-        (RESTARTED,),
+        """update batches set status = 'failed', error = %s, updated_at = now()
+           where status = 'ai_running'
+             and (runner_host = %s or updated_at < now() - make_interval(mins => %s))
+           returning id""",
+        (RESTARTED, HOST, STALE_MINUTES),
     ).fetchall()
     if not conn.autocommit:
         conn.commit()
