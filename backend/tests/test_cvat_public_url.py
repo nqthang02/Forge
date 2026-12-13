@@ -99,3 +99,68 @@ def test_sync_rewrites_old_link_and_leaves_other_hosts(db, tmp_path):
 def test_sync_noop_without_public_url(db, tmp_path):
     assert cvat_rehost.sync(db, "", tmp_path) is None
     assert not (tmp_path / cvat_rehost.STATE_FILE).exists()
+
+
+# ------------------------------------------------------------- task tạo lúc nối bằng localhost
+LOCAL = "http://localhost:8080"
+
+
+def _seed_local(db, conn_url: str, email: str = "c@x.vn", batch: str = "lo"):
+    from app.security import encrypt_token
+
+    uid = db.execute("insert into users (email, password_hash) values (%s, 'h') returning id", (email,)).fetchone()["id"]
+    db.execute("""insert into cvat_connections (user_id, url, token_enc, token_last4, cvat_user_id, cvat_username,
+                  status, verified_at) values (%s, %s, %s, 'tokn', 7, 'ann', 'ok', now())""",
+               (uid, conn_url, encrypt_token("token-" + email)))
+    bid = db.execute(
+        """insert into batches (name, image_dir, status, user_id, cvat_project_url, cvat_server)
+           values (%s, 'd', 'in_cvat', %s, %s, %s) returning id""",
+        (batch, uid, f"{LOCAL}/projects/5", json.dumps({"url": LOCAL, "version": "2.82.0"}))).fetchone()["id"]
+    for kind, tid in (("pilot_red", 62), ("baseline", 65)):
+        db.execute("insert into cvat_tasks (batch_id, kind, cvat_task_id, url) values (%s, %s, %s, %s)",
+                   (bid, kind, tid, f"{LOCAL}/tasks/{tid}"))
+    return uid, bid
+
+
+def test_local_aliases():
+    assert cvat_rehost.local_aliases("http://localhost:8080/") == ["http://127.0.0.1:8080", "http://localhost:8080"]
+    assert cvat_rehost.local_aliases("") == []
+
+
+def test_adopt_local_moves_tasks_found_on_public_cvat(db):
+    uid, bid = _seed_local(db, NEW)
+    names = {62: "lo_pilot_red", 65: "lo_baseline"}
+    seen = []
+
+    def fake(url, token, tid):
+        seen.append((url, token, tid))
+        return names.get(tid)
+
+    assert cvat_rehost.adopt_local(db, NEW, LOCAL, task_name=fake) == 2
+    assert {s[0] for s in seen} == {NEW} and {s[1] for s in seen} == {"token-c@x.vn"}
+    urls = [r["url"] for r in db.execute("select url from cvat_tasks where batch_id = %s order by id", (bid,))]
+    assert urls == [f"{NEW}/tasks/62", f"{NEW}/tasks/65"]
+    b = db.execute("select cvat_project_url, cvat_server from batches where id = %s", (bid,)).fetchone()
+    assert b["cvat_project_url"] == f"{NEW}/projects/5" and b["cvat_server"]["url"] == NEW
+    assert cvat_rehost.adopt_local(db, NEW, LOCAL, task_name=fake) == 0  # đã đổi rồi
+
+
+def test_adopt_local_keeps_tasks_of_another_cvat(db):
+    _, bid = _seed_local(db, NEW)
+    # CVAT công khai có task 62 nhưng tên khác → localhost cũ là CVAT máy khác: giữ nguyên
+    assert cvat_rehost.adopt_local(db, NEW, LOCAL, task_name=lambda u, t, i: "batch khac_pilot_red") == 0
+    assert cvat_rehost.adopt_local(db, NEW, LOCAL, task_name=lambda u, t, i: None) == 0
+    urls = {r["url"] for r in db.execute("select url from cvat_tasks where batch_id = %s", (bid,))}
+    assert urls == {f"{LOCAL}/tasks/62", f"{LOCAL}/tasks/65"}
+
+
+def test_adopt_local_only_users_connected_to_this_public_cvat(db):
+    _seed_local(db, OTHER, email="o@x.vn", batch="o")  # nối CVAT máy khác
+    mine, _ = _seed_local(db, NEW, email="m@x.vn", batch="m")
+    calls = []
+    n = cvat_rehost.adopt_local(db, NEW, LOCAL, user_id=mine,
+                                task_name=lambda u, t, i: calls.append(t) or {62: "m_pilot_red", 65: "m_baseline"}[i])
+    assert n == 2 and set(calls) == {"token-m@x.vn"}
+    left = db.execute("""select count(*) as n from cvat_tasks t join batches b on b.id = t.batch_id
+                         where b.name = 'o' and t.url like 'http://localhost:8080/%'""").fetchone()["n"]
+    assert left == 2
