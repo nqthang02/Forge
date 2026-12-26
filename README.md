@@ -12,7 +12,7 @@
 | Model đang dùng | **`v13`** = YOLO26-X (detector) + SAM2.1-S (decoder fine-tune) + `qc-13` (learned QC 6 đặc trưng) |
 | **Link MVP (Live)** | Web: **https://app.labelforge.bid** – chạy qua Cloudflare Tunnel, xem [cách deploy](docs/noi-bo/huong-dan/huong-dan-deploy-host-cloudflare.md) |
 | **CVAT** | **https://cvat.labelforge.bid** – nơi người duyệt sửa nhãn (web mở task CVAT trực tiếp) |
-| Video demo · Slides · Thumbnail | [Xem video demo trên YouTube](https://www.youtube.com/watch?v=TZNjSUulXts) · `[ĐIỀN LINK]` · `[ĐIỀN LINK]` |
+| **Video demo** | [Xem video demo trên YouTube](https://www.youtube.com/watch?v=TZNjSUulXts) |
 
 ---
 
