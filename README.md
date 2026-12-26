@@ -10,8 +10,9 @@
 | Dữ liệu | BDD100K segmentation (bộ 10K) + IDD (đường phố Ấn Độ) + 150 ảnh đường phố Việt Nam tự gán (chỉ dùng để chấm) |
 | Chỉ số | **mIoU**, **clicks/object**, **giây/object**, **time saved %** (Baseline → Pilot) |
 | Model đang dùng | **`v13`** = YOLO26-X (detector) + SAM2.1-S (decoder fine-tune) + `qc-13` (learned QC 6 đặc trưng) |
-| **Link MVP (Live)** | `[ĐIỀN LINK]` – web chạy qua Cloudflare Tunnel, xem [cách deploy](docs/noi-bo/huong-dan/huong-dan-deploy-host-cloudflare.md) |
-| Video demo · Slides · Thumbnail | `[ĐIỀN LINK]` · `[ĐIỀN LINK]` · `[ĐIỀN LINK]` |
+| **Link MVP (Live)** | Web: **https://app.labelforge.bid** – chạy qua Cloudflare Tunnel, xem [cách deploy](docs/noi-bo/huong-dan/huong-dan-deploy-host-cloudflare.md) |
+| **CVAT** | **https://cvat.labelforge.bid** – nơi người duyệt sửa nhãn (web mở task CVAT trực tiếp) |
+| Video demo · Slides · Thumbnail | [Xem video demo trên YouTube](https://www.youtube.com/watch?v=TZNjSUulXts) · `[ĐIỀN LINK]` · `[ĐIỀN LINK]` |
 
 ---
 
