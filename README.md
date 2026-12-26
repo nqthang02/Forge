@@ -14,6 +14,13 @@
 | **CVAT** | **https://cvat.labelforge.bid** – nơi người duyệt sửa nhãn (web mở task CVAT trực tiếp) |
 | **Video demo** | [Xem video demo trên YouTube](https://www.youtube.com/watch?v=TZNjSUulXts) |
 
+**Kết quả nổi bật**
+
+- ⏱️ **Nhanh hơn 5,1 lần so với vẽ tay:** 48,2 → **9,5 giây/đối tượng**, tiết kiệm **80,4 %** thời gian gán nhãn.
+- 🖱️ **Giảm 61 % số click:** 1,8 → **0,7 click/đối tượng**.
+- 🎯 **Model tốt lên qua 12 vòng học lại:** mIoU trên tập test giữ riêng **0,529 → 0,688**.
+- 🚦 **Người chỉ phải xem 30,5 % số ảnh:** cổng QC tự cho qua 69,5 % ảnh Xanh, và ảnh Xanh có chất lượng mask cao nhất.
+
 ---
 
 ## 1. Bài toán và giải pháp
@@ -45,7 +52,17 @@ Sau mỗi batch, nhãn **người đã xác nhận** được dùng để học 
 - **Cổng C có kiểm chứng bằng GT:** mIoU mask AI ảnh Đỏ **0,50** < Vàng **0,65** < Xanh **0,72** (`qc_by_risk.json`).
 - **Ngoài miền BDD:** IDD 300 ảnh 0,618 · 150 ảnh đường phố Việt Nam (không có ảnh VN nào trong tập train) 0,562.
 - 12 vòng cải tiến v0 → v13: [`experiments/results/rounds/TONG_KET.md`](experiments/results/rounds/TONG_KET.md).
-- **Thí nghiệm người thật Baseline vs Pilot** (clicks/object, time saved): `[ĐANG CHẠY – điền số khi có]`.
+
+**Thí nghiệm người thật Baseline vs Pilot** (batch `demo-vn20`: 20 ảnh đường phố Việt Nam chia đôi, 10 ảnh vẽ polygon tay,
+10 ảnh sửa trên mask AI `v13`; 1 người gán; thời gian và click lấy từ log CVAT):
+
+| Chỉ số | Baseline (vẽ tay) | Pilot (AI + người sửa) | Thay đổi |
+|---|---|---|---|
+| Giây / đối tượng | 48,2 | **9,5** | **−80,4 %** (nhanh hơn 5,1 lần) |
+| Click / đối tượng | 1,8 | **0,7** | **−61 %** |
+| mIoU nhãn cuối so với GT | 0,66 | 0,60 | −0,06 |
+
+Pilot đổi khoảng 0,06 mIoU lấy tốc độ gấp 5 lần. Thí nghiệm còn nhỏ (20 ảnh, 1 người); bước tiếp theo là đo với nhiều ảnh và nhiều người hơn.
 
 ## 3. Kiến trúc
 
