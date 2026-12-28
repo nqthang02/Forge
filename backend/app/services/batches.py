@@ -6,7 +6,7 @@ from pathlib import Path
 from app.db import repo_batches, repo_images, repo_models
 from app.schemas import BatchCreate
 from app.security import safe_import_dir
-from app.services import pipeline, storage
+from app.services import models_seed, pipeline, storage
 
 GOLD_SPLITS = storage.GOLD_SPLITS  # batch tạo từ chính split test được phép dùng ảnh test
 
@@ -28,10 +28,12 @@ def create_batch(conn, body: BatchCreate, user_id: int) -> int:
 
     detector = repo_models.active(conn, "detector")
     qc = repo_models.active(conn, "qc")
+    # DB dùng chung nhiều máy: máy này thiếu file của model active → batch này dùng bản tốt nhất máy có
+    det_name, qc_name = models_seed.local_choice(detector["name"] if detector else None, qc["name"] if qc else None)
     batch_id = repo_batches.insert(
         conn, user_id=user_id, name=body.name, split=body.split, image_dir=image_dir, status="validated",
-        model_version=detector["name"] if detector else "v0",
-        qc_model=qc["name"] if qc else None,
+        model_version=det_name,
+        qc_model=qc_name,
         thresholds=pipeline.thresholds(), progress_total=len(result.valid),
         baseline=baseline, baseline_half=body.baseline_half if baseline else None,
     )

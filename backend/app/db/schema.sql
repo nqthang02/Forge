@@ -185,3 +185,7 @@ ALTER TABLE batches ADD COLUMN IF NOT EXISTS cvat_server jsonb NULL;
 
 -- 12/12: lưu ảnh lên cloud (M26_STORAGE=s3, services/blob.py). Dung lượng file ảnh để tính hạn mức mỗi tài khoản.
 ALTER TABLE images ADD COLUMN IF NOT EXISTS bytes bigint NULL;
+
+-- 13/12: DB Postgres cloud dùng chung nhiều máy host. Ghi máy nào đang chạy AI cho batch, để khi một máy khởi động lại
+-- chỉ đánh failed batch CỦA MÁY ĐÓ (runner.recover_interrupted), không cắt oan batch đang chạy trên máy khác.
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS runner_host text NULL;

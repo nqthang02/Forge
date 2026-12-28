@@ -79,6 +79,36 @@ def gt_coco_path(split: str | None) -> Path | None:
     return p if p.is_file() else None
 
 
+def gt_coco_by_files(files: set[str]) -> dict | None:
+    """Batch không gắn split (ảnh tải lên / thư mục server): tìm GT theo TÊN FILE ảnh trong
+    data/processed/gt_coco_*.json (vd. ảnh BDD lấy từ pool). Trả COCO chỉ gồm ảnh tìm thấy (id đánh lại),
+    không thấy ảnh nào → None. Ảnh không có GT thì mIoU bỏ qua ảnh đó như cũ."""
+    import json
+
+    want = {Path(f).name for f in files}
+    out: dict = {"images": [], "annotations": [], "categories": []}
+    for p in sorted((data_dir() / "processed").glob("gt_coco_*.json")):
+        if not want:
+            break
+        try:
+            coco = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        hit = {im["id"]: im for im in coco.get("images", []) if Path(im["file_name"]).name in want}
+        if not hit:
+            continue
+        out["categories"] = out["categories"] or coco.get("categories", [])
+        new_id = {}
+        for old, im in hit.items():
+            new_id[old] = len(out["images"]) + 1
+            out["images"].append({**im, "id": new_id[old]})
+            want.discard(Path(im["file_name"]).name)
+        for an in coco.get("annotations", []):
+            if an["image_id"] in new_id:
+                out["annotations"].append({**an, "id": len(out["annotations"]) + 1, "image_id": new_id[an["image_id"]]})
+    return out if out["images"] else None
+
+
 def to_db(path: str | Path) -> str:
     """Đường dẫn để LƯU vào DB: nằm trong data/ → tương đối dạng posix (vd `outputs/3/overlay/a.png`),
     để nhiều máy dùng chung một DB (PostgreSQL cloud) vẫn tìm được file trong data/ của máy mình.

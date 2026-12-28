@@ -37,10 +37,12 @@ def is_crowd(ann: dict) -> bool:
     CVAT khi xuất mask RLE tự đặt ``iscrowd: 1`` cho mọi mask và lưu cờ crowd thật ở
     ``attributes.crowd`` (True/False). Nếu có ``attributes.crowd`` thì ưu tiên đọc nó;
     ngược lại (BDD100K/IDD/COCO chuẩn) dùng ``ann.get("iscrowd")``.
+    Có ``attributes`` (dấu hiệu xuất từ CVAT) mà không có khóa ``crowd`` (vd. CVAT 2.82 chỉ ghi
+    ``{"occluded": False}``) → KHÔNG phải crowd: ``iscrowd: 1`` lúc đó chỉ là cách CVAT ghi mask RLE.
     """
     attrs = ann.get("attributes")
-    if isinstance(attrs, dict) and "crowd" in attrs:
-        return bool(attrs["crowd"])
+    if isinstance(attrs, dict):
+        return bool(attrs.get("crowd", False))
     return bool(ann.get("iscrowd"))
 
 

@@ -39,6 +39,8 @@ def test_cvat_iscrowd_respected_across_miou_ai_final_finetune_and_sam(tmp_path):
     assert is_crowd({"iscrowd": 1, "attributes": {"crowd": True}}) is True
     assert is_crowd({"iscrowd": 1}) is True
     assert is_crowd({"iscrowd": 0}) is False
+    # CVAT 2.82: mask RLE có iscrowd=1, attributes chỉ có "occluded" (không có "crowd") → KHÔNG phải crowd
+    assert is_crowd({"iscrowd": 1, "attributes": {"occluded": False}}) is False
 
     gt = {
         "images": [{"id": 1, "file_name": "vn.jpg", "height": H, "width": W}],

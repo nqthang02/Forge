@@ -9,7 +9,7 @@ import { Page } from "../components/Layout";
 import { Reveal } from "../components/motion";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
 import { Button, ButtonLink, Card, Chip, SkeletonChart, SkeletonPage, SkeletonStatStrip, StatCell, StatStrip, TONE_BG } from "../components/ui";
-import { RISK_LABEL } from "../labels";
+import { GREEN_SAMPLE_MIN, greenAlertReliable, RISK_LABEL } from "../labels";
 import { serverLabel } from "../lib/cvatServer";
 import { fmtNum, fmtRatio, fmtSigned, pctChange } from "../lib/format";
 import { useSelectedBatch } from "../lib/useSelectedBatch";
@@ -159,12 +159,6 @@ function CompareView({ data, batchId }: { data: Compare; batchId: number }) {
   const source = data.baseline_source;
   return (
     <>
-      {data.scope === "experiment_single" && (
-        <p className="rounded-xl border border-yellow bg-yellow-soft px-5 py-3 t-label text-yellow-ink">
-          Batch thí nghiệm của một người: Baseline và Pilot là hai nửa ảnh khác nhau, số dưới đây chỉ để theo dõi. Con số báo
-          cáo nằm ở tab “Thí nghiệm gộp”.
-        </p>
-      )}
       {data.scope === "normal_with_reference" && (
         <p className="rounded-xl border border-line bg-sunken px-5 py-3 t-label text-ink-2">
           Baseline mượn từ batch thí nghiệm khác (ảnh khác, có thể người khác) – chỉ để tham khảo.
@@ -199,7 +193,7 @@ function CompareView({ data, batchId }: { data: Compare; batchId: number }) {
         })}
       </StatStrip>
 
-      {data.ai_vs_final?.green_alert && (
+      {data.ai_vs_final && greenAlertReliable(data.ai_vs_final.green_alert, data.ai_vs_final.green_sample_images) && (
         <p className="rounded-xl border border-red bg-red-soft px-5 py-3 t-label text-red-ink">
           Lỗi trong mẫu Xanh {fmtRatio(data.ai_vs_final.green_sample_error_rate)} &gt; 5% – đề xuất siết ngưỡng Xanh.
         </p>
@@ -244,7 +238,8 @@ const BRANCH_LABEL: Record<Branch, string> = { pilot: "Pilot", baseline: "Baseli
 function DataSourceCard({ data, batchId }: { data: Compare; batchId: number }) {
   const dq = data.data_quality ?? {};
   const branches = (["pilot", "baseline"] as Branch[]).filter((b) => dq[b]);
-  const warnings = data.warnings ?? [];
+  // Ghi chú "Batch đơn" (Baseline/Pilot là hai nửa ảnh) tạm ẩn khỏi giao diện – thêm lại khi làm báo cáo gộp nhiều người.
+  const warnings = (data.warnings ?? []).filter((w) => !w.startsWith("Batch đơn"));
   return (
     <Card
       title="Nguồn số liệu"
@@ -405,11 +400,17 @@ function RiskTimeCard({ data }: { data: Compare }) {
             <span className="h-2 rounded bg-surface-2">
               <span className={`block h-full rounded ${TONE_BG[r]}`} style={{ width: `${((values[i] ?? 0) / max) * 100}%` }} />
             </span>
-            <span className="text-right t-code">{values[i] == null ? "–" : `${fmtNum(values[i], 1)}s`}</span>
+            <span className="text-right t-code">{values[i] == null ? <span className="t-small text-ink-3">0 ảnh</span> : `${fmtNum(values[i], 1)}s`}</span>
           </li>
         ))}
       </ul>
-      <p className="mt-3 t-small text-ink-3">Đỏ tốn nhiều thời gian nhất là đúng kỳ vọng: Cổng C dồn công sức người vào ảnh khó.</p>
+      <p className="mt-3 t-small text-ink-3">
+        {values[0] == null
+          ? "Nửa Pilot của batch này không có ảnh Đỏ. Thời gian theo màu chỉ để tham khảo; cần đủ ảnh mỗi màu để kết luận."
+          : values[0] >= max
+            ? "Đỏ tốn nhiều thời gian nhất là đúng kỳ vọng: Cổng C dồn công sức người vào ảnh khó."
+            : "Ở batch này Đỏ chưa phải màu tốn thời gian nhất – cần thêm ảnh để kết luận."}
+      </p>
     </Card>
   );
 }
@@ -449,15 +450,19 @@ function AiVsFinalCard({ data }: { data: Compare }) {
                     {sum > 0 && PARTS.map((p) => <span key={p.key} className={p.cls} style={{ flexGrow: c[p.key] }} title={`${p.label} ${c[p.key]}`} />)}
                   </span>
                   <span className="text-right t-small text-ink-2">
-                    {c ? `${c.objects_ai} object AI · sửa ${fmtRatio(c.edit_rate, 0)}` : "–"}
+                    {c && c.objects_ai > 0 ? `${c.objects_ai} object AI · sửa ${fmtRatio(c.edit_rate, 0)}` : "không có ảnh"}
                   </span>
                 </li>
               );
             })}
           </ul>
-          <p className="mt-3 t-small text-ink-3">
-            Mẫu Xanh đã duyệt: {avf.green_sample_images} ảnh · tỉ lệ lỗi {fmtRatio(avf.green_sample_error_rate)}. Xanh có tỉ lệ sửa thấp nhất = Cổng C phân loại đúng.
-          </p>
+          {(avf.green_sample_images >= GREEN_SAMPLE_MIN || greenEditLowest(avf)) && (
+            <p className="mt-3 t-small text-ink-3">
+              {avf.green_sample_images >= GREEN_SAMPLE_MIN &&
+                `Mẫu Xanh đã duyệt: ${avf.green_sample_images} ảnh · tỉ lệ lỗi ${fmtRatio(avf.green_sample_error_rate)}.`}
+              {greenEditLowest(avf) && " Xanh có tỉ lệ sửa thấp nhất = Cổng C phân loại đúng."}
+            </p>
+          )}
         </>
       )}
     </Card>
@@ -479,4 +484,15 @@ function downloadCsv(d: Compare, batchName: string) {
   const a = Object.assign(document.createElement("a"), { href: url, download: `so-sanh-${batchName}.csv` });
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** Xanh có tỉ lệ sửa thấp nhất trong các màu có object AI (điều kiện để kết luận Cổng C phân loại đúng). */
+function greenEditLowest(avf: NonNullable<Compare["ai_vs_final"]>): boolean {
+  const rate = (r: (typeof RISKS)[number]) => {
+    const c = avf.by_risk[r];
+    return c && c.objects_ai > 0 ? c.edit_rate : null;
+  };
+  const g = rate("green");
+  if (g == null) return false;
+  return RISKS.every((r) => r === "green" || rate(r) == null || g <= (rate(r) as number));
 }

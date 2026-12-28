@@ -66,6 +66,24 @@ def seed_models(conn) -> None:
 
     rows = [(n, "detector", str(p), metrics(n), n == active_det) for n, p in dets.items()]
     rows += [(n, "qc", str(p), metrics(n), n == active_qc) for n, p in qcs.items()]
+
+    # DB có thể DÙNG CHUNG (Postgres cloud) cho nhiều máy host. Máy này thiếu file của bộ model gold chọn
+    # → KHÔNG hạ model active của cả nhóm; chỉ thêm tên model mới (active=false). Lúc tạo batch, máy thiếu file
+    # tự dùng bản tốt nhất nó có (local_choice) mà không ghi gì vào DB.
+    local_ok = active_det == (gold.get("active") or active_det) and active_qc == gold.get("active_qc")
+    has_active = conn.execute("select 1 from model_versions where active and kind = 'detector' limit 1").fetchone()
+    if not local_ok and has_active:
+        log.warning("Máy này thiếu file của bộ model %s/%s → giữ nguyên model active trong DB (DB dùng chung)",
+                    gold.get("active"), gold.get("active_qc"))
+        for name, kind, path, m, _ in rows:
+            conn.execute(
+                """insert into model_versions (name, kind, path, metrics, active) values (%s, %s, %s, %s, false)
+                   on conflict (name) do update set metrics = excluded.metrics""",
+                (name, kind, path, json.dumps(m)),
+            )
+        if not conn.autocommit:
+            conn.commit()
+        return
     conn.execute("update model_versions set active = false where active")
     for name, kind, path, m, active in rows:
         conn.execute(
@@ -76,3 +94,19 @@ def seed_models(conn) -> None:
         )
     if not conn.autocommit:
         conn.commit()
+
+
+def local_choice(det_name: str | None, qc_name: str | None) -> tuple[str, str | None]:
+    """Bộ model máy NÀY chạy được cho batch mới: giữ model active của DB nếu máy có file; thiếu thì dùng bản
+    gold chọn nếu có file, cuối cùng v0. QC thiếu file → None (Cổng C theo luật). Không ghi DB."""
+    dets = detectors()
+    qcs = {p.stem for p in Path(pcfg.QC_MODELS_DIR).glob("qc-*.joblib")}
+    det = det_name if det_name in dets else None
+    if det is None:
+        g = _gold()
+        det = g.get("active") if g.get("active") in dets else "v0"
+        log.warning("Máy này thiếu file model %s → batch mới dùng %s", det_name, det)
+    qc = qc_name if qc_name in qcs else None
+    if qc_name and qc is None:
+        log.warning("Máy này thiếu models/qc/%s.joblib → Cổng C theo luật", qc_name)
+    return det, qc

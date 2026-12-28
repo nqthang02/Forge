@@ -138,7 +138,7 @@ export const GATES: Record<
   C: {
     name: "Cổng C – Phân luồng rủi ro",
     checks: "Model QC chấm xác suất mask sai P(sai) từng object, gộp thành điểm QC ảnh",
-    onFail: "Đỏ: duyệt 100% · Vàng: mẫu 20% · Xanh: tự nhận, mẫu 5%",
+    onFail: "Đỏ: kiểm 100% · Vàng: kiểm 20% · Xanh: tự nhận, kiểm 5%",
     kind: "auto",
     pageLabel: "Phân loại (Cổng C)",
   },
