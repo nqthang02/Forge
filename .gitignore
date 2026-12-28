@@ -99,3 +99,8 @@ frontend/dist-old/
 
 # Thư mục nháp của Claude (không đưa lên repo)
 Claude outputs/
+
+# Video, file giọng và file trung gian khi làm demo (để trên YouTube, không đưa lên repo)
+Submission/**/*.mp4
+Submission/Voice/
+.archify/
