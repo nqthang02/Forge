@@ -12,7 +12,7 @@ import { QueryState } from "../components/StatePanel";
 import { useErrorToast, useToast } from "../components/Toast";
 import { Button, ButtonLink, Card, Meter, Skeleton, SkeletonPage } from "../components/ui";
 import { CURRENT_WEB_STEP, WEB_STEPS } from "../flow";
-import { INVALID_REASON, KIND_LABEL, SPLIT_LABEL, STATUS_META, jobStateLabel, reached } from "../labels";
+import { GREEN_SAMPLE_MIN, INVALID_REASON, KIND_LABEL, SPLIT_LABEL, STATUS_META, jobStateLabel, reached } from "../labels";
 import { serverLabel } from "../lib/cvatServer";
 import { fmtDate, fmtInt } from "../lib/format";
 import { qcLabel } from "../lib/models";
@@ -135,9 +135,10 @@ function StepResultPanel({
       <div className="flex flex-col gap-1.5 t-body text-ink">
         {g.D.measured ? (
           <p>
-            Cổng D: mẫu Xanh {g.D.green_sample_images ?? 0} ảnh · tỉ lệ lỗi{" "}
-            {g.D.green_sample_error_rate !== null ? `${(g.D.green_sample_error_rate * 100).toFixed(1)}%` : "—"}
-            {g.D.green_alert ? " (Báo động: đề xuất siết ngưỡng Xanh)" : " (Đạt)"}
+            Cổng D: mẫu Xanh {g.D.green_sample_images ?? 0} ảnh
+            {(g.D.green_sample_images ?? 0) < GREEN_SAMPLE_MIN
+              ? ` – chưa đủ ${GREEN_SAMPLE_MIN} ảnh để kết luận tỉ lệ lỗi`
+              : ` · tỉ lệ lỗi ${g.D.green_sample_error_rate !== null ? `${(g.D.green_sample_error_rate * 100).toFixed(1)}%` : "—"}${g.D.green_alert ? " (Báo động: đề xuất siết ngưỡng Xanh)" : " (Đạt)"}`}
           </p>
         ) : (
           <p className="text-ink-2">Chưa đo chỉ số.</p>

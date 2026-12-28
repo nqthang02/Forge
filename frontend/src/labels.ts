@@ -89,3 +89,8 @@ export function jobStateLabel(stage: string | null, state: string | null): strin
 
 /** Ngưỡng lấy mẫu duyệt Cổng D – cố định theo quy trình (SRS 4.1). */
 export const REVIEW_SAMPLE_PCT: Record<Risk, number> = { red: 100, yellow: 20, green: 5 };
+
+/** Mẫu Xanh dưới ngưỡng này thì tỉ lệ lỗi chưa đủ tin cậy để báo động siết ngưỡng (1 ảnh lỗi = 100%). */
+export const GREEN_SAMPLE_MIN = 5;
+export const greenAlertReliable = (alert: boolean, images: number | null | undefined) =>
+  alert && (images ?? 0) >= GREEN_SAMPLE_MIN;

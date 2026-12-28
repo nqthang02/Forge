@@ -9,7 +9,7 @@ import { Page } from "../components/Layout";
 import { Reveal } from "../components/motion";
 import { EmptyPanel, QueryState } from "../components/StatePanel";
 import { Button, ButtonLink, Card, Chip, SkeletonChart, SkeletonPage, SkeletonStatStrip, StatCell, StatStrip, TONE_BG } from "../components/ui";
-import { RISK_LABEL } from "../labels";
+import { GREEN_SAMPLE_MIN, greenAlertReliable, RISK_LABEL } from "../labels";
 import { serverLabel } from "../lib/cvatServer";
 import { fmtNum, fmtRatio, fmtSigned, pctChange } from "../lib/format";
 import { useSelectedBatch } from "../lib/useSelectedBatch";
@@ -199,7 +199,7 @@ function CompareView({ data, batchId }: { data: Compare; batchId: number }) {
         })}
       </StatStrip>
 
-      {data.ai_vs_final?.green_alert && (
+      {data.ai_vs_final && greenAlertReliable(data.ai_vs_final.green_alert, data.ai_vs_final.green_sample_images) && (
         <p className="rounded-xl border border-red bg-red-soft px-5 py-3 t-label text-red-ink">
           Lỗi trong mẫu Xanh {fmtRatio(data.ai_vs_final.green_sample_error_rate)} &gt; 5% – đề xuất siết ngưỡng Xanh.
         </p>
@@ -461,9 +461,13 @@ function AiVsFinalCard({ data }: { data: Compare }) {
               );
             })}
           </ul>
-          <p className="mt-3 t-small text-ink-3">
-            Mẫu Xanh đã duyệt: {avf.green_sample_images} ảnh · tỉ lệ lỗi {fmtRatio(avf.green_sample_error_rate)}. Xanh có tỉ lệ sửa thấp nhất = Cổng C phân loại đúng.
-          </p>
+          {(avf.green_sample_images >= GREEN_SAMPLE_MIN || greenEditLowest(avf)) && (
+            <p className="mt-3 t-small text-ink-3">
+              {avf.green_sample_images >= GREEN_SAMPLE_MIN &&
+                `Mẫu Xanh đã duyệt: ${avf.green_sample_images} ảnh · tỉ lệ lỗi ${fmtRatio(avf.green_sample_error_rate)}.`}
+              {greenEditLowest(avf) && " Xanh có tỉ lệ sửa thấp nhất = Cổng C phân loại đúng."}
+            </p>
+          )}
         </>
       )}
     </Card>
@@ -485,4 +489,15 @@ function downloadCsv(d: Compare, batchName: string) {
   const a = Object.assign(document.createElement("a"), { href: url, download: `so-sanh-${batchName}.csv` });
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** Xanh có tỉ lệ sửa thấp nhất trong các màu có object AI (điều kiện để kết luận Cổng C phân loại đúng). */
+function greenEditLowest(avf: NonNullable<Compare["ai_vs_final"]>): boolean {
+  const rate = (r: (typeof RISKS)[number]) => {
+    const c = avf.by_risk[r];
+    return c && c.objects_ai > 0 ? c.edit_rate : null;
+  };
+  const g = rate("green");
+  if (g == null) return false;
+  return RISKS.every((r) => r === "green" || rate(r) == null || g <= (rate(r) as number));
 }
