@@ -6,9 +6,9 @@ export type Tone = "red" | "yellow" | "green" | "accent" | "neutral";
 export const RISK_LABEL: Record<Risk, string> = { red: "Đỏ", yellow: "Vàng", green: "Xanh" };
 
 export const RISK_HINT: Record<Risk, string> = {
-  red: "cần sửa · duyệt 100%",
-  yellow: "nên xem · mẫu 20%",
-  green: "tin cậy · mẫu 5%",
+  red: "cần sửa · kiểm 100%",
+  yellow: "nên xem · kiểm 20%",
+  green: "tin cậy · kiểm 5%",
 };
 
 /** Thứ tự trạng thái để bật/tắt tính năng theo tiến trình. */

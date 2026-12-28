@@ -300,7 +300,7 @@ function RiskCard({ batches }: { batches: BatchSummary[] }) {
                 <li key={r} className="flex items-center gap-2.5 py-2">
                   <span className="size-2.5 rounded-full" style={{ background: RISK_COLOR[r] }} />
                   <span className="flex-1 t-body">
-                    {RISK_LABEL[r]} <span className="t-small text-ink-3">· duyệt {REVIEW_SAMPLE_PCT[r]}%</span>
+                    {RISK_LABEL[r]} <span className="t-small text-ink-3">· kiểm {REVIEW_SAMPLE_PCT[r]}%</span>
                   </span>
                   <span className="min-w-9 rounded-full bg-surface-2 px-2 py-0.5 text-center t-label tabular-nums">{fmtInt(load.risk[r])}</span>
                 </li>
