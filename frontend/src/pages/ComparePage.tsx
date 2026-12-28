@@ -159,12 +159,6 @@ function CompareView({ data, batchId }: { data: Compare; batchId: number }) {
   const source = data.baseline_source;
   return (
     <>
-      {data.scope === "experiment_single" && (
-        <p className="rounded-xl border border-yellow bg-yellow-soft px-5 py-3 t-label text-yellow-ink">
-          Batch thí nghiệm của một người: Baseline và Pilot là hai nửa ảnh khác nhau, số dưới đây chỉ để theo dõi. Con số báo
-          cáo nằm ở tab “Thí nghiệm gộp”.
-        </p>
-      )}
       {data.scope === "normal_with_reference" && (
         <p className="rounded-xl border border-line bg-sunken px-5 py-3 t-label text-ink-2">
           Baseline mượn từ batch thí nghiệm khác (ảnh khác, có thể người khác) – chỉ để tham khảo.
@@ -244,7 +238,8 @@ const BRANCH_LABEL: Record<Branch, string> = { pilot: "Pilot", baseline: "Baseli
 function DataSourceCard({ data, batchId }: { data: Compare; batchId: number }) {
   const dq = data.data_quality ?? {};
   const branches = (["pilot", "baseline"] as Branch[]).filter((b) => dq[b]);
-  const warnings = data.warnings ?? [];
+  // Ghi chú "Batch đơn" (Baseline/Pilot là hai nửa ảnh) tạm ẩn khỏi giao diện – thêm lại khi làm báo cáo gộp nhiều người.
+  const warnings = (data.warnings ?? []).filter((w) => !w.startsWith("Batch đơn"));
   return (
     <Card
       title="Nguồn số liệu"
